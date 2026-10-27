@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, ExternalLink } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, Card, ErrorMessage, Notice, SelectField, TextField } from '../../components/ui'
@@ -19,6 +19,44 @@ const steps: Record<AiProviderId, string[]> = {
     'Vai su «API Keys» e tocca «Create API Key», dai un nome qualsiasi.',
     'Copia la chiave (inizia con gsk_…), torna qui e incollala. Viene mostrata una sola volta!',
   ],
+}
+
+/** Google mostra "403 Accesso limitato" o una pagina sull'età: cosa fare (dalla guida ufficiale di AI Studio) */
+function GoogleHelp({ onGroq }: { onGroq: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="rounded-2xl border border-line bg-white">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-2 text-left text-base font-semibold">
+        Google dice «403» o ti chiede l’età?
+        <ChevronDown className={`size-5 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-line px-4 py-3 text-base">
+          <p>Google AI Studio si può usare solo con un account Google di una persona maggiorenne. Prova così:</p>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>
+              Usa un account <strong>Gmail personale</strong>, non quello di scuola o di lavoro. Se sul telefono hai più account, in AI Studio tocca la tua foto
+              in alto e scegli quello giusto.
+            </li>
+            <li>
+              Nel tuo account Google controlla che la <strong>data di nascita</strong> dica che hai almeno 18 anni. Se Google non ne è sicuro ti chiede di{' '}
+              <a href="https://myaccount.google.com/age-verification" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">
+                verificare l’età
+              </a>{' '}
+              (lo fai tu, sul sito di Google).
+            </li>
+            <li>Se hai una VPN accesa, spegnila: l’Italia è tra i paesi in cui Gemini funziona.</li>
+          </ol>
+          <p>
+            Non vuoi aspettare? <strong>Groq</strong> è gratis anche lui e si collega allo stesso modo (l’unica differenza: non legge le foto degli scontrini).
+          </p>
+          <Button variant="secondary" onClick={onGroq} className="w-full">
+            Usa Groq
+          </Button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function AiPage() {
@@ -152,6 +190,7 @@ export function AiPage() {
             Apri {chosen === 'gemini' ? 'Google AI Studio' : 'Groq'}
             <ExternalLink className="size-4" aria-hidden="true" />
           </a>
+          {chosen === 'gemini' && <GoogleHelp onGroq={() => setProvider('groq')} />}
           <TextField
             label="La tua chiave"
             value={key}

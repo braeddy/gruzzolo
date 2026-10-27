@@ -67,8 +67,12 @@ export class AiError extends Error {
 }
 
 function friendlyError(status: number, body: string) {
-  if (status === 401 || status === 403 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
+  if (status === 401 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
     return 'La chiave dell’AI non è valida. Controllala in Impostazioni → Collegamento AI.'
+  if (status === 403 && /location is not supported|not available in your (country|region)|unsupported_country|region/i.test(body))
+    return 'Il servizio dell’AI non è disponibile dal paese da cui ti colleghi (hai una VPN accesa?). Spegnila o prova con l’altro servizio (Groq o Gemini).'
+  if (status === 403)
+    return 'Il servizio ha bloccato l’accesso con questa chiave (per esempio età dell’account da verificare o account di scuola/lavoro). Prova con l’altro servizio (Groq o Gemini) o con un altro account.'
   if (status === 429) return 'Hai raggiunto il limite gratuito dell’AI per ora. Riprova tra qualche minuto (o domani).'
   if (status === 404) return 'Il modello scelto non esiste più. Scegline un altro nelle impostazioni dell’AI.'
   if (status >= 500) return 'Il servizio dell’AI ha un problema in questo momento. Riprova tra poco.'
@@ -91,7 +95,8 @@ export async function chatCompletion(
         messages,
         ...(opts.tools?.length ? { tools: opts.tools, tool_choice: 'auto' } : {}),
         ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-        temperature: 0.4,
+        // i modelli Gemini recenti (3.6+ e 4) ignorano "temperature" e in futuro la rifiuteranno: va solo a Groq
+        ...(ai.provider === 'groq' ? { temperature: 0.4 } : {}),
       }),
       signal: opts.signal,
     })
