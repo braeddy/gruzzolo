@@ -4,11 +4,24 @@ import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, ErrorMessage, MoneyField, Segmented, SelectField, TextField, Toggle } from '../../components/ui'
 import { mainAccount } from '../../lib/assistant'
-import { db, newId, nowIso, type Frequency, type TxKind } from '../../lib/db'
-import { addDays, today } from '../../lib/dates'
-import { frequencies } from '../../lib/labels'
+import { db, newId, nowIso, type Frequency, type FrequencyUnit, type TxKind } from '../../lib/db'
+import { addDays, shortDate, today } from '../../lib/dates'
+import { frequencies, frequencyUnits } from '../../lib/labels'
 import { centsToInput, parseAmount } from '../../lib/money'
-import { runRecurring } from '../../lib/ops'
+import { nextOccurrence, runRecurring } from '../../lib/ops'
+
+type End = 'mai' | 'data' | 'volte'
+
+/** date in cui il movimento scatterà (al massimo `max`), rispettando la fine */
+function upcoming(rule: Parameters<typeof nextOccurrence>[0], start: string, endDate: string, max: number) {
+  const out: string[] = []
+  let day = start
+  for (let i = 0; i < max && (!endDate || day <= endDate); i++) {
+    out.push(day)
+    day = nextOccurrence(rule, day)
+  }
+  return out
+}
 import { useData } from '../../lib/useData'
 
 type Mode = 'uscita' | 'entrata' | 'trasferimento' | 'investimento'
@@ -27,8 +40,12 @@ export function RecurringEditPage() {
   const [holdingId, setHoldingId] = useState(params.get('investimento') ?? '')
   const [note, setNote] = useState('')
   const [frequency, setFrequency] = useState<Frequency>('mensile')
+  const [every, setEvery] = useState('2')
+  const [unit, setUnit] = useState<FrequencyUnit>('settimane')
   const [nextDate, setNextDate] = useState(addDays(today(), 1))
+  const [end, setEnd] = useState<End>('mai')
   const [endDate, setEndDate] = useState('')
+  const [times, setTimes] = useState('12')
   const [active, setActive] = useState(true)
   const [error, setError] = useState('')
 
@@ -44,8 +61,13 @@ export function RecurringEditPage() {
       setHoldingId(r.holdingId ?? '')
       setNote(r.note)
       setFrequency(r.frequency)
+      if (r.frequency === 'personalizzata') {
+        setEvery(String(r.every ?? 1))
+        setUnit(r.unit ?? 'mesi')
+      }
       setNextDate(r.nextDate)
       setEndDate(r.endDate ?? '')
+      setEnd(r.endDate ? 'data' : 'mai')
       setActive(r.active)
     } else {
       setAccountId(mainAccount(data)?.id ?? '')
@@ -56,6 +78,19 @@ export function RecurringEditPage() {
   if (!data || !loaded) return <Splash />
   const accounts = data.accounts.filter((a) => !a.archived && a.kind !== 'gruppo')
   const categories = data.categories.filter((c) => !c.archived && (kind === 'entrata' ? c.group === 'entrata' : c.group !== 'entrata'))
+  const everyN = Math.round(Number(every))
+  const rule = {
+    frequency,
+    every: frequency === 'personalizzata' ? everyN : undefined,
+    unit: frequency === 'personalizzata' ? unit : undefined,
+    // il giorno del mese da rispettare (conta solo se si ripete a mesi o anni)
+    anchorDay: Number(nextDate.slice(8)) || undefined,
+  }
+  const timesN = Math.round(Number(times))
+  // "dopo N volte" diventa la data dell'ultima volta
+  const lastDate =
+    end === 'volte' && timesN >= 1 ? (upcoming(rule, nextDate, '', Math.min(timesN, 1000)).at(-1) ?? '') : end === 'data' ? endDate : ''
+  const preview = nextDate ? upcoming(rule, nextDate, lastDate, 4) : []
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -65,6 +100,9 @@ export function RecurringEditPage() {
     if (kind === 'trasferimento' && (!toAccountId || toAccountId === accountId)) return setError('Scegli dove spostare i soldi.')
     if (kind === 'investimento' && !holdingId) return setError('Scegli l’investimento.')
     if (nextDate < today()) return setError('La prossima data non può essere nel passato.')
+    if (frequency === 'personalizzata' && !(everyN >= 1 && everyN <= 999)) return setError('Scrivi ogni quanto si ripete, per esempio ogni 10 giorni.')
+    if (end === 'volte' && !(timesN >= 1)) return setError('Scrivi quante volte, per esempio 12.')
+    if (end === 'data' && (!endDate || endDate < nextDate)) return setError('La data di fine deve venire dopo la prossima volta.')
     const fields = {
       kind: kind as TxKind,
       amount: cents,
@@ -73,9 +111,9 @@ export function RecurringEditPage() {
       holdingId: kind === 'investimento' ? holdingId : undefined,
       categoryId: kind === 'uscita' || kind === 'entrata' ? categoryId || undefined : undefined,
       note: note.trim(),
-      frequency,
+      ...rule,
       nextDate,
-      endDate: endDate || undefined,
+      endDate: lastDate || undefined,
       active,
     }
     if (id) await db.recurring.update(id, fields)
@@ -161,8 +199,62 @@ export function RecurringEditPage() {
             </option>
           ))}
         </SelectField>
-        <TextField label="Prossima volta" type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
-        <TextField label="Fino a (facoltativo)" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} hint="Per rate o abbonamenti che finiscono." />
+        {frequency === 'personalizzata' && (
+          <fieldset>
+            <legend className="mb-1.5 text-base font-semibold">Si ripete ogni</legend>
+            <div className="flex gap-2">
+              <input
+                value={every}
+                onChange={(e) => setEvery(e.target.value)}
+                inputMode="numeric"
+                aria-label="Ogni quanti"
+                className="h-12 w-24 rounded-xl border border-line bg-white px-4 text-center text-base outline-none focus:border-brand"
+              />
+              <select
+                value={unit}
+                onChange={(e) => setUnit(e.target.value as FrequencyUnit)}
+                aria-label="Unità"
+                className="h-12 min-w-0 flex-1 appearance-none rounded-xl border border-line bg-white px-4 text-base outline-none focus:border-brand"
+              >
+                {(Object.keys(frequencyUnits) as FrequencyUnit[]).map((u) => (
+                  <option key={u} value={u}>
+                    {everyN === 1 ? frequencyUnits[u][0] : frequencyUnits[u][1]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </fieldset>
+        )}
+        <TextField label={id ? 'Prossima volta' : 'Prima volta'} type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-base font-semibold">Quando finisce?</legend>
+          <Segmented<End>
+            label="Quando finisce"
+            value={end}
+            onChange={setEnd}
+            options={[
+              { value: 'mai', label: 'Mai' },
+              { value: 'data', label: 'In una data' },
+              { value: 'volte', label: 'Dopo N volte' },
+            ]}
+          />
+          {end === 'data' && <TextField label="Ultima volta il" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />}
+          {end === 'volte' && (
+            <TextField
+              label={id ? 'Quante volte ancora' : 'Quante volte in tutto'}
+              value={times}
+              onChange={(e) => setTimes(e.target.value)}
+              inputMode="numeric"
+              hint="Comodo per le rate: per esempio 12 rate mensili."
+            />
+          )}
+        </fieldset>
+        {preview.length > 0 && (
+          <p className="rounded-xl bg-fill p-3 text-base">
+            <span className="font-semibold">Prossime volte:</span> {preview.map((d) => shortDate(d)).join(' · ')}
+            {lastDate ? ` … l’ultima il ${shortDate(lastDate)}` : ''}
+          </p>
+        )}
         {id && <Toggle checked={active} onChange={setActive} label="Attivo" hint="Se lo spegni non verrà più registrato." />}
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <Button type="submit" className="w-full">

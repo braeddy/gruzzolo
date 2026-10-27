@@ -159,7 +159,8 @@ export function TransactionEditPage() {
         categoryId: tx.categoryId,
         note: tx.note,
         frequency: repeat,
-        nextDate: nextOccurrence({ frequency: repeat }, date),
+        anchorDay: Number(date.slice(8)),
+        nextDate: nextOccurrence({ frequency: repeat, anchorDay: Number(date.slice(8)) }, date),
         active: true,
         createdAt: nowIso(),
       })
@@ -334,7 +335,9 @@ export function TransactionEditPage() {
         {!id && (
           <SelectField label="Ripeti" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | '')} hint="Per stipendio, affitto, abbonamenti, PAC: si registrerà da solo.">
             <option value="">Mai</option>
-            {(Object.keys(frequencies) as Frequency[]).map((f) => (
+            {(Object.keys(frequencies) as Frequency[])
+              .filter((f) => f !== 'personalizzata')
+              .map((f) => (
               <option key={f} value={f}>
                 {frequencies[f]}
               </option>

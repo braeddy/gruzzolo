@@ -66,7 +66,19 @@ export interface Budget {
   monthly: number
 }
 
-export type Frequency = 'settimanale' | 'mensile' | 'annuale'
+/** quanto spesso si ripete un movimento programmato ("personalizzata" = ogni `every` `unit`) */
+export type Frequency =
+  | 'giornaliera'
+  | 'settimanale'
+  | 'bisettimanale'
+  | 'mensile'
+  | 'bimestrale'
+  | 'trimestrale'
+  | 'semestrale'
+  | 'annuale'
+  | 'personalizzata'
+
+export type FrequencyUnit = 'giorni' | 'settimane' | 'mesi' | 'anni'
 
 export interface Recurring {
   id: string
@@ -78,6 +90,11 @@ export interface Recurring {
   categoryId?: string
   note: string
   frequency: Frequency
+  /** solo per "personalizzata": ogni quante unità (es. ogni 10 giorni) */
+  every?: number
+  unit?: FrequencyUnit
+  /** giorno del mese da rispettare: chi paga il 31 torna al 31 anche dopo febbraio */
+  anchorDay?: number
   /** prossima data in cui il movimento verrà registrato da solo */
   nextDate: string
   endDate?: string
@@ -380,6 +397,10 @@ export interface Settings {
   watchlist: string[]
   /** ultimo check-up dei conti fatto dall'AI */
   checkup: { text: string; createdAt: string } | null
+  /** quanto vuoi spendere al massimo ogni mese (null = somma dei budget delle categorie) */
+  monthlyBudget: number | null
+  /** metodo "paga prima te stesso": percentuale delle entrate da mettere da parte subito */
+  payFirstPct: number
 }
 
 export type WidgetId =
@@ -412,6 +433,8 @@ export const defaultSettings: Settings = {
   homeWidgets: null,
   watchlist: defaultWatchlist,
   checkup: null,
+  monthlyBudget: null,
+  payFirstPct: 20,
 }
 
 export async function getSettings(): Promise<Settings> {

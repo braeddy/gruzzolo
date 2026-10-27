@@ -1,6 +1,6 @@
 import { db, newId, nowIso, type Account, type Holding, type Recurring, type Transaction } from './db'
-import { addDays, addMonths, today } from './dates'
-import { defaultCategories } from './labels'
+import { addDays, addMonths, daysInMonth, today } from './dates'
+import { defaultCategories, frequencyStep } from './labels'
 
 // Tutte le scritture che toccano più tabelle passano da qui, così i conti tornano sempre.
 
@@ -61,10 +61,15 @@ export async function deleteTransaction(id: string) {
   })
 }
 
-export function nextOccurrence(r: Pick<Recurring, 'frequency'>, day: string) {
-  if (r.frequency === 'settimanale') return addDays(day, 7)
-  if (r.frequency === 'annuale') return addMonths(day, 12)
-  return addMonths(day, 1)
+export function nextOccurrence(r: Pick<Recurring, 'frequency' | 'every' | 'unit' | 'anchorDay'>, day: string) {
+  const { n, unit } = frequencyStep(r)
+  if (unit === 'giorni') return addDays(day, n)
+  if (unit === 'settimane') return addDays(day, 7 * n)
+  const next = addMonths(day, unit === 'anni' ? 12 * n : n)
+  if (!r.anchorDay) return next
+  // torna al giorno scelto quando il mese lo permette (31 → 28 febbraio → 31 marzo)
+  const month = next.slice(0, 7)
+  return `${month}-${String(Math.min(r.anchorDay, daysInMonth(month))).padStart(2, '0')}`
 }
 
 /** registra i movimenti ricorrenti arrivati a scadenza (stipendio, affitto, PAC...). Ritorna quanti ne ha creati */

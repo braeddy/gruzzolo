@@ -13,7 +13,10 @@ Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone 
 - **Investimenti**: ETF, azioni, BTP, crypto, conti deposito, fondo pensione, PAC
 - **Patrimonio**: conti, salvadanai e fondo emergenza, investimenti, proiezione a 12 mesi
 - **Per tutti**: testo ingrandibile, parole difficili spiegate toccandole, backup con password
-- Budget, metodo 50/30/20, buste, "paga prima te stesso", fondo emergenza, blocco con Face ID, backup
+- **Budget del mese** scritto a mano o proposto dall'app/dall'AI, da rivedere prima di applicarlo
+- **Metodi di risparmio** (50/30/20, buste, paga prima te stesso) con i loro grafici mese per mese
+- **Movimenti programmati** con frequenze libere (ogni 10 giorni, ogni 3 mesi…) e fine dopo N volte (rate)
+- Fondo emergenza, blocco con Face ID, backup
 
 ## Comandi
 

@@ -9,7 +9,7 @@ import { Button, ButtonLink, Card, Change, MoneyField, SectionTitle, Stat } from
 import { PriceChart } from '../components/PriceChart'
 import { fullDate, shortDate } from '../lib/dates'
 import { holdingStats } from '../lib/finance'
-import { frequencies, holdingKinds } from '../lib/labels'
+import { frequencyLabel, holdingKinds } from '../lib/labels'
 import { centsToInput, eur, parseAmount, pct } from '../lib/money'
 import { refreshHoldingPrices } from '../lib/markets'
 import { updateHoldingValue } from '../lib/ops'
@@ -143,7 +143,7 @@ export function HoldingPage() {
           <Link key={r.id} to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line p-3 active:bg-fill">
             <Repeat className="size-5 text-brand" aria-hidden="true" />
             <span className="flex-1 text-base">
-              <strong>{eur(r.amount)}</strong> {frequencies[r.frequency].toLowerCase()} · prossimo {shortDate(r.nextDate)}
+              <strong>{eur(r.amount)}</strong> {frequencyLabel(r).toLowerCase()} · prossimo {shortDate(r.nextDate)}
             </span>
           </Link>
         ))

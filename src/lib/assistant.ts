@@ -8,6 +8,8 @@ import {
   goalStatus,
   history,
   loadData,
+  monthBudget,
+  monthlyEquivalent,
   monthTotals,
   occurrences,
   portfolio,
@@ -21,9 +23,10 @@ import {
   type Data,
   type Need,
 } from './finance'
-import { accountKinds, holdingKinds, savingMethods, verdicts } from './labels'
+import { accountKinds, frequencyLabel, holdingKinds, savingMethods, verdicts } from './labels'
 import { createAccount, saveTransaction } from './ops'
 import { insights, txContext } from './insights'
+import { proposeBudgets, savingTarget, type BudgetLine, type BudgetPlan } from './budgetPlan'
 import { fetchQuotes, formatPrice, priceEur, searchSymbols, typeLabels } from './markets'
 
 // Tutto quello che l'AI sa di te e tutto quello che può fare.
@@ -90,8 +93,10 @@ export function snapshot(d: Data) {
   }
 
   const budgets = budgetStatus(d, month)
+  const mb = monthBudget(d, month)
+  if (mb.total > 0) lines.push('', `BUDGET TOTALE DEL MESE: ${e(mb.total)}, spesi ${e(mb.spent)}, restano ${e(mb.left)} per ${mb.daysLeft} giorni`)
   if (budgets.length) {
-    lines.push('', 'BUDGET DEL MESE:')
+    lines.push('', 'BUDGET DEL MESE PER CATEGORIA:')
     for (const b of budgets) lines.push(`- ${b.category!.name}: spesi ${e(b.spent)} su ${e(b.budget.monthly)}`)
   }
 
@@ -99,7 +104,9 @@ export function snapshot(d: Data) {
   if (rec.length) {
     lines.push('', 'MOVIMENTI RICORRENTI:')
     for (const r of rec)
-      lines.push(`- ${r.note || cat(r.categoryId ?? '')?.name || r.kind}: ${r.kind} ${e(r.amount)} ${r.frequency}, prossimo ${r.nextDate}`)
+      lines.push(
+        `- ${r.note || cat(r.categoryId ?? '')?.name || r.kind}: ${r.kind} ${e(r.amount)} ${frequencyLabel(r).toLowerCase()} (= ${e(monthlyEquivalent(r))} al mese), prossimo ${r.nextDate}${r.endDate ? `, ultimo ${r.endDate}` : ''}`,
+      )
   }
   const next = occurrences(d, addDays(t, 1), addDays(t, 60))
   if (next.length) {
@@ -608,6 +615,61 @@ ${snapshot(d)}` },
     { role: 'user', content: prompt },
   ])
   return reply.content.trim()
+}
+
+// ---------- budget mensile proposto dall'AI ----------
+
+/**
+ * L'AI parte dalla proposta automatica (stessi numeri) e la ritocca guardando memorie, obiettivi e abitudini.
+ * Le spese fisse restano un minimo che non può tagliare.
+ */
+export async function proposeBudgetsWithAi(ai: AiSettings): Promise<BudgetPlan> {
+  const d = await loadData()
+  const auto = proposeBudgets(d)
+  const target = savingTarget(d)
+  const cats = d.categories.filter((c) => !c.archived && c.group !== 'entrata')
+  const byId = new Map(auto.lines.map((l) => [l.categoryId, l]))
+  const table = cats
+    .map((c) => {
+      const l = byId.get(c.id)
+      return `- ${c.name} (${c.group === 'necessita' ? 'necessità' : 'desiderio'}): di solito ${e(l?.usual ?? 0)}, parte fissa ${e(l?.fixed ?? 0)}, proposta automatica ${e(l?.amount ?? 0)}`
+    })
+    .join('\n')
+  const prompt = `Prepara il mio budget mensile per categoria, in modo intelligente e realistico.
+Entrate mensili tipiche: ${e(auto.income)}. Obiettivo di risparmio: ${e(target.amount)} al mese (metodo ${savingMethods[d.settings.method].label}${target.goals ? `, servono ${e(target.goals)} al mese per gli obiettivi dei salvadanai` : ''}).
+Categorie (spesa tipica degli ultimi mesi, parte fissa non tagliabile, proposta automatica dell'app):
+${table}
+
+Regole:
+- La parte fissa non si taglia. Le necessità restano vicine al solito.
+- Taglia soprattutto i desideri dove spendo di più, tenendo conto di memorie, segnali, decisioni passate e obiettivi.
+- Il totale deve lasciarmi almeno l'obiettivo di risparmio, se è possibile.
+- Metti 0 alle categorie che non uso.
+Rispondi SOLO con JSON: {"budget":[{"categoria":"nome esatto della categoria","importo":euro interi,"motivo":"massimo 12 parole"}],"commento":"massimo 2 frasi, franche"}`
+  const reply = await chatCompletion(
+    ai,
+    [
+      { role: 'system', content: `${systemRules}\n\n=== DATI DELL'UTENTE ===\n${snapshot(d)}` },
+      { role: 'user', content: prompt },
+    ],
+    { json: true },
+  )
+  const parsed = parseJsonLoose<{ budget?: { categoria?: string; importo?: number; motivo?: string }[]; commento?: string }>(reply.content)
+  const lines: BudgetLine[] = []
+  for (const x of parsed?.budget ?? []) {
+    const c = cats.find((k) => norm(k.name) === norm(String(x.categoria ?? '')))
+    if (!c || lines.some((l) => l.categoryId === c.id)) continue
+    const base = byId.get(c.id)
+    const fixed = base?.fixed ?? 0
+    const amount = Math.max(fixed, Math.round(Number(x.importo) || 0) * 100)
+    if (!amount) continue
+    lines.push({ categoryId: c.id, amount, usual: base?.usual ?? 0, fixed, reason: String(x.motivo ?? '').slice(0, 140) || base?.reason || '' })
+  }
+  if (!lines.length) throw new Error('L’AI non ha dato una proposta valida: ti mostro quella automatica.')
+  // le spese fisse che l'AI ha dimenticato restano comunque nel budget
+  for (const l of auto.lines) if (l.fixed > 0 && !lines.some((x) => x.categoryId === l.categoryId)) lines.push(l)
+  const total = lines.reduce((s, l) => s + l.amount, 0)
+  return { ...auto, lines, total, saving: auto.income - total, note: String(parsed?.commento ?? '').slice(0, 400) || auto.note, source: 'ai' }
 }
 
 // ---------- inserimento rapido con l'AI ----------

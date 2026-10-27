@@ -6,7 +6,7 @@ import { Card, Empty, SectionTitle, Stat } from '../../components/ui'
 import type { Recurring } from '../../lib/db'
 import { dayLabel } from '../../lib/dates'
 import { monthlyEquivalent, type Data } from '../../lib/finance'
-import { frequencies } from '../../lib/labels'
+import { frequencyLabel } from '../../lib/labels'
 import { eur } from '../../lib/money'
 import { useData } from '../../lib/useData'
 
@@ -40,7 +40,7 @@ export function RecurringPage() {
             <Stat label="Fisse" value={eur(monthlyOut, { round: true })} detail="al mese" />
             <Stat label="Risparmio" value={eur(monthlySaved, { round: true })} detail="automatico" />
           </Card>
-          <p className="mt-2 text-sm text-muted">Le spese annuali (bollo, assicurazione) sono divise per 12 nel totale mensile.</p>
+          <p className="mt-2 text-sm text-muted">Le spese che non sono mensili (bollo, assicurazione, abbonamenti trimestrali) sono divise per mese nei totali.</p>
           <SectionTitle>Prossimi</SectionTitle>
           <div className="-mx-4">
             {active.map((r) => (
@@ -78,7 +78,7 @@ function RecurringRow({ data, r }: { data: Data; r: Recurring }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-semibold">{title}</span>
         <span className="block truncate text-sm text-muted">
-          {frequencies[r.frequency]} · {r.active ? dayLabel(r.nextDate) : 'in pausa'}
+          {frequencyLabel(r)} · {r.active ? dayLabel(r.nextDate) : 'in pausa'}
         </span>
       </span>
       <span className={`shrink-0 font-semibold tabular-nums ${plus ? 'text-brand' : ''}`}>

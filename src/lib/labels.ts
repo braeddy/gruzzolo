@@ -1,4 +1,4 @@
-import type { AccountKind, Category, CategoryGroup, Frequency, HoldingKind, SavingMethod, TxKind, Verdict } from './db'
+import type { AccountKind, Category, CategoryGroup, Frequency, FrequencyUnit, HoldingKind, Recurring, SavingMethod, TxKind, Verdict } from './db'
 
 export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
   conto: { label: 'Conto corrente', emoji: '🏦', liquid: true },
@@ -21,9 +21,56 @@ export const txKinds: Record<TxKind, string> = {
 }
 
 export const frequencies: Record<Frequency, string> = {
+  giornaliera: 'Ogni giorno',
   settimanale: 'Ogni settimana',
+  bisettimanale: 'Ogni 2 settimane',
   mensile: 'Ogni mese',
+  bimestrale: 'Ogni 2 mesi',
+  trimestrale: 'Ogni 3 mesi',
+  semestrale: 'Ogni 6 mesi',
   annuale: 'Ogni anno',
+  personalizzata: 'Personalizzata…',
+}
+
+/** nomi delle unità: [singolare, plurale] */
+export const frequencyUnits: Record<FrequencyUnit, [string, string]> = {
+  giorni: ['giorno', 'giorni'],
+  settimane: ['settimana', 'settimane'],
+  mesi: ['mese', 'mesi'],
+  anni: ['anno', 'anni'],
+}
+
+type Repeat = Pick<Recurring, 'frequency' | 'every' | 'unit'>
+
+/** la regola di ogni frequenza: ogni n unità */
+export function frequencyStep(r: Repeat): { n: number; unit: FrequencyUnit } {
+  switch (r.frequency) {
+    case 'giornaliera':
+      return { n: 1, unit: 'giorni' }
+    case 'settimanale':
+      return { n: 1, unit: 'settimane' }
+    case 'bisettimanale':
+      return { n: 2, unit: 'settimane' }
+    case 'mensile':
+      return { n: 1, unit: 'mesi' }
+    case 'bimestrale':
+      return { n: 2, unit: 'mesi' }
+    case 'trimestrale':
+      return { n: 3, unit: 'mesi' }
+    case 'semestrale':
+      return { n: 6, unit: 'mesi' }
+    case 'annuale':
+      return { n: 1, unit: 'anni' }
+    default:
+      return { n: Math.min(999, Math.max(1, Math.round(r.every ?? 1))), unit: r.unit ?? 'mesi' }
+  }
+}
+
+/** "Ogni mese", "Ogni 10 giorni"... */
+export function frequencyLabel(r: Repeat) {
+  if (r.frequency !== 'personalizzata') return frequencies[r.frequency]
+  const { n, unit } = frequencyStep(r)
+  return n === 1 ? `Ogni ${frequencyUnits[unit][0]}` : `Ogni ${n} ${frequencyUnits[unit][1]}`
 }
 
 export const groups: Record<CategoryGroup, string> = {

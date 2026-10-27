@@ -24,17 +24,19 @@ import { TxRow } from './TxRow'
 import { AllocationBar, series } from './charts'
 import { ProgressRing } from './ProgressRing'
 import { BalanceText } from './groupParts'
+import { SplitRows } from './MethodCharts'
 import {
   friendsBalance,
   budgetStatus,
   goalStatus,
+  monthBudget,
+  monthSaved,
   monthTotals,
   occurrences,
   pots,
   portfolio,
   projection,
   safeToSpend,
-  split503020,
   totals,
   typical,
   type Data,
@@ -193,59 +195,60 @@ export function MonthWidget({ data }: { data: Data }) {
 
 export function MethodWidget({ data }: { data: Data }) {
   const month = monthOf(today())
-  if (data.settings.method === '50-30-20') {
-    const s = split503020(data, month)
-    if (!s.income) return null
-    const rows = [
-      { label: 'Necessità', value: s.needs, target: 0.5 },
-      { label: 'Desideri', value: s.wants, target: 0.3 },
-      { label: 'Risparmio', value: s.saved, target: 0.2, isSaving: true },
-    ]
+  const method = data.settings.method
+  const charts = <TextLink to="/impostazioni/metodo">Grafici</TextLink>
+  if (method === '50-30-20')
     return (
-      <Widget title="50 / 30 / 20 di questo mese" icon={PiggyBank} action={<TextLink to="/impostazioni/metodo">Metodo</TextLink>}>
-        <div className="space-y-3">
-          {rows.map((x) => {
-            const limit = s.income * x.target
-            return (
-              <div key={x.label}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className="font-semibold">
-                    {x.label} <span className="font-normal text-muted">· {Math.round(x.target * 100)}%</span>
-                  </span>
-                  <span className="tabular-nums">
-                    {r(x.value)} <span className="text-muted">/ {r(limit)}</span>
-                  </span>
-                </div>
-                {x.isSaving ? (
-                  <div className="h-2 overflow-hidden rounded-full bg-brand-soft">
-                    <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (x.value / limit) * 100)}%` }} />
-                  </div>
-                ) : (
-                  <Meter ratio={x.value / limit} label={x.label} />
-                )}
-              </div>
-            )
-          })}
-        </div>
+      <Widget title="50 / 30 / 20 di questo mese" icon={PiggyBank} action={charts}>
+        <SplitRows data={data} />
+      </Widget>
+    )
+  if (method === 'paga-prima-te') {
+    const ms = monthSaved(data, month)
+    const income = ms.income || typical(data).income
+    const target = Math.round((income * data.settings.payFirstPct) / 100)
+    return (
+      <Widget title="Paga prima te stesso" icon={PiggyBank} action={charts}>
+        <p className="text-base">
+          Messi da parte questo mese: <strong className="tabular-nums">{r(ms.saved)}</strong>
+          {target > 0 && <span className="text-muted"> su {r(target)} ({data.settings.payFirstPct}% delle entrate)</span>}
+        </p>
+        {target > 0 && (
+          <div className="mt-2">
+            <Meter ratio={ms.saved / target} label="Risparmio del mese rispetto all'obiettivo" />
+          </div>
+        )}
       </Widget>
     )
   }
   const budgets = budgetStatus(data, month)
-  const title = data.settings.method === 'buste' ? 'Le tue buste' : 'Budget del mese'
-  if (!budgets.length)
+  const mb = monthBudget(data, month)
+  const title = method === 'buste' ? 'Le tue buste' : 'Budget del mese'
+  if (!budgets.length && !mb.total)
     return (
       <Widget title={title} icon={PiggyBank}>
-        <Link to="/impostazioni/budget" className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:bg-fill">
-          Dai un tetto mensile alle categorie (spesa, ristoranti, svago…) e qui vedrai quanto ti resta →
+        <Link to="/impostazioni/budget" className="block rounded-xl border border-dashed border-line p-3 text-base text-muted hover:bg-fill">
+          Decidi quanto spendere al massimo ogni mese (anche con l’aiuto dell’AI) e qui vedrai quanto ti resta →
         </Link>
       </Widget>
     )
   return (
-    <Widget title={title} icon={PiggyBank} action={<TextLink to="/impostazioni/budget">Modifica</TextLink>}>
+    <Widget title={title} icon={PiggyBank} action={method === 'buste' ? charts : <TextLink to="/impostazioni/budget">Modifica</TextLink>}>
+      {mb.total > 0 && (
+        <div className="mb-3">
+          <div className="mb-1 flex justify-between gap-2 text-base">
+            <span className="font-semibold">In tutto</span>
+            <span className="tabular-nums">
+              {r(mb.spent)} <span className="text-muted">/ {r(mb.total)}</span>
+            </span>
+          </div>
+          <Meter ratio={mb.ratio} label="Budget del mese" />
+        </div>
+      )}
       <div className="space-y-3">
-        {budgets.slice(0, 6).map((b) => (
+        {budgets.slice(0, 5).map((b) => (
           <div key={b.budget.categoryId}>
-            <div className="mb-1 flex justify-between gap-2 text-sm">
+            <div className="mb-1 flex justify-between gap-2 text-base">
               <span className="truncate font-semibold">
                 {b.category!.emoji} {b.category!.name}
               </span>

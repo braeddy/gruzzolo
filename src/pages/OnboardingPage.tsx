@@ -4,10 +4,10 @@ import { ChevronLeft } from 'lucide-react'
 import { AppIcon, Wordmark } from '../components/Logo'
 import { Button, MoneyField, Notice, SelectField, TextField, Toggle } from '../components/ui'
 import { db, defaultProfile, newId, nowIso, setSetting, type IncomeType, type SavingMethod } from '../lib/db'
-import { addMonths, today } from '../lib/dates'
+import { daysInMonth, monthOf, today } from '../lib/dates'
 import { savingMethods } from '../lib/labels'
 import { parseAmount } from '../lib/money'
-import { createAccount } from '../lib/ops'
+import { createAccount, nextOccurrence } from '../lib/ops'
 
 const steps = 4
 
@@ -44,10 +44,12 @@ export function OnboardingPage() {
     await setSetting('method', method)
     if (autoSalary && declaredIncome > 0 && incomeType !== 'nessuno') {
       const salary = await db.categories.filter((c) => c.name === 'Stipendio').first()
-      const day = Math.min(28, Math.max(1, Number(salaryDay) || 27))
+      // anche il 30 o il 31: nei mesi più corti arriva l'ultimo giorno del mese
+      const day = Math.min(31, Math.max(1, Number(salaryDay) || 27))
       const t = today()
-      let next = `${t.slice(0, 8)}${String(day).padStart(2, '0')}`
-      if (next <= t) next = addMonths(next, 1)
+      const month = monthOf(t)
+      let next = `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, '0')}`
+      if (next <= t) next = nextOccurrence({ frequency: 'mensile', anchorDay: day }, next)
       await db.recurring.add({
         id: newId(),
         kind: 'entrata',
@@ -56,6 +58,7 @@ export function OnboardingPage() {
         categoryId: salary?.id,
         note: incomeType === 'pensione' ? 'Pensione' : 'Stipendio',
         frequency: 'mensile',
+        anchorDay: day,
         nextDate: next,
         active: true,
         createdAt: nowIso(),

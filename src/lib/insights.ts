@@ -5,6 +5,7 @@ import {
   budgetStatus,
   emergency,
   goalStatus,
+  monthBudget,
   monthTotals,
   monthlyEquivalent,
   occurrences,
@@ -90,7 +91,22 @@ export function insights(d: Data): Insight[] {
       })
   }
 
-  // budget
+  // budget totale del mese
+  const mb = monthBudget(d, month)
+  if (mb.total > 0) {
+    if (mb.spent > mb.total)
+      out.push({ id: 'budget-mese', tone: 'bad', title: 'Budget del mese superato', text: `Hai speso ${r(mb.spent)} su ${r(mb.total)}.`, to: '/impostazioni/budget' })
+    else if (day >= 5 && mb.spent > mb.expected * 1.1 && mb.spent - mb.expected > 2000)
+      out.push({
+        id: 'budget-mese',
+        tone: 'warn',
+        title: 'Stai consumando il budget troppo in fretta',
+        text: `A oggi saresti in linea con ${r(mb.expected)}, hai già speso ${r(mb.spent)}. Restano ${r(mb.left)} per ${mb.daysLeft} giorni.`,
+        to: '/impostazioni/budget',
+      })
+  }
+
+  // budget delle categorie
   for (const b of budgetStatus(d, month)) {
     if (b.ratio >= 1)
       out.push({ id: `budget-${b.budget.categoryId}`, tone: 'bad', title: `Budget ${b.category!.name} sforato`, text: `Spesi ${r(b.spent)} su ${r(b.budget.monthly)}.`, to: '/impostazioni/budget' })

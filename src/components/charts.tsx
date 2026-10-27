@@ -253,3 +253,295 @@ export function AllocationBar({ slices }: { slices: Slice[] }) {
     </figure>
   )
 }
+
+// ---------- colonne: forma di una barra con gli angoli arrotondati solo dove serve ----------
+
+function barPath(x: number, top: number, w: number, bottom: number, roundTop: boolean, roundBottom: boolean) {
+  const h = bottom - top
+  if (h <= 0.5) return ''
+  const r = Math.min(4, h / 2, w / 2)
+  const rt = roundTop ? r : 0
+  const rb = roundBottom ? r : 0
+  return [
+    `M${x},${bottom - rb}`,
+    `V${top + rt}`,
+    rt ? `Q${x},${top} ${x + rt},${top}` : '',
+    `H${x + w - rt}`,
+    rt ? `Q${x + w},${top} ${x + w},${top + rt}` : '',
+    `V${bottom - rb}`,
+    rb ? `Q${x + w},${bottom} ${x + w - rb},${bottom}` : '',
+    `H${x + rb}`,
+    rb ? `Q${x},${bottom} ${x},${bottom - rb}` : '',
+    'Z',
+  ].join('')
+}
+
+/** linea tratteggiata di un obiettivo, con la sua etichetta a destra */
+function TargetLine({ y, x1, x2, label }: { y: number; x1: number; x2: number; label: string }) {
+  return (
+    <g>
+      <line x1={x1} x2={x2} y1={y} y2={y} stroke="#111318" strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="4 3" />
+      <text x={x2 + 4} y={y + 3.5} fontSize={10} fill="#111318" fontWeight={600}>
+        {label}
+      </text>
+    </g>
+  )
+}
+
+// ---------- colonne impilate in percentuale (50/30/20 mese per mese) ----------
+
+export interface StackSeries {
+  key: string
+  label: string
+  color: string
+}
+
+export interface StackColumn {
+  label: string
+  /** percentuali, una per serie, nello stesso ordine */
+  values: number[]
+}
+
+export function StackedColumns({
+  columns,
+  series: stack,
+  targets = [],
+  label,
+}: {
+  columns: StackColumn[]
+  series: StackSeries[]
+  targets?: { value: number; label: string }[]
+  label: string
+}) {
+  const [active, setActive] = useState(columns.length - 1)
+  if (!columns.length) return null
+  const width = 340
+  const height = 190
+  const pad = { l: 34, r: 34, t: 10, b: 22 }
+  const tops = columns.map((c) => c.values.reduce((s, v) => s + Math.max(0, v), 0))
+  const hi = Math.max(100, Math.ceil(Math.max(...tops) / 25) * 25)
+  const band = (width - pad.l - pad.r) / columns.length
+  const bar = Math.min(26, band * 0.6)
+  const y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b)
+  const col = columns[Math.min(active, columns.length - 1)]
+  const ticks = [0, 50, 100, ...(hi > 100 ? [hi] : [])]
+
+  return (
+    <figure className="select-none">
+      <figcaption className="mb-2 text-base">
+        <span className="font-semibold capitalize">{col.label}</span>
+        <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+          {stack.map((s, i) => (
+            <span key={s.key} className="flex items-center gap-1.5 text-muted">
+              <span className="size-3 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
+              {s.label} <strong className="text-ink tabular-nums">{Math.round(col.values[i] ?? 0)}%</strong>
+            </span>
+          ))}
+        </span>
+      </figcaption>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full"
+        role="img"
+        aria-label={`${label}. ${columns.map((c) => `${c.label}: ${stack.map((s, i) => `${s.label} ${Math.round(c.values[i] ?? 0)}%`).join(', ')}`).join('; ')}`}
+      >
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c3c2b7' : grid} strokeWidth={1} />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
+              {t}%
+            </text>
+          </g>
+        ))}
+        {columns.map((c, i) => {
+          const cx = pad.l + band * i + band / 2
+          const shown = c.values.map((v) => Math.max(0, v))
+          const lastNonZero = shown.reduce((last, v, j) => (v > 0 ? j : last), -1)
+          let acc = 0
+          return (
+            <g key={c.label} onClick={() => setActive(i)} className="cursor-pointer">
+              <rect x={cx - band / 2} y={pad.t} width={band} height={height - pad.t} fill={i === active ? 'rgba(0,0,0,0.04)' : 'transparent'} rx={6} />
+              {shown.map((v, j) => {
+                if (v <= 0) return null
+                const bottom = y(acc)
+                acc += v
+                // 2px di spazio tra un pezzo e l'altro, angoli tondi solo in cima
+                const top = y(acc) + (j < lastNonZero ? 2 : 0)
+                return <path key={j} d={barPath(cx - bar / 2, top, bar, bottom, j === lastNonZero, false)} fill={stack[j].color} />
+              })}
+              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? '#111318' : axis} fontWeight={i === active ? 700 : 400}>
+                {c.label}
+              </text>
+            </g>
+          )
+        })}
+        {targets.map((t) => (
+          <TargetLine key={t.label} y={y(t.value)} x1={pad.l} x2={width - pad.r} label={t.label} />
+        ))}
+      </svg>
+    </figure>
+  )
+}
+
+// ---------- colonne con la linea dell'obiettivo (risparmio, buste) ----------
+
+export interface TargetColumn {
+  label: string
+  value: number
+  /** testo in più per il mese toccato */
+  detail?: string
+}
+
+export function TargetColumns({
+  columns,
+  target,
+  targetLabel,
+  label,
+  format,
+  axisFormat = format,
+  color = '#0a7d4f',
+}: {
+  columns: TargetColumn[]
+  target?: number
+  targetLabel?: string
+  label: string
+  format: (v: number) => string
+  axisFormat?: (v: number) => string
+  color?: string
+}) {
+  const [active, setActive] = useState(columns.length - 1)
+  if (!columns.length) return null
+  const width = 340
+  const height = 180
+  const pad = { l: 40, r: 44, t: 10, b: 22 }
+  const values = columns.map((c) => c.value)
+  const hi = niceMax(Math.max(0, ...values, target ?? 0))
+  const minV = Math.min(0, ...values)
+  const lo = minV < 0 ? -niceMax(-minV) : 0
+  const y = (v: number) => pad.t + ((hi - v) / (hi - lo || 1)) * (height - pad.t - pad.b)
+  const band = (width - pad.l - pad.r) / columns.length
+  const bar = Math.min(26, band * 0.6)
+  const col = columns[Math.min(active, columns.length - 1)]
+  const ticks = [...new Set([lo, 0, hi])]
+  const negative = '#d03b3b'
+
+  return (
+    <figure className="select-none">
+      <figcaption className="mb-2 text-base">
+        <span className="font-semibold capitalize">{col.label}</span>{' '}
+        <strong className={`tabular-nums ${col.value < 0 ? 'text-bad-ink' : 'text-ink'}`}>{format(col.value)}</strong>
+        {col.detail && <span className="block text-sm text-muted">{col.detail}</span>}
+      </figcaption>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`${label}. ${columns.map((c) => `${c.label}: ${format(c.value)}`).join('; ')}`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c3c2b7' : grid} strokeWidth={1} />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
+              {axisFormat(t)}
+            </text>
+          </g>
+        ))}
+        {columns.map((c, i) => {
+          const cx = pad.l + band * i + band / 2
+          const up = c.value >= 0
+          return (
+            <g key={c.label} onClick={() => setActive(i)} className="cursor-pointer">
+              <rect x={cx - band / 2} y={pad.t} width={band} height={height - pad.t} fill={i === active ? 'rgba(0,0,0,0.04)' : 'transparent'} rx={6} />
+              <path
+                d={up ? barPath(cx - bar / 2, y(c.value), bar, y(0), true, false) : barPath(cx - bar / 2, y(0), bar, y(c.value), false, true)}
+                fill={up ? color : negative}
+              />
+              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? '#111318' : axis} fontWeight={i === active ? 700 : 400}>
+                {c.label}
+              </text>
+            </g>
+          )
+        })}
+        {target !== undefined && target > 0 && <TargetLine y={y(target)} x1={pad.l} x2={width - pad.r} label={targetLabel ?? axisFormat(target)} />}
+      </svg>
+    </figure>
+  )
+}
+
+// ---------- buste: quanto è stato speso di ogni budget, e dove dovresti essere oggi ----------
+
+export interface EnvelopeItem {
+  key: string
+  emoji: string
+  label: string
+  budget: number
+  spent: number
+  /** parte fissa (affitto, abbonamenti): si paga tutta in una volta, non è "spendere in fretta" */
+  fixed?: number
+}
+
+export function EnvelopeBars({ items, dayRatio }: { items: EnvelopeItem[]; dayRatio: number }) {
+  return (
+    <figure>
+      <ul className="space-y-4">
+        {items.map((it) => {
+          const ratio = it.budget > 0 ? it.spent / it.budget : 0
+          const over = it.spent > it.budget
+          const fixed = Math.min(it.fixed ?? 0, it.budget)
+          const variableBudget = it.budget - fixed
+          // busta fatta (quasi) solo di spese fisse: non ha senso il ritmo di spesa
+          const onlyFixed = fixed > 0 && variableBudget < it.budget * 0.1
+          // il ritmo si misura sulla parte variabile, dopo aver tolto le spese fisse già pagate
+          const variableSpent = Math.max(0, it.spent - fixed)
+          const fast = !over && !onlyFixed && variableBudget > 0 && variableSpent / variableBudget > dayRatio + 0.1
+          // colori di stato sempre insieme alla parola
+          const look = over
+            ? { color: 'var(--color-bad)', text: 'busta finita', ink: 'text-bad-ink' }
+            : fast
+              ? { color: 'var(--color-warn)', text: 'stai spendendo in fretta', ink: 'text-warn-ink' }
+              : onlyFixed
+                ? { color: '#898781', text: 'spesa fissa', ink: 'text-muted' }
+                : { color: 'var(--color-brand)', text: 'in linea', ink: 'text-good-ink' }
+          return (
+            <li key={it.key}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-2 text-base">
+                <span className="min-w-0 truncate font-semibold">
+                  <span aria-hidden="true">{it.emoji}</span> {it.label}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {over ? (
+                    <strong className="text-bad-ink">⚠ oltre di {eur(it.spent - it.budget, { round: true })}</strong>
+                  ) : (
+                    <>
+                      restano <strong>{eur(it.budget - it.spent, { round: true })}</strong>
+                    </>
+                  )}
+                </span>
+              </div>
+              <div
+                className="relative h-4 rounded-full bg-fill"
+                role="meter"
+                aria-label={`${it.label}: speso ${eur(it.spent, { round: true })} su ${eur(it.budget, { round: true })}, ${look.text}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(ratio * 100)}
+              >
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, ratio * 100))}%`, background: look.color }} />
+                {!onlyFixed && (
+                  <span
+                    className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-ink/70"
+                    // con una parte fissa, oggi dovresti essere a: fisso + parte variabile in proporzione ai giorni
+                    style={{ left: `${Math.min(100, ((fixed + variableBudget * dayRatio) / (it.budget || 1)) * 100)}%` }}
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                {eur(it.spent, { round: true })} di {eur(it.budget, { round: true })} · <span className={`font-semibold ${look.ink}`}>{look.text}</span>
+              </p>
+            </li>
+          )
+        })}
+      </ul>
+      <figcaption className="mt-4 flex items-center gap-2 text-sm text-muted">
+        <span className="h-4 w-0.5 shrink-0 rounded-full bg-ink/70" aria-hidden="true" />
+        La lineetta è dove dovresti essere oggi, spendendo in modo regolare.
+      </figcaption>
+    </figure>
+  )
+}

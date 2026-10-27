@@ -62,7 +62,7 @@ export function SettingsPage() {
           Spese e entrate fisse
         </RowLink>
         <RowLink to="/impostazioni/budget" icon={LayoutGrid} value={data.budgets.length || undefined}>
-          Budget mensili
+          Budget del mese
         </RowLink>
         <RowLink to="/impostazioni/categorie" icon={Tags}>
           Categorie

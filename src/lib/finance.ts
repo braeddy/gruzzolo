@@ -15,7 +15,7 @@ import {
   type Verdict,
 } from './db'
 import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, shortDate, today } from './dates'
-import { accountKinds } from './labels'
+import { accountKinds, frequencyStep } from './labels'
 import { nextOccurrence } from './ops'
 
 // Il "cervello" dei numeri: tutti i calcoli sono qui e sono deterministici.
@@ -171,10 +171,11 @@ export function history(d: Data, n: number) {
   return Array.from({ length: n }, (_, i) => monthTotals(d, shiftMonth(now, i - n + 1)))
 }
 
-export function monthlyEquivalent(r: Pick<Recurring, 'amount' | 'frequency'>) {
-  if (r.frequency === 'settimanale') return Math.round((r.amount * 52) / 12)
-  if (r.frequency === 'annuale') return Math.round(r.amount / 12)
-  return r.amount
+/** quanto vale al mese un movimento che si ripete (es. 120 € ogni 3 mesi = 40 € al mese) */
+export function monthlyEquivalent(r: Pick<Recurring, 'amount' | 'frequency' | 'every' | 'unit'>) {
+  const { n, unit } = frequencyStep(r)
+  const perMonth = unit === 'giorni' ? 30.44 / n : unit === 'settimane' ? 52 / 12 / n : unit === 'mesi' ? 1 / n : 1 / (12 * n)
+  return Math.round(r.amount * perMonth)
 }
 
 /** entrate e spese "tipiche" di un mese: dallo storico, oppure da quanto dichiarato nel profilo */
@@ -345,6 +346,83 @@ export function budgetStatus(d: Data, month: string) {
     })
     .filter((x) => x.category && !x.category.archived)
     .sort((a, b) => b.ratio - a.ratio)
+}
+
+/** budget totale del mese: quello scelto a mano o, se manca, la somma dei budget delle categorie */
+export function monthBudget(d: Data, month: string) {
+  const categories = d.budgets.reduce((s, b) => s + b.monthly, 0)
+  const total = d.settings.monthlyBudget ?? categories
+  const spent = monthTotals(d, month).expense
+  const days = daysInMonth(month)
+  const day = month === monthOf(today()) ? Number(today().slice(8)) : days
+  return {
+    total,
+    categories,
+    spent,
+    left: total - spent,
+    ratio: total > 0 ? spent / total : 0,
+    /** quanto avresti dovuto spendere fino a oggi andando "dritto" */
+    expected: Math.round((total * day) / days),
+    daysLeft: days - day + 1,
+    manual: d.settings.monthlyBudget !== null,
+  }
+}
+
+/** spesa mensile tipica per categoria: media degli ultimi n mesi con movimenti */
+export function categoryAverages(d: Data, n = 3) {
+  const now = monthOf(today())
+  const months = Array.from({ length: n }, (_, i) => monthTotals(d, shiftMonth(now, -(i + 1)))).filter((m) => m.count > 0)
+  const out = new Map<string, number>()
+  if (!months.length) {
+    // nessun mese completo: si proietta il mese in corso (dopo la prima settimana)
+    const cur = monthTotals(d, now)
+    const day = Number(today().slice(8))
+    if (day >= 7) for (const [id, v] of cur.byCategory) out.set(id, Math.round((v * daysInMonth(now)) / day))
+    return out
+  }
+  for (const m of months) for (const [id, v] of m.byCategory) out.set(id, (out.get(id) ?? 0) + v)
+  for (const [id, v] of out) out.set(id, Math.round(v / months.length))
+  return out
+}
+
+/** spese fisse mensili per categoria, dai movimenti programmati (affitto, abbonamenti...) */
+export function fixedByCategory(d: Data) {
+  const out = new Map<string, number>()
+  for (const r of d.recurring) {
+    if (!r.active || r.kind !== 'uscita' || !r.categoryId) continue
+    out.set(r.categoryId, (out.get(r.categoryId) ?? 0) + monthlyEquivalent(r))
+  }
+  return out
+}
+
+/**
+ * soldi messi da parte nel mese: versamenti verso risparmi e salvadanai + investimenti, meno i prelievi.
+ * early = quanto è stato messo via entro 3 giorni dall'entrata principale ("paga prima te stesso")
+ */
+export function monthSaved(d: Data, month: string) {
+  const byId = new Map(d.accounts.map((a) => [a.id, a]))
+  const isSaving = (id?: string) => {
+    const a = id ? byId.get(id) : undefined
+    return !!a && !isLiquid(a) && a.kind !== 'gruppo'
+  }
+  const inMonth = d.transactions.filter((t) => monthOf(t.date) === month)
+  const payday = inMonth.filter((t) => t.kind === 'entrata').sort((a, b) => b.amount - a.amount)[0]?.date ?? null
+  let saved = 0
+  let early = 0
+  for (const t of inMonth) {
+    let v = 0
+    if (t.kind === 'investimento') v = t.amount
+    else if (t.kind === 'disinvestimento') v = -t.amount
+    else if (t.kind === 'trasferimento') {
+      const to = isSaving(t.toAccountId)
+      const from = isSaving(t.accountId)
+      if (to && !from) v = t.amount
+      else if (from && !to) v = -t.amount
+    }
+    saved += v
+    if (v > 0 && payday && t.date >= payday && t.date <= addDays(payday, 3)) early += v
+  }
+  return { saved, early, payday, income: monthTotals(d, month).income }
 }
 
 /** metodo 50/30/20 sul mese indicato */
