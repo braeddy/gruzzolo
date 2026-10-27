@@ -1,0 +1,11 @@
+// Pubblicazione su Cloudflare: solo file statici (la cartella dist creata da `npm run build`)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gruzzolo",
+  "compatibility_date": "2026-10-23",
+  "assets": {
+    "directory": "./dist",
+    // indirizzi come /profilo aprono comunque l'app, che poi mostra la pagina giusta
+    "not_found_handling": "single-page-application"
+  }
+}

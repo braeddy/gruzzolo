@@ -1,0 +1,130 @@
+import { useState } from 'react'
+import { Link, Navigate, useParams } from 'react-router'
+import { Pencil, Repeat } from 'lucide-react'
+import { HeaderLink, Screen } from '../components/Screen'
+import { Splash } from '../components/Splash'
+import { TxRow } from '../components/TxRow'
+import { LineChart } from '../components/charts'
+import { Button, ButtonLink, Card, MoneyField, SectionTitle, Stat } from '../components/ui'
+import { fullDate, shortDate } from '../lib/dates'
+import { holdingStats } from '../lib/finance'
+import { frequencies, holdingKinds } from '../lib/labels'
+import { centsToInput, eur, parseAmount, pct } from '../lib/money'
+import { updateHoldingValue } from '../lib/ops'
+import { useData } from '../lib/useData'
+
+export function HoldingPage() {
+  const { id } = useParams()
+  const data = useData()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  if (!data) return <Splash />
+  const h = data.holdings.find((x) => x.id === id)
+  if (!h) return <Navigate to="/investimenti" replace />
+  const s = holdingStats(data, h)
+  const points = data.valuations.filter((v) => v.holdingId === h.id).map((v) => ({ label: shortDate(v.date), value: v.value }))
+  const txs = data.transactions.filter((t) => t.holdingId === h.id)
+  const pacs = data.recurring.filter((r) => r.active && r.holdingId === h.id)
+
+  async function saveValue() {
+    const cents = parseAmount(value)
+    if (cents === null || !h) return
+    await updateHoldingValue(h.id, cents)
+    setEditing(false)
+  }
+
+  return (
+    <Screen
+      title={h.name}
+      back="/investimenti"
+      right={
+        <HeaderLink to={`/investimenti/${h.id}/modifica`} label="Modifica">
+          <Pencil className="size-5" strokeWidth={1.8} />
+        </HeaderLink>
+      }
+    >
+      <p className="text-sm text-muted">
+        {holdingKinds[h.kind].emoji} {holdingKinds[h.kind].label}
+        {h.ticker ? ` · ${h.ticker}` : ''}
+      </p>
+      <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight">{eur(h.currentValue)}</p>
+      <p className={`text-sm font-semibold ${s.gain >= 0 ? 'text-good-ink' : 'text-bad-ink'}`}>
+        {s.gain >= 0 ? '▲' : '▼'} {eur(s.gain, { sign: true })} ({pct(s.gainPct, 1)})
+      </p>
+      <p className="mt-0.5 text-[13px] text-muted">Valore aggiornato al {fullDate(h.valueUpdatedAt)}</p>
+
+      {editing ? (
+        <Card className="mt-4 space-y-3 p-4">
+          <MoneyField label="Valore di oggi" value={value} onChange={(e) => setValue(e.target.value)} autoFocus hint="Lo trovi nell’app della banca o del broker." />
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setEditing(false)} className="flex-1">
+              Annulla
+            </Button>
+            <Button onClick={saveValue} className="flex-1">
+              Salva
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              setValue(centsToInput(h.currentValue))
+              setEditing(true)
+            }}
+          >
+            Aggiorna valore
+          </Button>
+          <ButtonLink size="sm" variant="secondary" to={`/nuovo?tipo=investimento&investimento=${h.id}`}>
+            Compra
+          </ButtonLink>
+          <ButtonLink size="sm" variant="secondary" to={`/nuovo?tipo=disinvestimento&investimento=${h.id}`}>
+            Vendi
+          </ButtonLink>
+        </div>
+      )}
+
+      {points.length >= 2 && (
+        <>
+          <SectionTitle>Andamento</SectionTitle>
+          <LineChart points={points} label={`Valore di ${h.name}`} />
+        </>
+      )}
+
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <Stat label="Versati" value={eur(s.invested)} />
+        <Stat label="Tasse se vendi oggi" value={eur(Math.max(0, s.gain) * (h.kind === 'titoli_stato' ? 0.125 : h.kind === 'previdenza' ? 0.15 : 0.26))} detail="stima" />
+      </div>
+
+      <SectionTitle>Piano di accumulo (PAC)</SectionTitle>
+      {pacs.length ? (
+        pacs.map((r) => (
+          <Link key={r.id} to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line p-3 active:bg-fill">
+            <Repeat className="size-5 text-brand" aria-hidden="true" />
+            <span className="flex-1 text-[15px]">
+              <strong>{eur(r.amount)}</strong> {frequencies[r.frequency].toLowerCase()} · prossimo {shortDate(r.nextDate)}
+            </span>
+          </Link>
+        ))
+      ) : (
+        <Link
+          to={`/impostazioni/ricorrenti/nuovo?tipo=investimento&investimento=${h.id}`}
+          className="block rounded-2xl border border-dashed border-line p-4 text-sm text-muted active:bg-fill"
+        >
+          Versi ogni mese? Imposta un PAC e verrà registrato da solo →
+        </Link>
+      )}
+
+      {h.note && (
+        <>
+          <SectionTitle>Note</SectionTitle>
+          <p className="text-[15px] whitespace-pre-line">{h.note}</p>
+        </>
+      )}
+
+      <SectionTitle>Movimenti</SectionTitle>
+      {txs.length ? txs.map((t) => <TxRow key={t.id} data={data} tx={t} />) : <p className="text-sm text-muted">Nessun acquisto o vendita registrati.</p>}
+    </Screen>
+  )
+}

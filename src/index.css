@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* Colori e font dell'app: usarli sempre tramite le classi (bg-brand, text-muted, ...).
+   Stile: bianco e pulito come Instagram, pulsanti neri, il verde solo nei dettagli. */
+@theme {
+  --color-brand: #0a7d4f;
+  --color-brand-strong: #086641;
+  --color-brand-light: #2bc48a;
+  --color-brand-soft: #e8f6ef;
+  --color-sky: #0ea5e9;
+  --color-ink: #111318;
+  --color-muted: #737373;
+  --color-line: #dbdbdb;
+  --color-fill: #efefef;
+  --color-fill-strong: #e2e2e2;
+  --color-field: #fafafa;
+  --color-canvas: #ffffff;
+  /* stati: sempre insieme a icona + parola, mai solo colore */
+  --color-good: #0ca30c;
+  --color-good-ink: #006300;
+  --color-warn: #fab219;
+  --color-warn-ink: #8a5a00;
+  --color-bad: #d03b3b;
+  --color-bad-ink: #a32020;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Spazi riservati a notch e barra Home dell'iPhone */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Anello sfumato delle "storie" (salvadanai) */
+@utility bg-ring {
+  background: conic-gradient(from 200deg, #2bc48a, #0ea5e9, #0a7d4f, #2bc48a);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+#root {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

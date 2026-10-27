@@ -1,0 +1,301 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ArrowUp, Brain, Camera, Trash2, Undo2, X } from 'lucide-react'
+import { HeaderButton, Screen } from '../components/Screen'
+import { Splash } from '../components/Splash'
+import { RichText } from '../components/RichText'
+import { VerdictBadge } from '../components/VerdictBadge'
+import { AppIcon } from '../components/Logo'
+import { ButtonLink } from '../components/ui'
+import { providers, shrinkImage } from '../lib/ai'
+import { askAssistant } from '../lib/assistant'
+import { db, newId, nowIso, type ChatCard, type ChatMessage } from '../lib/db'
+import { eur } from '../lib/money'
+import { deleteTransaction } from '../lib/ops'
+import { useData } from '../lib/useData'
+
+const suggestions = [
+  'Posso permettermi un iPhone da 1.000 €?',
+  'Dove spendo di più questo mese?',
+  'Come posso risparmiare 200 € al mese?',
+  'Simula un PAC da 150 € al mese per 20 anni',
+  'Ho 5.000 € fermi sul conto: cosa ne faccio?',
+  'Quando posso comprare un’auto da 15.000 €?',
+]
+
+// Chat stile messaggi diretti di Instagram
+export function ChatPage() {
+  const data = useData()
+  const messages = useLiveQuery(() => db.chat.orderBy('createdAt').toArray())
+  const [params, setParams] = useSearchParams()
+  const [text, setText] = useState('')
+  const [image, setImage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const sentInitial = useRef(false)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [messages?.length, busy])
+
+  // domanda arrivata da un'altra pagina (es. "Parlane in chat")
+  useEffect(() => {
+    const q = params.get('q')
+    if (q && data?.settings.ai && messages && !sentInitial.current) {
+      sentInitial.current = true
+      setParams({}, { replace: true })
+      send(q)
+    }
+  }, [params, data, messages])
+
+  if (!data || !messages) return <Splash />
+  const ai = data.settings.ai
+
+  async function send(raw: string) {
+    const content = raw.trim()
+    if ((!content && !image) || busy || !ai) return
+    const userMsg: ChatMessage = { id: newId(), role: 'user', content, image: image ?? undefined, createdAt: nowIso() }
+    await db.chat.add(userMsg)
+    setText('')
+    setImage(null)
+    setBusy(true)
+    try {
+      const history = await db.chat.orderBy('createdAt').toArray()
+      const reply = await askAssistant(ai, history)
+      await db.chat.add({ id: newId(), role: 'assistant', content: reply.content, cards: reply.cards, createdAt: nowIso() })
+    } catch (e) {
+      await db.chat.add({ id: newId(), role: 'assistant', content: (e as Error).message, error: true, createdAt: nowIso() })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function clear() {
+    if (confirm('Cancellare la conversazione? Le memorie dell’AI restano.')) await db.chat.clear()
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <Screen
+        back="/"
+        title={
+          <span className="flex items-center justify-center gap-2">
+            <AppIcon className="size-7" />
+            <span>
+              <span className="block text-[15px] leading-tight">Gruzzolo AI</span>
+              <span className="block text-[11px] leading-tight font-normal text-muted">{ai ? providers[ai.provider].label : 'non collegata'}</span>
+            </span>
+          </span>
+        }
+        right={
+          <>
+            <Link to="/impostazioni/memorie" aria-label="Memorie dell’AI" className="grid size-10 place-items-center rounded-full active:bg-black/5">
+              <Brain className="size-6" strokeWidth={1.8} />
+            </Link>
+            {messages.length > 0 && (
+              <HeaderButton onClick={clear} label="Cancella conversazione">
+                <Trash2 className="size-5" strokeWidth={1.8} />
+              </HeaderButton>
+            )}
+          </>
+        }
+      >
+        {!ai ? (
+          <div className="flex flex-col items-center py-10 text-center">
+            <AppIcon className="size-20" />
+            <h2 className="mt-4 text-xl font-bold">Collega l’AI per iniziare</h2>
+            <p className="mt-1 max-w-xs text-muted">È gratis: ti serve solo una chiave di Google Gemini o Groq. Ti guido passo passo.</p>
+            <ButtonLink to="/impostazioni/ai" className="mt-5">
+              Collega ora
+            </ButtonLink>
+          </div>
+        ) : (
+          <div className="space-y-3 pb-28">
+            {messages.length === 0 && (
+              <div className="flex flex-col items-center pt-6 pb-2 text-center">
+                <AppIcon className="size-20" />
+                <h2 className="mt-3 text-xl font-bold">Ciao{data.settings.profile.name ? ` ${data.settings.profile.name}` : ''}! 👋</h2>
+                <p className="mt-1 max-w-xs text-sm text-muted">
+                  Conosco i tuoi conti, le spese, gli obiettivi e le scadenze. Chiedimi qualsiasi cosa, oppure raccontami una spesa e la registro io.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {suggestions.map((s) => (
+                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line px-3.5 py-2 text-sm active:bg-fill">
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {messages.map((m) => (
+              <Bubble key={m.id} message={m} />
+            ))}
+            {busy && (
+              <div className="flex items-end gap-2">
+                <AppIcon className="size-7 shrink-0" />
+                <div className="flex gap-1 rounded-3xl bg-fill px-4 py-3.5" aria-label="Sto pensando">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </Screen>
+
+      {ai && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            send(text)
+          }}
+          className="fixed inset-x-0 bottom-0 z-30 bg-white/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur"
+        >
+          <div className="mx-auto max-w-xl">
+            {image && (
+              <div className="relative mb-2 inline-block">
+                <img src={image} alt="Foto allegata" className="h-20 rounded-xl object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setImage(null)}
+                  aria-label="Togli foto"
+                  className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-ink text-white"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            )}
+            <div className="flex items-end gap-2 rounded-[24px] border border-line bg-white p-1.5 pl-2">
+              {providers[ai.provider].vision && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    aria-label="Allega foto di uno scontrino"
+                    className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white active:bg-brand-strong"
+                  >
+                    <Camera className="size-5" />
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      e.target.value = ''
+                      if (f) setImage(await shrinkImage(f))
+                    }}
+                  />
+                </>
+              )}
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
+                    e.preventDefault()
+                    send(text)
+                  }
+                }}
+                rows={1}
+                placeholder="Scrivi un messaggio…"
+                aria-label="Messaggio"
+                className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-base outline-none [field-sizing:content]"
+              />
+              <button
+                type="submit"
+                disabled={busy || (!text.trim() && !image)}
+                aria-label="Invia"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-white transition disabled:opacity-30"
+              >
+                <ArrowUp className="size-5" />
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function Bubble({ message: m }: { message: ChatMessage }) {
+  if (m.role === 'user')
+    return (
+      <div className="flex flex-col items-end gap-1">
+        {m.image && <img src={m.image} alt="Foto inviata" className="max-h-48 rounded-2xl" />}
+        {m.content && (
+          <div className="max-w-[80%] rounded-3xl bg-gradient-to-br from-brand to-sky px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
+        )}
+      </div>
+    )
+  return (
+    <div className="flex items-end gap-2">
+      <AppIcon className="size-7 shrink-0" />
+      <div className="min-w-0 max-w-[85%] space-y-2">
+        {m.cards?.map((c, i) => <CardView key={i} card={c} messageId={m.id} index={i} />)}
+        {m.content && (
+          <div className={`rounded-3xl px-4 py-2.5 text-[15px] ${m.error ? 'bg-red-50 text-bad-ink' : 'bg-fill'}`}>
+            <RichText text={m.content} />
+            {m.error && /chiave|modello/.test(m.content) && (
+              <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">
+                Apri le impostazioni dell’AI
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function CardView({ card, messageId, index }: { card: ChatCard; messageId: string; index: number }) {
+  if (card.type === 'verdetto')
+    return (
+      <div className="rounded-2xl border border-line bg-white p-3">
+        <p className="text-sm text-muted">
+          {card.item} · {eur(card.price)}
+        </p>
+        <div className="mt-1.5">
+          <VerdictBadge verdict={card.verdict} />
+        </div>
+      </div>
+    )
+  if (card.type === 'memoria')
+    return (
+      <div className="flex gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
+        <Brain className="size-4 shrink-0 text-brand" aria-hidden="true" />
+        <span>
+          <span className="font-semibold">Me lo ricorderò:</span> {card.text}
+        </span>
+      </div>
+    )
+  if (card.type === 'movimento') {
+    async function undo() {
+      await deleteTransaction((card as Extract<ChatCard, { type: 'movimento' }>).transactionId)
+      const msg = await db.chat.get(messageId)
+      if (!msg?.cards) return
+      const cards = msg.cards.map((c, i) => (i === index && c.type === 'movimento' ? { ...c, undone: true } : c))
+      await db.chat.update(messageId, { cards })
+    }
+    return (
+      <div className="flex items-center gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{card.undone ? '↩︎ Annullato' : '✓ Registrato'}</span>
+          <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
+        </span>
+        {!card.undone && (
+          <button type="button" onClick={undo} className="flex shrink-0 items-center gap-1 rounded-full bg-fill px-3 py-1.5 font-semibold active:bg-fill-strong">
+            <Undo2 className="size-4" aria-hidden="true" />
+            Annulla
+          </button>
+        )}
+      </div>
+    )
+  }
+  return <div className="rounded-2xl border border-line bg-white p-3 text-sm">✓ {card.text}</div>
+}

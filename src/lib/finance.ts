@@ -1,0 +1,505 @@
+import {
+  db,
+  getSettings,
+  type Account,
+  type Budget,
+  type Category,
+  type Decision,
+  type Holding,
+  type Memory,
+  type Recurring,
+  type Settings,
+  type Transaction,
+  type Valuation,
+  type Verdict,
+} from './db'
+import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, shortDate, today } from './dates'
+import { accountKinds } from './labels'
+import { nextOccurrence } from './ops'
+
+// Il "cervello" dei numeri: tutti i calcoli sono qui e sono deterministici.
+// L'AI riceve questi risultati e li commenta: non deve mai inventare cifre.
+
+export interface Data {
+  accounts: Account[]
+  transactions: Transaction[]
+  categories: Category[]
+  budgets: Budget[]
+  recurring: Recurring[]
+  holdings: Holding[]
+  valuations: Valuation[]
+  memories: Memory[]
+  decisions: Decision[]
+  settings: Settings
+}
+
+export async function loadData(): Promise<Data> {
+  const [accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, settings] =
+    await Promise.all([
+      db.accounts.orderBy('order').toArray(),
+      db.transactions.orderBy('date').reverse().toArray(),
+      db.categories.orderBy('order').toArray(),
+      db.budgets.toArray(),
+      db.recurring.toArray(),
+      db.holdings.toArray(),
+      db.valuations.orderBy('date').toArray(),
+      db.memories.orderBy('createdAt').toArray(),
+      db.decisions.orderBy('createdAt').reverse().toArray(),
+      getSettings(),
+    ])
+  return { accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, settings }
+}
+
+
+// ---------- saldi ----------
+
+export function balances(d: Data) {
+  const map = new Map<string, number>()
+  for (const a of d.accounts) map.set(a.id, a.initialBalance)
+  const add = (id: string | undefined, v: number) => {
+    if (id && map.has(id)) map.set(id, map.get(id)! + v)
+  }
+  for (const t of d.transactions) {
+    if (t.kind === 'uscita' || t.kind === 'investimento') add(t.accountId, -t.amount)
+    else if (t.kind === 'entrata' || t.kind === 'disinvestimento') add(t.accountId, t.amount)
+    else if (t.kind === 'trasferimento') {
+      add(t.accountId, -t.amount)
+      add(t.toAccountId, t.amount)
+    }
+  }
+  return map
+}
+
+export const isLiquid = (a: Account) => accountKinds[a.kind].liquid
+
+export function activeAccounts(d: Data) {
+  return d.accounts.filter((a) => !a.archived)
+}
+
+export function pots(d: Data) {
+  return activeAccounts(d).filter((a) => a.kind === 'salvadanaio')
+}
+
+export function totals(d: Data) {
+  const bal = balances(d)
+  let liquid = 0
+  let savings = 0
+  for (const a of activeAccounts(d)) {
+    if (isLiquid(a)) liquid += bal.get(a.id) ?? 0
+    else savings += bal.get(a.id) ?? 0
+  }
+  const investments = d.holdings.filter((h) => !h.archived).reduce((s, h) => s + h.currentValue, 0)
+  return { liquid, savings, investments, netWorth: liquid + savings + investments, balances: bal }
+}
+
+export function holdingStats(d: Data, h: Holding) {
+  let invested = h.initialInvested
+  for (const t of d.transactions) {
+    if (t.holdingId !== h.id) continue
+    if (t.kind === 'investimento') invested += t.amount
+    if (t.kind === 'disinvestimento') invested -= t.amount
+  }
+  const gain = h.currentValue - invested
+  return { invested, gain, gainPct: invested > 0 ? gain / invested : 0 }
+}
+
+export function portfolio(d: Data) {
+  const list = d.holdings.filter((h) => !h.archived).map((h) => ({ holding: h, ...holdingStats(d, h) }))
+  const value = list.reduce((s, x) => s + x.holding.currentValue, 0)
+  const invested = list.reduce((s, x) => s + x.invested, 0)
+  return { list, value, invested, gain: value - invested, gainPct: invested > 0 ? (value - invested) / invested : 0 }
+}
+
+// ---------- mesi ----------
+
+export interface MonthTotals {
+  month: string
+  income: number
+  expense: number
+  invested: number
+  byCategory: Map<string, number>
+  count: number
+}
+
+export function monthTotals(d: Data, month: string): MonthTotals {
+  const out: MonthTotals = { month, income: 0, expense: 0, invested: 0, byCategory: new Map(), count: 0 }
+  for (const t of d.transactions) {
+    if (monthOf(t.date) !== month) continue
+    out.count++
+    if (t.kind === 'uscita') {
+      out.expense += t.amount
+      const key = t.categoryId ?? ''
+      out.byCategory.set(key, (out.byCategory.get(key) ?? 0) + t.amount)
+    } else if (t.kind === 'entrata') {
+      out.income += t.amount
+    } else if (t.kind === 'investimento') {
+      out.invested += t.amount
+    } else if (t.kind === 'disinvestimento') {
+      out.invested -= t.amount
+    }
+  }
+  return out
+}
+
+/** ultimi n mesi, dal più vecchio al mese corrente compreso */
+export function history(d: Data, n: number) {
+  const now = monthOf(today())
+  return Array.from({ length: n }, (_, i) => monthTotals(d, shiftMonth(now, i - n + 1)))
+}
+
+export function monthlyEquivalent(r: Pick<Recurring, 'amount' | 'frequency'>) {
+  if (r.frequency === 'settimanale') return Math.round((r.amount * 52) / 12)
+  if (r.frequency === 'annuale') return Math.round(r.amount / 12)
+  return r.amount
+}
+
+/** entrate e spese "tipiche" di un mese: dallo storico, oppure da quanto dichiarato nel profilo */
+export function typical(d: Data) {
+  const now = monthOf(today())
+  const past = [1, 2, 3].map((i) => monthTotals(d, shiftMonth(now, -i))).filter((m) => m.count > 0)
+  const active = d.recurring.filter((r) => r.active)
+  const fixed = active.filter((r) => r.kind === 'uscita').reduce((s, r) => s + monthlyEquivalent(r), 0)
+  const recurringIncome = active.filter((r) => r.kind === 'entrata').reduce((s, r) => s + monthlyEquivalent(r), 0)
+  const { declaredIncome, declaredExpenses } = d.settings.profile
+
+  const avg = (key: 'income' | 'expense') => past.reduce((s, m) => s + m[key], 0) / Math.max(1, past.length)
+  let income: number
+  let expense: number
+  let source: 'storico' | 'misto' | 'dichiarato'
+  if (past.length >= 2) {
+    income = avg('income')
+    expense = avg('expense')
+    source = 'storico'
+  } else {
+    const fallbackIncome = declaredIncome || recurringIncome
+    const fallbackExpense = declaredExpenses || fixed
+    if (past.length === 1) {
+      income = fallbackIncome ? (avg('income') + fallbackIncome) / 2 : avg('income')
+      expense = fallbackExpense ? (avg('expense') + fallbackExpense) / 2 : avg('expense')
+      source = 'misto'
+    } else {
+      income = fallbackIncome
+      expense = fallbackExpense
+      // primo mese senza nulla dichiarato: proietta le spese del mese in corso
+      const cur = monthTotals(d, now)
+      const day = Number(today().slice(8))
+      if (!expense && cur.expense && day >= 7) expense = (cur.expense * daysInMonth(now)) / day
+      if (!income && cur.income) income = cur.income
+      source = 'dichiarato'
+    }
+  }
+  income = Math.round(income)
+  expense = Math.round(Math.max(expense, fixed))
+  return { income, expense, fixed, variable: Math.max(0, expense - fixed), surplus: income - expense, source, monthsOfData: past.length }
+}
+
+// ---------- ricorrenti e scadenze ----------
+
+export interface Occurrence {
+  date: string
+  recurring: Recurring
+}
+
+/** tutte le volte che i movimenti ricorrenti scatteranno tra from e to (compresi) */
+export function occurrences(d: Data, from: string, to: string) {
+  const out: Occurrence[] = []
+  for (const r of d.recurring) {
+    if (!r.active) continue
+    let day = r.nextDate
+    for (let i = 0; day <= to && i < 500; i++) {
+      if (r.endDate && day > r.endDate) break
+      if (day >= from) out.push({ date: day, recurring: r })
+      day = nextOccurrence(r, day)
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** effetto di un movimento ricorrente sui soldi liquidi (conto, carta, contanti) */
+function liquidEffect(d: Data, r: Recurring) {
+  const from = d.accounts.find((a) => a.id === r.accountId)
+  const to = d.accounts.find((a) => a.id === r.toAccountId)
+  const fromLiquid = from ? isLiquid(from) : false
+  if (r.kind === 'entrata' || r.kind === 'disinvestimento') return fromLiquid ? r.amount : 0
+  if (r.kind === 'uscita' || r.kind === 'investimento') return fromLiquid ? -r.amount : 0
+  // trasferimento
+  const toLiquid = to ? isLiquid(to) : false
+  if (fromLiquid && !toLiquid) return -r.amount
+  if (!fromLiquid && toLiquid) return r.amount
+  return 0
+}
+
+// ---------- quanto puoi spendere ----------
+
+/**
+ * Quanto puoi spendere da oggi fino al giorno prima della prossima entrata (stipendio),
+ * oppure fino a fine mese se non ci sono entrate ricorrenti. Le entrate future non si contano:
+ * i soldi devono bastare finché non arrivano.
+ */
+export function safeToSpend(d: Data) {
+  const t = today()
+  const upcoming = occurrences(d, addDays(t, 1), addDays(t, 45))
+  const nextIncome = upcoming.find((o) => o.recurring.kind === 'entrata' && liquidEffect(d, o.recurring) > 0)
+  const until = nextIncome ? addDays(nextIncome.date, -1) : endOfMonth(monthOf(t))
+  const daysLeft = Math.max(1, daysBetween(t, until) + 1)
+  const { liquid } = totals(d)
+  const typ = typical(d)
+  let expectedIn = 0
+  let expectedOut = 0
+  for (const o of upcoming) {
+    if (o.date > until) break
+    const v = liquidEffect(d, o.recurring)
+    if (v > 0) expectedIn += v
+    else expectedOut -= v
+  }
+  const variableRest = Math.round((typ.variable * daysLeft) / 30.44)
+  const cushion = Math.round(typ.expense * 0.1)
+  const amount = liquid + expectedIn - expectedOut - variableRest - cushion
+  return {
+    amount,
+    perDay: Math.round(amount / daysLeft),
+    daysLeft,
+    until,
+    /** fino alla prossima entrata (true) o a fine mese (false) */
+    untilIncome: !!nextIncome,
+    liquid,
+    expectedIn,
+    expectedOut,
+    variableRest,
+    cushion,
+  }
+}
+
+// ---------- fondo emergenza e obiettivi ----------
+
+export function emergency(d: Data) {
+  const bal = balances(d)
+  const flagged = activeAccounts(d).filter((a) => a.isEmergency)
+  const source = flagged.length ? flagged : activeAccounts(d).filter((a) => a.kind === 'risparmio')
+  const fund = source.reduce((s, a) => s + (bal.get(a.id) ?? 0), 0)
+  const typ = typical(d)
+  const months = typ.expense > 0 ? fund / typ.expense : fund > 0 ? Infinity : 0
+  const targetMonths = d.settings.profile.emergencyMonths || 6
+  return { fund, months, targetMonths, target: typ.expense * targetMonths, ok: months >= targetMonths, flagged: flagged.length > 0 }
+}
+
+export function goalStatus(d: Data, pot: Account) {
+  const bal = balances(d).get(pot.id) ?? 0
+  const t = today()
+  // versamenti medi degli ultimi 3 mesi
+  const from = addDays(t, -90)
+  let inflow = 0
+  for (const tx of d.transactions) {
+    if (tx.date < from) continue
+    if (tx.kind === 'trasferimento' && tx.toAccountId === pot.id) inflow += tx.amount
+    if (tx.kind === 'trasferimento' && tx.accountId === pot.id) inflow -= tx.amount
+  }
+  const planned = d.recurring
+    .filter((r) => r.active && r.kind === 'trasferimento' && r.toAccountId === pot.id)
+    .reduce((s, r) => s + monthlyEquivalent(r), 0)
+  const pace = Math.max(planned, Math.round(inflow / 3))
+  const target = pot.target ?? 0
+  const remaining = Math.max(0, target - bal)
+  const progress = target > 0 ? Math.min(1, Math.max(0, bal / target)) : 0
+  const monthsLeft = pot.deadline ? Math.max(0, daysBetween(t, pot.deadline) / 30.44) : null
+  const required = monthsLeft !== null && remaining > 0 ? Math.ceil(remaining / Math.max(1, monthsLeft)) : 0
+  const eta = remaining === 0 ? 0 : pace > 0 ? remaining / pace : null
+  const onTrack = remaining === 0 || (monthsLeft === null ? pace > 0 : pace >= required)
+  return { balance: bal, target, remaining, progress, monthsLeft, required, pace, eta, onTrack }
+}
+
+export function budgetStatus(d: Data, month: string) {
+  const m = monthTotals(d, month)
+  return d.budgets
+    .map((b) => {
+      const category = d.categories.find((c) => c.id === b.categoryId)
+      const spent = m.byCategory.get(b.categoryId) ?? 0
+      return { budget: b, category, spent, left: b.monthly - spent, ratio: b.monthly > 0 ? spent / b.monthly : 0 }
+    })
+    .filter((x) => x.category && !x.category.archived)
+    .sort((a, b) => b.ratio - a.ratio)
+}
+
+/** metodo 50/30/20 sul mese indicato */
+export function split503020(d: Data, month: string) {
+  const m = monthTotals(d, month)
+  const income = m.income || typical(d).income
+  let needs = 0
+  let wants = 0
+  for (const [catId, amount] of m.byCategory) {
+    const c = d.categories.find((x) => x.id === catId)
+    if (c?.group === 'necessita') needs += amount
+    else wants += amount
+  }
+  const saved = Math.max(0, income - needs - wants)
+  return { income, needs, wants, saved }
+}
+
+// ---------- proiezione ----------
+
+/** patrimonio mese per mese, se continui come negli ultimi mesi (investimenti a valore costante) */
+export function projection(d: Data, months = 12) {
+  const typ = typical(d)
+  const start = totals(d).netWorth
+  const now = monthOf(today())
+  return Array.from({ length: months + 1 }, (_, i) => ({ month: shiftMonth(now, i), value: start + typ.surplus * i }))
+}
+
+// ---------- posso permettermelo? ----------
+
+export type Need = 'necessario' | 'utile' | 'desiderio'
+
+export interface AffordInput {
+  item: string
+  price: number
+  /** numero di rate (1 = in un'unica soluzione) */
+  months?: number
+  need: Need
+}
+
+export interface AffordResult {
+  verdict: Verdict
+  item: string
+  price: number
+  need: Need
+  monthly: number | null
+  safe: number
+  safeAfter: number
+  surplus: number
+  income: number
+  workHours: number | null
+  pctIncome: number | null
+  emergencyMonths: number
+  emergencyTarget: number
+  monthsToSave: number | null
+  monthlySave: number | null
+  reasons: string[]
+  dataQuality: 'storico' | 'misto' | 'dichiarato'
+}
+
+const fmt = (c: number) => `${Math.round(c / 100).toLocaleString('it-IT')} €`
+
+export function affordability(d: Data, input: AffordInput): AffordResult {
+  const typ = typical(d)
+  const safe = safeToSpend(d)
+  const em = emergency(d)
+  const { price, need } = input
+  const months = input.months && input.months > 1 ? Math.round(input.months) : 1
+  const surplus = typ.surplus
+  const income = typ.income
+  const hourly = income > 0 ? income / 160 : 0
+  const reasons: string[] = []
+  let verdict: Verdict
+  let monthsToSave: number | null = null
+  let monthlySave: number | null = null
+  let monthly: number | null = null
+
+  if (months > 1) {
+    monthly = Math.ceil(price / months)
+    const ratio = surplus > 0 ? monthly / surplus : Infinity
+    if (surplus <= 0) {
+      verdict = 'no'
+      reasons.push(`Oggi a fine mese non ti avanza niente (entrate ${fmt(income)}, spese ${fmt(typ.expense)}): una rata in più non ci sta.`)
+    } else if (ratio <= 0.25 && em.months >= 1) {
+      verdict = 'si'
+      reasons.push(`La rata di ${fmt(monthly)} è il ${Math.round(ratio * 100)}% di quello che ti avanza ogni mese (${fmt(surplus)}).`)
+    } else if (ratio <= 0.5) {
+      verdict = 'si_ma'
+      reasons.push(`La rata di ${fmt(monthly)} si prende il ${Math.round(ratio * 100)}% del tuo risparmio mensile (${fmt(surplus)}) per ${months} mesi.`)
+    } else if (ratio <= 0.9) {
+      verdict = 'aspetta'
+      reasons.push(`La rata di ${fmt(monthly)} si mangerebbe quasi tutto il risparmio mensile (${fmt(surplus)}): ti resterebbe pochissimo margine.`)
+    } else {
+      verdict = 'no'
+      reasons.push(`La rata di ${fmt(monthly)} è più di quanto ti avanza ogni mese (${fmt(surplus)}).`)
+    }
+    reasons.push('Controlla il TAEG del finanziamento: se non è 0%, alla fine paghi più del prezzo.')
+  } else {
+    // quanta parte del margine è saggio usare: tutto per una necessità, metà per un desiderio
+    const share = need === 'necessario' ? 1 : need === 'utile' ? 0.75 : 0.5
+    const comfortable = Math.max(0, safe.amount) * share
+    // un desiderio che vale più di mezzo stipendio, senza un fondo emergenza decente, va pianificato
+    const bigWish = need === 'desiderio' && income > 0 && price > income * 0.5 && em.months < 3
+
+    if (price <= comfortable && !bigWish && (em.months >= 1 || price <= safe.amount * 0.15)) {
+      verdict = 'si'
+      reasons.push(`Fino al ${shortDate(safe.until)} puoi spendere ancora ${fmt(safe.amount)} senza toccare i risparmi: dopo l'acquisto te ne resterebbero ${fmt(safe.amount - price)}.`)
+    } else if (price <= safe.amount && !bigWish) {
+      verdict = 'si_ma'
+      reasons.push(`Ci stai dentro, ma usi il ${Math.round((price / Math.max(1, safe.amount)) * 100)}% del margine fino al ${shortDate(safe.until)}: ti resterebbero ${fmt(safe.amount - price)} per ${safe.daysLeft} giorni.`)
+    } else {
+      // piano: accantonare la parte che manca usando metà del risparmio mensile (l'altra metà resta a fondo emergenza e obiettivi)
+      const toSave = Math.max(price - comfortable, price * 0.25)
+      const pace = need === 'necessario' ? surplus : surplus * 0.5
+      if (pace > 0) {
+        monthsToSave = Math.max(1, Math.ceil(toSave / pace))
+        monthlySave = Math.ceil(toSave / monthsToSave)
+      }
+      if (price <= safe.amount) {
+        reasons.push(`Tecnicamente i soldi ci sono (${fmt(safe.amount)} spendibili fino al ${shortDate(safe.until)}), ma costa il ${Math.round((price / income) * 100)}% delle tue entrate mensili e il fondo emergenza è ancora basso: ti lasceresti senza rete.`)
+      } else {
+        reasons.push(`Fino al ${shortDate(safe.until)} puoi spendere ${fmt(safe.amount)}: per questo acquisto non bastano.`)
+      }
+      const limit = need === 'desiderio' ? 6 : 9
+      if (monthsToSave !== null && monthsToSave <= limit) {
+        verdict = 'aspetta'
+        reasons.push(`Mettendo da parte ${fmt(monthlySave!)} al mese, in ${monthsToSave} ${monthsToSave === 1 ? 'mese' : 'mesi'} lo compri senza intaccare il margine di tutti i giorni.`)
+      } else {
+        verdict = 'no'
+        if (surplus > 0) reasons.push(`Al ritmo attuale (${fmt(surplus)} risparmiati al mese) servirebbero ${monthsToSave} mesi: è troppo rispetto a quello che guadagni.`)
+        else reasons.push('Oggi a fine mese non ti avanza niente: prima bisogna tagliare qualche spesa.')
+      }
+    }
+  }
+
+  // fondo emergenza: chi non ce l'ha deve stare più attento
+  if (em.months < 1 && verdict !== 'no') {
+    reasons.push(`Il fondo emergenza copre meno di un mese di spese: prima di spendere per ${need === 'necessario' ? 'altro' : 'desideri'}, conviene costruirlo.`)
+    if (need === 'desiderio' && verdict === 'si') verdict = 'si_ma'
+  } else if (em.months < em.targetMonths) {
+    reasons.push(`Il fondo emergenza copre ${em.months.toLocaleString('it-IT', { maximumFractionDigits: 1 })} mesi su ${em.targetMonths} consigliati.`)
+  }
+  if (need === 'necessario' && (verdict === 'no' || verdict === 'aspetta')) {
+    reasons.push('Se è davvero necessario, cerca alternative: usato, ricondizionato, modello precedente o rate a tasso zero (TAN e TAEG 0%).')
+  }
+  if (typ.source !== 'storico') {
+    reasons.push('Hai ancora pochi mesi di movimenti: i calcoli usano anche le cifre che hai dichiarato nel profilo.')
+  }
+
+  return {
+    verdict,
+    item: input.item,
+    price,
+    need,
+    monthly,
+    safe: safe.amount,
+    safeAfter: safe.amount - (monthly ?? price),
+    surplus,
+    income,
+    workHours: hourly > 0 ? price / hourly : null,
+    pctIncome: income > 0 ? price / income : null,
+    emergencyMonths: em.months,
+    emergencyTarget: em.targetMonths,
+    monthsToSave,
+    monthlySave,
+    reasons,
+    dataQuality: typ.source,
+  }
+}
+
+// ---------- simulazione investimento ----------
+
+export function simulate(opts: { initial: number; monthly: number; years: number; annualRate: number; taxRate?: number }) {
+  const months = Math.round(opts.years * 12)
+  const r = Math.pow(1 + opts.annualRate / 100, 1 / 12) - 1
+  let value = opts.initial
+  const points: { year: number; value: number; contributed: number }[] = [{ year: 0, value, contributed: opts.initial }]
+  for (let m = 1; m <= months; m++) {
+    value = value * (1 + r) + opts.monthly
+    if (m % 12 === 0) points.push({ year: m / 12, value: Math.round(value), contributed: opts.initial + opts.monthly * m })
+  }
+  const contributed = opts.initial + opts.monthly * months
+  const gain = value - contributed
+  const tax = Math.max(0, gain) * ((opts.taxRate ?? 26) / 100)
+  return { final: Math.round(value), contributed, gain: Math.round(gain), tax: Math.round(tax), net: Math.round(value - tax), points }
+}

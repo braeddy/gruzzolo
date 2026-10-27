@@ -1,0 +1,27 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import { App } from './App'
+import { ensureCategories, runRecurring } from './lib/ops'
+
+// Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
+navigator.storage?.persist?.().catch(() => {})
+
+async function start() {
+  await ensureCategories()
+  await runRecurring()
+  // al ritorno nell'app (anche giorni dopo) registra stipendio, affitto, PAC... arrivati a scadenza
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') runRecurring().catch(() => {})
+  })
+}
+
+start()
+  .catch((e) => console.error(e))
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+  })

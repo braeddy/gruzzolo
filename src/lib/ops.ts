@@ -1,0 +1,133 @@
+import { db, newId, nowIso, type Account, type Holding, type Recurring, type Transaction } from './db'
+import { addDays, addMonths, today } from './dates'
+import { defaultCategories } from './labels'
+
+// Tutte le scritture che toccano più tabelle passano da qui, così i conti tornano sempre.
+
+/** effetto di un movimento sul valore di un investimento: comprare lo fa salire, vendere scendere */
+function holdingDelta(tx: Pick<Transaction, 'kind' | 'amount' | 'holdingId'> | undefined, holdingId: string) {
+  if (!tx || tx.holdingId !== holdingId) return 0
+  if (tx.kind === 'investimento') return tx.amount
+  if (tx.kind === 'disinvestimento') return -tx.amount
+  return 0
+}
+
+async function adjustHoldings(before: Transaction | undefined, after: Transaction | undefined) {
+  const ids = new Set([before?.holdingId, after?.holdingId].filter(Boolean) as string[])
+  for (const id of ids) {
+    const delta = holdingDelta(after, id) - holdingDelta(before, id)
+    if (!delta) continue
+    const h = await db.holdings.get(id)
+    if (!h) continue
+    const value = Math.max(0, h.currentValue + delta)
+    await db.holdings.update(id, { currentValue: value })
+    await db.valuations.add({ id: newId(), holdingId: id, date: today(), value })
+  }
+}
+
+export type TxInput = Omit<Transaction, 'id' | 'createdAt'> & { id?: string }
+
+export async function saveTransaction(input: TxInput) {
+  return db.transaction('rw', db.transactions, db.holdings, db.valuations, async () => {
+    const before = input.id ? await db.transactions.get(input.id) : undefined
+    const tx: Transaction = {
+      ...input,
+      id: input.id ?? newId(),
+      createdAt: before?.createdAt ?? nowIso(),
+    }
+    await db.transactions.put(tx)
+    await adjustHoldings(before, tx)
+    return tx
+  })
+}
+
+export async function deleteTransaction(id: string) {
+  await db.transaction('rw', db.transactions, db.holdings, db.valuations, async () => {
+    const before = await db.transactions.get(id)
+    await db.transactions.delete(id)
+    await adjustHoldings(before, undefined)
+  })
+}
+
+export function nextOccurrence(r: Pick<Recurring, 'frequency'>, day: string) {
+  if (r.frequency === 'settimanale') return addDays(day, 7)
+  if (r.frequency === 'annuale') return addMonths(day, 12)
+  return addMonths(day, 1)
+}
+
+/** registra i movimenti ricorrenti arrivati a scadenza (stipendio, affitto, PAC...). Ritorna quanti ne ha creati */
+export async function runRecurring() {
+  const t = today()
+  const due = await db.recurring.where('nextDate').belowOrEqual(t).toArray()
+  let created = 0
+  for (const r of due) {
+    if (!r.active) continue
+    let next = r.nextDate
+    // al massimo un anno di arretrati, per sicurezza
+    for (let i = 0; next <= t && i < 400; i++) {
+      if (r.endDate && next > r.endDate) break
+      await saveTransaction({
+        kind: r.kind,
+        amount: r.amount,
+        accountId: r.accountId,
+        toAccountId: r.toAccountId,
+        holdingId: r.holdingId,
+        categoryId: r.categoryId,
+        date: next,
+        note: r.note,
+        recurringId: r.id,
+      })
+      created++
+      next = nextOccurrence(r, next)
+    }
+    await db.recurring.update(r.id, { nextDate: next, active: !(r.endDate && next > r.endDate) })
+  }
+  return created
+}
+
+export async function ensureCategories() {
+  if ((await db.categories.count()) > 0) return
+  await db.categories.bulkAdd(defaultCategories.map((c) => ({ ...c, id: newId() })))
+}
+
+export async function createAccount(a: Omit<Account, 'id' | 'createdAt' | 'order'>) {
+  const order = (await db.accounts.count()) + 1
+  const account: Account = { ...a, id: newId(), order, createdAt: nowIso() }
+  await db.accounts.add(account)
+  return account
+}
+
+export async function createHolding(h: Omit<Holding, 'id' | 'createdAt' | 'valueUpdatedAt'>) {
+  const holding: Holding = { ...h, id: newId(), createdAt: nowIso(), valueUpdatedAt: today() }
+  await db.holdings.add(holding)
+  await db.valuations.add({ id: newId(), holdingId: holding.id, date: today(), value: holding.currentValue })
+  return holding
+}
+
+export async function updateHoldingValue(id: string, value: number) {
+  await db.holdings.update(id, { currentValue: value, valueUpdatedAt: today() })
+  // un solo valore al giorno: l'ultimo vince
+  const same = await db.valuations.where('holdingId').equals(id).filter((v) => v.date === today()).toArray()
+  await db.valuations.bulkDelete(same.map((v) => v.id))
+  await db.valuations.add({ id: newId(), holdingId: id, date: today(), value })
+}
+
+/** elimina un conto solo se non ha movimenti; altrimenti lo archivia */
+export async function removeAccount(id: string) {
+  const used =
+    (await db.transactions.where('accountId').equals(id).count()) +
+    (await db.transactions.where('toAccountId').equals(id).count())
+  if (used > 0) await db.accounts.update(id, { archived: true })
+  else await db.accounts.delete(id)
+  await db.recurring.filter((r) => r.accountId === id || r.toAccountId === id).modify({ active: false })
+}
+
+export async function removeHolding(id: string) {
+  const used = await db.transactions.where('holdingId').equals(id).count()
+  if (used > 0) await db.holdings.update(id, { archived: true })
+  else {
+    await db.holdings.delete(id)
+    await db.valuations.where('holdingId').equals(id).delete()
+  }
+  await db.recurring.filter((r) => r.holdingId === id).modify({ active: false })
+}

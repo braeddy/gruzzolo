@@ -1,0 +1,97 @@
+import type { AccountKind, Category, CategoryGroup, Frequency, HoldingKind, SavingMethod, TxKind, Verdict } from './db'
+
+export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
+  conto: { label: 'Conto corrente', emoji: '🏦', liquid: true },
+  carta: { label: 'Carta prepagata', emoji: '💳', liquid: true },
+  contanti: { label: 'Contanti', emoji: '💶', liquid: true },
+  risparmio: { label: 'Conto deposito / risparmio', emoji: '🔒', liquid: false },
+  salvadanaio: { label: 'Salvadanaio', emoji: '🐷', liquid: false },
+}
+
+export const txKinds: Record<TxKind, string> = {
+  uscita: 'Uscita',
+  entrata: 'Entrata',
+  trasferimento: 'Trasferimento',
+  investimento: 'Investimento',
+  disinvestimento: 'Disinvestimento',
+}
+
+export const frequencies: Record<Frequency, string> = {
+  settimanale: 'Ogni settimana',
+  mensile: 'Ogni mese',
+  annuale: 'Ogni anno',
+}
+
+export const groups: Record<CategoryGroup, string> = {
+  necessita: 'Necessità',
+  desideri: 'Desideri',
+  entrata: 'Entrate',
+}
+
+/** ordine fisso: è anche l'ordine dei colori nei grafici (vedi charts.tsx) */
+export const holdingKinds: Record<HoldingKind, { label: string; emoji: string }> = {
+  etf: { label: 'ETF', emoji: '🌍' },
+  azioni: { label: 'Azioni', emoji: '📈' },
+  obbligazioni: { label: 'Obbligazioni', emoji: '📄' },
+  titoli_stato: { label: 'Titoli di Stato (BTP, BOT…)', emoji: '🇮🇹' },
+  fondi: { label: 'Fondi', emoji: '🧺' },
+  crypto: { label: 'Crypto', emoji: '🪙' },
+  deposito: { label: 'Conto deposito', emoji: '🔒' },
+  oro: { label: 'Oro e metalli', emoji: '🥇' },
+  previdenza: { label: 'Fondo pensione', emoji: '🧓' },
+  altro: { label: 'Altro', emoji: '📦' },
+}
+
+export const savingMethods: Record<SavingMethod, { label: string; description: string }> = {
+  nessuno: { label: 'Nessun metodo', description: 'Tieni sotto controllo le spese e lascia che l’AI ti consigli.' },
+  '50-30-20': {
+    label: '50 / 30 / 20',
+    description: '50% delle entrate alle necessità, 30% ai desideri, 20% al risparmio. Semplice ed equilibrato.',
+  },
+  buste: {
+    label: 'Metodo delle buste',
+    description: 'Dai un budget mensile a ogni categoria: quando la busta è vuota, per quel mese basta.',
+  },
+  'paga-prima-te': {
+    label: 'Paga prima te stesso',
+    description: 'Appena arriva lo stipendio una parte va subito nei salvadanai, con il resto vivi il mese.',
+  },
+}
+
+export const verdicts: Record<Verdict, { label: string; emoji: string; tone: 'good' | 'warn' | 'bad' | 'info' }> = {
+  si: { label: 'Sì, puoi', emoji: '✅', tone: 'good' },
+  si_ma: { label: 'Sì, ma con attenzione', emoji: '🟡', tone: 'info' },
+  aspetta: { label: 'Meglio aspettare', emoji: '⏳', tone: 'warn' },
+  no: { label: 'No, per ora no', emoji: '⛔', tone: 'bad' },
+}
+
+export const defaultCategories: Omit<Category, 'id'>[] = [
+  { name: 'Spesa', emoji: '🛒', group: 'necessita', order: 1 },
+  { name: 'Casa e affitto', emoji: '🏠', group: 'necessita', order: 2 },
+  { name: 'Bollette', emoji: '💡', group: 'necessita', order: 3 },
+  { name: 'Trasporti', emoji: '🚌', group: 'necessita', order: 4 },
+  { name: 'Auto e carburante', emoji: '⛽', group: 'necessita', order: 5 },
+  { name: 'Salute', emoji: '💊', group: 'necessita', order: 6 },
+  { name: 'Telefono e internet', emoji: '📶', group: 'necessita', order: 7 },
+  { name: 'Istruzione', emoji: '📚', group: 'necessita', order: 8 },
+  { name: 'Tasse e assicurazioni', emoji: '🧾', group: 'necessita', order: 9 },
+  { name: 'Ristoranti', emoji: '🍕', group: 'desideri', order: 10 },
+  { name: 'Bar e caffè', emoji: '☕', group: 'desideri', order: 11 },
+  { name: 'Shopping', emoji: '🛍️', group: 'desideri', order: 12 },
+  { name: 'Svago e uscite', emoji: '🎉', group: 'desideri', order: 13 },
+  { name: 'Viaggi', emoji: '✈️', group: 'desideri', order: 14 },
+  { name: 'Abbonamenti', emoji: '📺', group: 'desideri', order: 15 },
+  { name: 'Sport', emoji: '🏋️', group: 'desideri', order: 16 },
+  { name: 'Tecnologia', emoji: '📱', group: 'desideri', order: 17 },
+  { name: 'Regali', emoji: '🎁', group: 'desideri', order: 18 },
+  { name: 'Cura personale', emoji: '💇', group: 'desideri', order: 19 },
+  { name: 'Animali', emoji: '🐾', group: 'necessita', order: 20 },
+  { name: 'Altro', emoji: '🔹', group: 'desideri', order: 21 },
+  { name: 'Stipendio', emoji: '💼', group: 'entrata', order: 30 },
+  { name: 'Lavoro extra', emoji: '🛠️', group: 'entrata', order: 31 },
+  { name: 'Rimborsi', emoji: '↩️', group: 'entrata', order: 32 },
+  { name: 'Regali ricevuti', emoji: '🎀', group: 'entrata', order: 33 },
+  { name: 'Interessi e dividendi', emoji: '🌱', group: 'entrata', order: 34 },
+  { name: 'Vendite', emoji: '🏷️', group: 'entrata', order: 35 },
+  { name: 'Altre entrate', emoji: '➕', group: 'entrata', order: 36 },
+]
