@@ -10,11 +10,10 @@ import {
   MarketsWidget,
   MethodWidget,
   MonthWidget,
-  NetWorthWidget,
   PortfolioWidget,
   PotsWidget,
   RecentWidget,
-  SafeWidget,
+  SummaryWidget,
   UpcomingWidget,
 } from '../components/widgets'
 import { allWidgets, defaultWidgets, setSetting, type WidgetId } from '../lib/db'
@@ -25,7 +24,7 @@ import { readSetting, writeSetting } from '../lib/storage'
 import { useData } from '../lib/useData'
 
 export const widgetLabels: Record<WidgetId, string> = {
-  spendibile: 'Quanto puoi spendere',
+  spendibile: 'Patrimonio e budget del mese',
   segnali: 'Segnali sui tuoi soldi',
   mese: 'Questo mese',
   gruppi: 'Gruppi (se ne hai)',
@@ -33,13 +32,12 @@ export const widgetLabels: Record<WidgetId, string> = {
   scadenze: 'Prossime scadenze',
   salvadanai: 'Salvadanai',
   metodo: 'Metodo di risparmio e budget',
-  patrimonio: 'Patrimonio',
   investimenti: 'Investimenti',
   mercati: 'Mercati',
 }
 
 const render: Record<WidgetId, (d: Data) => ReactNode> = {
-  spendibile: (d) => <SafeWidget data={d} />,
+  spendibile: (d) => <SummaryWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
   mese: (d) => <MonthWidget data={d} />,
   gruppi: () => <GroupsWidget />,
@@ -47,7 +45,6 @@ const render: Record<WidgetId, (d: Data) => ReactNode> = {
   scadenze: (d) => <UpcomingWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
   metodo: (d) => <MethodWidget data={d} />,
-  patrimonio: (d) => <NetWorthWidget data={d} />,
   investimenti: (d) => <PortfolioWidget data={d} />,
   mercati: (d) => <MarketsWidget data={d} />,
 }

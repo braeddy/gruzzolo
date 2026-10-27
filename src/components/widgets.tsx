@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
-  AlertTriangle,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -17,7 +16,6 @@ import {
   TrendingUp,
   TriangleAlert,
   Users,
-  Wallet,
 } from 'lucide-react'
 import { Change, Meter, TextLink, Widget } from './ui'
 import { TxRow } from './TxRow'
@@ -35,8 +33,6 @@ import {
   occurrences,
   pots,
   portfolio,
-  projection,
-  safeToSpend,
   totals,
   typical,
   type Data,
@@ -44,59 +40,90 @@ import {
 import { insights, type Insight, type Tone } from '../lib/insights'
 import { formatPrice, typeLabels, useQuotes, type Quote } from '../lib/markets'
 import { useGroupList } from '../lib/groups'
-import { addDays, dayLabel, monthOf, shortDate, today } from '../lib/dates'
+import { addDays, dayLabel, monthOf, today } from '../lib/dates'
 import { eur, pct } from '../lib/money'
 
 const r = (c: number) => eur(c, { round: true })
 
-// ---------- quanto puoi spendere ----------
+// ---------- riquadro principale: patrimonio e budget del mese ----------
 
-export function SafeWidget({ data }: { data: Data }) {
-  const [open, setOpen] = useState(false)
-  const s = safeToSpend(data)
-  const negative = s.amount < 0
+// sul verde scuro il rosso normale non si legge: si usa un rosso chiaro (contrasto 5:1)
+const overInk = 'text-[#ffb4ab]'
+
+/** barra del budget del mese: verde finché sei nel limite, piena e rossa quando lo superi */
+function BudgetBar({ data }: { data: Data }) {
+  const mb = monthBudget(data, monthOf(today()))
+  if (mb.total <= 0)
+    return (
+      <Link to="/impostazioni/budget" className="mt-5 flex min-h-12 items-center justify-between gap-2 rounded-xl bg-white/12 px-4 py-2 text-base font-semibold hover:bg-white/20">
+        Imposta il budget del mese
+        <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+      </Link>
+    )
+  const over = mb.spent > mb.total
+  const ratio = over ? 1 : Math.min(1, mb.spent / mb.total)
   return (
-    <section className="mb-4 break-inside-avoid rounded-2xl bg-gradient-to-br from-brand-deep to-brand p-5 text-white shadow-card">
+    <Link to="/impostazioni/budget" className="mt-5 block rounded-xl hover:bg-white/5" aria-label={`Budget del mese: usati ${r(mb.spent)} su ${r(mb.total)}`}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-base">
+        <span className="font-semibold text-white/85">Budget del mese</span>
+        <span className="font-semibold tabular-nums">
+          {over ? <span className={overInk}>⚠ oltre di {r(mb.spent - mb.total)}</span> : <>restano {r(mb.left)}</>}
+        </span>
+      </div>
+      <div
+        role="meter"
+        aria-label="Budget del mese usato"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round((mb.spent / mb.total) * 100)}
+        className="h-3 overflow-hidden rounded-full bg-white/20"
+      >
+        <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(2, ratio * 100)}%`, background: over ? '#ff6b6b' : 'var(--color-brand-light)' }} />
+      </div>
+      <p className="mt-1.5 text-base tabular-nums">
+        <strong className={over ? overInk : 'text-white'}>{r(mb.spent)}</strong>
+        <span className="text-white"> / {r(mb.total)}</span>
+        {!over && mb.daysLeft > 0 && <span className="text-white/75"> · circa {r(mb.left / mb.daysLeft)} al giorno</span>}
+      </p>
+    </Link>
+  )
+}
+
+/** in grande tutto quello che hai, sotto il budget del mese (usato e rimanente) */
+export function SummaryWidget({ data }: { data: Data }) {
+  const [open, setOpen] = useState(false)
+  const tot = totals(data)
+  const parts: [string, number][] = [
+    ['Conti e contanti', tot.liquid],
+    ['Risparmi e salvadanai', tot.savings],
+    ['Investimenti', tot.investments],
+  ]
+  if (tot.friends) parts.push([tot.friends > 0 ? 'Ti devono gli amici' : 'Devi agli amici', tot.friends])
+  return (
+    <section className="mb-4 break-inside-avoid rounded-2xl bg-gradient-to-br from-brand-deep to-brand-night p-5 text-white shadow-card">
       <p className="flex items-center gap-2 text-base font-semibold text-white/85">
-        <Wallet className="size-5" aria-hidden="true" />
-        {negative ? 'Sei sotto di' : 'Puoi ancora spendere'}
+        <Landmark className="size-5" aria-hidden="true" />
+        Patrimonio
       </p>
-      <p className="mt-1 text-[2.75rem] leading-none font-bold tracking-tight tabular-nums">
-        {negative && <AlertTriangle className="mr-1 mb-1 inline size-8" aria-label="attenzione" />}
-        {r(Math.abs(s.amount))}
-      </p>
-      <p className="mt-2 text-base text-white/85">
-        {negative
-          ? 'Rimanda le spese non necessarie fino alle prossime entrate.'
-          : `fino al ${shortDate(s.until)}${s.untilIncome ? ' (prossima entrata)' : ''}`}
-      </p>
-      {!negative && (
-        <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-base font-semibold tabular-nums">≈ {r(Math.max(0, s.perDay))} al giorno</p>
-      )}
+      <p className="mt-1 text-[2.75rem] leading-none font-bold tracking-tight tabular-nums">{r(tot.netWorth)}</p>
+      <BudgetBar data={data} />
       <Link
         to="/posso"
-        className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-center text-base font-bold text-brand-deep hover:bg-white/90"
+        className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-center text-base font-bold text-brand-deep hover:bg-white/90"
       >
         <Scale className="size-5" aria-hidden="true" />
         Posso permettermi una spesa?
       </Link>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 flex min-h-11 items-center gap-1 text-base font-semibold text-white/90">
-        Come lo calcolo
+        Di cosa è fatto il patrimonio
         <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
         <dl className="mt-1 space-y-1 text-base">
-          {[
-            ['Soldi su conti, carte e contanti', s.liquid],
-            ['+ altre entrate previste prima di allora', s.expectedIn],
-            ['− uscite fisse e versamenti previsti', -s.expectedOut],
-            ['− spese di tutti i giorni stimate', -s.variableRest],
-            ['− cuscinetto per gli imprevisti', -s.cushion],
-            ...(s.owed ? [['− quello che devi agli amici', -s.owed] as const] : []),
-          ].map(([label, v]) => (
-            <div key={label as string} className="flex justify-between gap-3">
+          {parts.map(([label, v]) => (
+            <div key={label} className="flex justify-between gap-3">
               <dt className="text-white/80">{label}</dt>
-              <dd className="font-semibold tabular-nums">{r(v as number)}</dd>
+              <dd className="font-semibold tabular-nums">{r(Math.abs(v))}</dd>
             </div>
           ))}
         </dl>
@@ -401,18 +428,6 @@ export function NetWorthBreakdown({ data }: { data: Data }) {
         </p>
       )}
     </>
-  )
-}
-
-export function NetWorthWidget({ data }: { data: Data }) {
-  const proj = projection(data, 12)
-  return (
-    <Widget title="Patrimonio" icon={Landmark} action={<TextLink to="/patrimonio">Apri</TextLink>}>
-      <NetWorthBreakdown data={data} />
-      <p className="mt-3 text-base text-muted">
-        Tra 12 mesi, continuando così: <strong className="text-ink tabular-nums">{r(proj[proj.length - 1].value)}</strong>
-      </p>
-    </Widget>
   )
 }
 

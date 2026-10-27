@@ -8,6 +8,8 @@
   --color-brand-light: #2bc48a;
   --color-brand-soft: #e7f5ee;
   --color-brand-deep: #053b27;
+  /* fine della sfumatura del riquadro principale: abbastanza scuro da far leggere anche il rosso chiaro */
+  --color-brand-night: #075a38;
   --color-sky: #0ea5e9;
   --color-ink: #101828;
   /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */

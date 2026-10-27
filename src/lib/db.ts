@@ -403,6 +403,7 @@ export interface Settings {
   payFirstPct: number
 }
 
+/** 'spendibile' è il riquadro principale (patrimonio + budget del mese): il nome resta per chi l'ha già nella Home */
 export type WidgetId =
   | 'spendibile'
   | 'mese'
@@ -411,12 +412,11 @@ export type WidgetId =
   | 'metodo'
   | 'salvadanai'
   | 'scadenze'
-  | 'patrimonio'
   | 'investimenti'
   | 'mercati'
   | 'movimenti'
 
-export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'salvadanai', 'metodo', 'patrimonio', 'investimenti', 'mercati']
+export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'salvadanai', 'metodo', 'investimenti', 'mercati']
 
 /** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
 export const defaultWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti']

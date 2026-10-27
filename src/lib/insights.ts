@@ -108,8 +108,23 @@ export function insights(d: Data): Insight[] {
 
   // budget delle categorie
   for (const b of budgetStatus(d, month)) {
-    if (b.ratio >= 1)
-      out.push({ id: `budget-${b.budget.categoryId}`, tone: 'bad', title: `Budget ${b.category!.name} sforato`, text: `Spesi ${r(b.spent)} su ${r(b.budget.monthly)}.`, to: '/impostazioni/budget' })
+    // sforato solo se si va oltre: arrivare esattamente al limite vuol dire "finito"
+    if (b.spent > b.budget.monthly)
+      out.push({
+        id: `budget-${b.budget.categoryId}`,
+        tone: 'bad',
+        title: `Budget ${b.category!.name} sforato`,
+        text: `Spesi ${r(b.spent)} su ${r(b.budget.monthly)}: ${r(b.spent - b.budget.monthly)} in più.`,
+        to: '/impostazioni/budget',
+      })
+    else if (b.spent === b.budget.monthly && b.spent > 0 && day < daysInMonth(month))
+      out.push({
+        id: `budget-${b.budget.categoryId}`,
+        tone: 'warn',
+        title: `Budget ${b.category!.name} finito`,
+        text: `Hai usato tutti i ${r(b.budget.monthly)}: fino a fine mese meglio non spendere altro qui.`,
+        to: '/impostazioni/budget',
+      })
     else if (b.ratio >= 0.85 && day < 25)
       out.push({
         id: `budget-${b.budget.categoryId}`,
