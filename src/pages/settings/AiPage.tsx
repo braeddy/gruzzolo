@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { CheckCircle2, ExternalLink } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
@@ -129,7 +130,20 @@ export function AiPage() {
             ))}
           </div>
 
-          <ol className="list-decimal space-y-2 pl-5 text-[15px]">
+          <div className="rounded-2xl border border-line bg-white p-4 text-base">
+            <p className="font-bold">Cosa riceve l’AI quando la usi</p>
+            <p className="mt-1">
+              Un riassunto dei tuoi numeri: saldi, spese per categoria, obiettivi, scadenze, investimenti, la tua età e le cose che le chiedi di ricordare.
+            </p>
+            <p className="mt-1">
+              <strong>Non riceve</strong> il tuo nome, il tuo lavoro e i codici segreti.{' '}
+              <Link to="/impostazioni/privacy" className="font-semibold text-brand">
+                Dove finiscono i dati
+              </Link>
+            </p>
+          </div>
+
+          <ol className="list-decimal space-y-2 pl-5 text-base">
             {steps[chosen].map((s) => (
               <li key={s}>{s}</li>
             ))}

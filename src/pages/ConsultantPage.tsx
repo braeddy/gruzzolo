@@ -1,22 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowUp, Brain, ClipboardCheck, History, ListChecks, MessageCircle, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowUp, Brain, ChevronRight, ClipboardCheck, ListChecks, MessageCircle, RefreshCw, Scale, Sparkles } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
-import { VerdictBadge } from '../components/VerdictBadge'
-import { AffordWidget, InsightRow } from '../components/widgets'
+import { InsightRow } from '../components/widgets'
 import { Button, ButtonLink, ErrorMessage, TextLink, Widget } from '../components/ui'
 import { checkup } from '../lib/assistant'
 import { nowIso, setSetting } from '../lib/db'
-import { daysBetween, shortDate, today } from '../lib/dates'
+import { daysBetween, today } from '../lib/dates'
 import { insights } from '../lib/insights'
-import { eur } from '../lib/money'
 import { useData } from '../lib/useData'
 
-const ideas = ['Dove posso tagliare questo mese?', 'Ho soldi fermi: cosa ne faccio?', 'Sto risparmiando abbastanza?', 'Com’è andato il VWCE oggi?']
+const ideas = ['Dove posso risparmiare questo mese?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
 
-// Il consulente: chat, verdetti sugli acquisti, check-up dei conti e segnali oggettivi in un'unica sezione
+// Il consulente: chiedi, valuta un acquisto, fai il check-up. Sotto, i segnali calcolati sui tuoi numeri.
 export function ConsultantPage() {
   const data = useData()
   const navigate = useNavigate()
@@ -31,8 +29,7 @@ export function ConsultantPage() {
 
   function ask(e?: FormEvent, text = question) {
     e?.preventDefault()
-    if (!text.trim()) return navigate('/chat')
-    navigate(`/chat?q=${encodeURIComponent(text.trim())}`)
+    navigate(text.trim() ? `/chat?q=${encodeURIComponent(text.trim())}` : '/chat')
   }
 
   async function runCheckup() {
@@ -49,22 +46,11 @@ export function ConsultantPage() {
   }
 
   return (
-    <Screen
-      wide
-      title="Consulente"
-      subtitle="Consigli oggettivi, calcolati sui tuoi numeri"
-      right={
-        <Link to="/impostazioni/memorie" aria-label="Cosa ricorda di te" title="Cosa ricorda di te" className="grid size-10 place-items-center rounded-full hover:bg-black/5">
-          <Brain className="size-[22px]" strokeWidth={2} />
-        </Link>
-      }
-    >
+    <Screen wide title="Consulente" subtitle="Consigli calcolati sui tuoi numeri">
       {!ai && (
         <div className="mb-4 rounded-2xl border border-brand/30 bg-brand-soft p-4">
-          <p className="font-semibold">L’AI non è ancora collegata</p>
-          <p className="mt-0.5 text-sm text-muted">
-            Segnali e verdetti funzionano già. Per chat, check-up e spiegazioni serve una chiave gratuita (Google Gemini o Groq): 2 minuti.
-          </p>
+          <p className="text-lg font-semibold">Collega l’AI per chat e check-up</p>
+          <p className="mt-1 text-base text-muted">È gratis e ci vogliono 2 minuti. I segnali qui sotto e «Posso permettermelo?» funzionano già anche senza.</p>
           <ButtonLink to="/impostazioni/ai" size="sm" className="mt-3">
             Collega l’AI
           </ButtonLink>
@@ -77,31 +63,40 @@ export function ConsultantPage() {
             <input
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Es. posso andare in vacanza ad agosto?"
+              placeholder="Scrivi una domanda…"
               aria-label="Domanda al consulente"
-              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
             />
-            <button type="submit" aria-label="Chiedi" className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white">
+            <button type="submit" aria-label="Chiedi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white">
               <ArrowUp className="size-5" />
             </button>
           </form>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-col gap-2">
             {ideas.map((x) => (
-              <button key={x} type="button" onClick={() => ask(undefined, x)} className="rounded-full bg-fill px-3 py-1.5 text-sm hover:bg-fill-strong">
+              <button key={x} type="button" onClick={() => ask(undefined, x)} className="min-h-11 rounded-xl bg-fill px-3 py-2 text-left text-base hover:bg-fill-strong">
                 {x}
               </button>
             ))}
           </div>
         </Widget>
 
-        <AffordWidget />
+        <Link to="/posso" className="mb-4 flex break-inside-avoid items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card hover:bg-fill/40">
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
+            <Scale className="size-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold">Posso permettermelo?</span>
+            <span className="block text-base text-muted">Scrivi cosa vuoi comprare e il prezzo: ti dico sì o no, e perché.</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+        </Link>
 
         <Widget
           title="Check-up dei conti"
           icon={ClipboardCheck}
           action={
             saved && ai ? (
-              <button type="button" onClick={runCheckup} disabled={busy} className="flex items-center gap-1 text-sm font-semibold text-brand disabled:opacity-50">
+              <button type="button" onClick={runCheckup} disabled={busy} className="flex min-h-11 items-center gap-1 text-base font-semibold text-brand disabled:opacity-50">
                 <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
                 Rifai
               </button>
@@ -110,22 +105,19 @@ export function ConsultantPage() {
         >
           {saved ? (
             <>
-              <p className="mb-2 text-xs text-muted">
+              <p className="mb-2 text-sm text-muted">
                 Fatto {age === 0 ? 'oggi' : age === 1 ? 'ieri' : `${age} giorni fa`}
                 {age !== null && age > 14 ? ' · rifallo per avere dati aggiornati' : ''}
               </p>
-              <div className="text-[15px]">
+              <div className="text-base">
                 <RichText text={saved.text} />
               </div>
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">
-                L’AI legge tutti i tuoi movimenti e i segnali qui sotto e ti dice, senza giri di parole, cosa va bene, cosa sistemare e 3 cose da fare questo
-                mese.
-              </p>
+              <p className="text-base text-muted">L’AI legge i tuoi movimenti e ti dice, senza giri di parole, cosa va bene, cosa sistemare e 3 cose da fare questo mese.</p>
               <Button onClick={runCheckup} busy={busy} disabled={!ai} className="mt-3 w-full">
-                <Sparkles className="size-4" aria-hidden="true" />
+                <Sparkles className="size-5" aria-hidden="true" />
                 Fai il check-up
               </Button>
             </>
@@ -146,31 +138,17 @@ export function ConsultantPage() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted">Nessun segnale per ora: registra qualche settimana di movimenti e i ricorrenti (stipendio, affitto…).</p>
+            <p className="text-base text-muted">Nessun segnale per ora: registra qualche settimana di movimenti e i ricorrenti (stipendio, affitto…).</p>
           )}
-          <p className="mt-3 text-xs text-muted">Controlli automatici sui tuoi numeri: uguali per tutti, senza AI.</p>
+          <p className="mt-3 text-sm text-muted">Controlli automatici sui tuoi numeri, sempre uguali per tutti.</p>
         </Widget>
-
-        {data.decisions.length > 0 && (
-          <Widget title="Ultime valutazioni" icon={History} action={<TextLink to="/posso">Nuova</TextLink>}>
-            <div className="divide-y divide-line">
-              {data.decisions.slice(0, 6).map((x) => (
-                <div key={x.id} className="flex items-center gap-3 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{x.item}</span>
-                    <span className="block text-[13px] text-muted">
-                      {eur(x.price, { round: true })} · {shortDate(x.createdAt.slice(0, 10))}
-                      {x.outcome ? ` · ${x.outcome === 'comprato' ? 'comprato' : 'rinunciato'}` : ''}
-                    </span>
-                  </span>
-                  <VerdictBadge verdict={x.verdict} />
-                </div>
-              ))}
-            </div>
-          </Widget>
-        )}
       </div>
-      <p className="mt-2 px-1 text-xs text-muted">
+
+      <Link to="/impostazioni/memorie" className="mt-2 flex min-h-12 w-fit items-center gap-2 rounded-xl px-1 text-base font-semibold text-brand">
+        <Brain className="size-5" aria-hidden="true" />
+        Cosa ricorda di te
+      </Link>
+      <p className="mt-2 px-1 text-sm text-muted">
         Gruzzolo ti aiuta a ragionare ma non è un consulente finanziario abilitato: le decisioni restano tue.{' '}
         <Link to="/impostazioni/info" className="underline">
           Come funziona

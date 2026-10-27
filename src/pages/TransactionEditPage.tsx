@@ -3,8 +3,11 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Camera, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { Button, Chip, ErrorMessage, Segmented, SelectField, TextField } from '../components/ui'
+import { Button, ButtonLink, Chip, ErrorMessage, Notice, Segmented, SelectField, TextField } from '../components/ui'
 import { TxAdvice } from '../components/TxAdvice'
+import { describeTx } from '../components/TxRow'
+import { groupOfTransaction } from '../lib/groups'
+import { eur } from '../lib/money'
 import { providers, shrinkImage } from '../lib/ai'
 import { findCategory, mainAccount, parseWithAi } from '../lib/assistant'
 import { db, newId, nowIso, type Frequency, type Transaction, type TxKind } from '../lib/db'
@@ -67,7 +70,33 @@ export function TransactionEditPage() {
   }, [data, id, loaded, navigate, accountId, kind, params])
 
   if (!data || !loaded) return <Splash />
-  const accounts = data.accounts.filter((a) => !a.archived || a.id === accountId || a.id === toAccountId)
+
+  // la tua parte di una spesa di gruppo: si cambia solo dal gruppo, altrimenti verrebbe riscritta
+  const fromGroup = id ? groupOfTransaction(data.groups, id) : undefined
+  const groupTx = fromGroup ? data.transactions.find((t) => t.id === id) : undefined
+  if (fromGroup && groupTx) {
+    const d = describeTx(data, groupTx)
+    return (
+      <Screen title="Movimento del gruppo" back="/movimenti">
+        <div className="rounded-2xl border border-line bg-white p-4 text-center shadow-card">
+          <p className="text-3xl" aria-hidden="true">
+            {d.emoji}
+          </p>
+          <p className="mt-2 text-lg font-bold">{d.title}</p>
+          <p className="text-[2rem] font-bold tabular-nums">{eur(groupTx.amount)}</p>
+          <p className="text-base text-muted">{d.detail}</p>
+        </div>
+        <Notice className="mt-4">
+          Questo movimento arriva dal gruppo «{fromGroup.emoji} {fromGroup.name}»: si aggiorna da solo. Per cambiarlo, modifica la spesa nel gruppo.
+        </Notice>
+        <ButtonLink to={`/gruppi/${fromGroup.id}`} className="mt-4 w-full">
+          Apri il gruppo
+        </ButtonLink>
+      </Screen>
+    )
+  }
+
+  const accounts = data.accounts.filter((a) => a.kind !== 'gruppo' && (!a.archived || a.id === accountId || a.id === toAccountId))
   const holdings = data.holdings.filter((h) => !h.archived || h.id === holdingId)
   const mode: Mode = kind === 'disinvestimento' ? 'investimento' : (kind as Mode)
   const holding = data.holdings.find((h) => h.id === holdingId)
@@ -153,7 +182,7 @@ export function TransactionEditPage() {
       title={id ? 'Modifica movimento' : 'Nuovo movimento'}
       back="/"
       right={
-        <button type="button" onClick={() => submit()} disabled={busy} className="px-3 text-[17px] font-semibold text-brand disabled:opacity-40">
+        <button type="button" onClick={() => submit()} disabled={busy} className="px-3 text-lg font-semibold text-brand disabled:opacity-40">
           Salva
         </button>
       }
@@ -209,7 +238,7 @@ export function TransactionEditPage() {
                   <span className="text-2xl" aria-hidden="true">
                     {c.emoji}
                   </span>
-                  <span className="line-clamp-2 text-[11px] leading-tight">{c.name}</span>
+                  <span className="line-clamp-2 text-xs leading-tight">{c.name}</span>
                 </button>
               ))}
             </div>
@@ -430,7 +459,7 @@ function SmartInput({
         </Button>
       </div>
       {message && <p className="mt-2 text-sm text-bad-ink">{message}</p>}
-      {!ai && !message && <p className="mt-1 text-[13px] text-muted">Con l’AI collegata capisco frasi più complesse e leggo gli scontrini.</p>}
+      {!ai && !message && <p className="mt-1 text-sm text-muted">Con l’AI collegata capisco frasi più complesse e leggo gli scontrini.</p>}
     </div>
   )
 }

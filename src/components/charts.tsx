@@ -206,10 +206,10 @@ export function CategoryBars({ items, total, onSelect }: { items: BarItem[]; tot
       {items.map((it) => (
         <li key={it.key}>
           <button type="button" onClick={() => onSelect?.(it.key)} className="w-full text-left">
-            <span className="mb-1 flex items-center gap-2 text-[15px]">
+            <span className="mb-1 flex items-center gap-2 text-base">
               <span aria-hidden="true">{it.emoji}</span>
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
-              <span className="text-[13px] text-muted">{total > 0 ? `${Math.round((it.value / total) * 100)}%` : ''}</span>
+              <span className="text-sm text-muted">{total > 0 ? `${Math.round((it.value / total) * 100)}%` : ''}</span>
               <span className="w-24 text-right font-semibold tabular-nums">{eur(it.value, { round: true })}</span>
             </span>
             <span className="block h-2 rounded-full bg-fill">
@@ -241,7 +241,7 @@ export function AllocationBar({ slices }: { slices: Slice[] }) {
           <span key={s.key} style={{ width: `${(s.value / total) * 100}%`, background: s.color }} className="first:rounded-l-full last:rounded-r-full" />
         ))}
       </div>
-      <figcaption className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+      <figcaption className="mt-3 grid gap-x-6 gap-y-1.5 text-base sm:grid-cols-2">
         {slices.map((s) => (
           <span key={s.key} className="flex min-w-0 items-center gap-1.5">
             <span className="size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden="true" />

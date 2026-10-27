@@ -92,11 +92,11 @@ export function HoldingEditPage() {
   async function remove() {
     if (!id || !confirm('Eliminare questo investimento? Se ha movimenti verrà solo nascosto.')) return
     await removeHolding(id)
-    navigate('/investimenti', { replace: true })
+    navigate('/patrimonio/investimenti', { replace: true })
   }
 
   return (
-    <Screen title={id ? 'Modifica investimento' : 'Nuovo investimento'} back="/investimenti">
+    <Screen title={id ? 'Modifica investimento' : 'Nuovo investimento'} back="/patrimonio/investimenti">
       <form onSubmit={submit} className="space-y-4">
         <div>
           <p className="mb-1.5 text-sm font-semibold">Quotazione</p>

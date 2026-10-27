@@ -20,7 +20,9 @@ export function AccountPage() {
   const [real, setReal] = useState('')
   if (!data) return <Splash />
   const a = data.accounts.find((x) => x.id === id)
-  if (!a) return <Navigate to="/risparmi" replace />
+  if (!a) return <Navigate to="/patrimonio" replace />
+  // il conto di un gruppo si guarda dalla pagina del gruppo
+  if (a.kind === 'gruppo') return <Navigate to="/gruppi" replace />
   const balance = balances(data).get(a.id) ?? 0
   const txs = data.transactions.filter((t) => t.accountId === a.id || t.toAccountId === a.id)
   const isPot = a.kind === 'salvadanaio'
@@ -37,7 +39,7 @@ export function AccountPage() {
   return (
     <Screen
       title={a.name}
-      back="/risparmi"
+      back="/patrimonio"
       right={
         <HeaderLink to={`/conti/${a.id}/modifica`} label="Modifica">
           <Pencil className="size-5" strokeWidth={1.8} />
@@ -49,7 +51,7 @@ export function AccountPage() {
           <ProgressRing progress={g.progress} size={132}>
             <span aria-hidden="true">{a.emoji}</span>
           </ProgressRing>
-          <p className="mt-3 text-[36px] leading-tight font-bold tracking-tight">{eur(balance)}</p>
+          <p className="mt-3 text-[2.25rem] leading-tight font-bold tracking-tight">{eur(balance)}</p>
           {g.target > 0 && (
             <p className="text-muted">
               di {eur(g.target)} · {pct(g.progress)}
@@ -62,7 +64,7 @@ export function AccountPage() {
           <p className="text-sm text-muted">
             {a.emoji} {accountKinds[a.kind].label}
           </p>
-          <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight">{eur(balance)}</p>
+          <p className="mt-1 text-[2.5rem] leading-tight font-bold tracking-tight">{eur(balance)}</p>
         </>
       )}
 

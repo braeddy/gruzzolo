@@ -6,11 +6,15 @@ import { useData } from './lib/useData'
 import { HomePage } from './pages/HomePage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { TransactionEditPage } from './pages/TransactionEditPage'
-import { InvestmentsPage } from './pages/InvestmentsPage'
 import { HoldingPage } from './pages/HoldingPage'
 import { HoldingEditPage } from './pages/HoldingEditPage'
 import { ConsultantPage } from './pages/ConsultantPage'
-import { SavingsPage } from './pages/SavingsPage'
+import { WealthPage } from './pages/WealthPage'
+import { GroupJoinPage, GroupNewPage, GroupsPage } from './pages/groups/GroupsPage'
+import { GroupPage } from './pages/groups/GroupPage'
+import { GroupExpensePage, GroupPaymentPage } from './pages/groups/GroupEntryPages'
+import { GroupSettingsPage } from './pages/groups/GroupSettingsPage'
+import { PrivacyPage } from './pages/settings/PrivacyPage'
 import { MarketSearchPage, QuotePage } from './pages/MarketPages'
 import { JoinPage, SyncPage } from './pages/settings/SyncPage'
 import { HomeWidgetsPage } from './pages/settings/HomeWidgetsPage'
@@ -44,9 +48,21 @@ export function App() {
           <Route element={<Shell />}>
             <Route index element={<HomePage />} />
             <Route path="movimenti" element={<TransactionsPage />} />
+            <Route path="gruppi" element={<GroupsPage />} />
+            <Route path="gruppi/nuovo" element={<GroupNewPage />} />
+            <Route path="gruppi/entra" element={<GroupJoinPage />} />
+            <Route path="gruppi/:id" element={<GroupPage />} />
+            <Route path="gruppi/:id/spesa" element={<GroupExpensePage />} />
+            <Route path="gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
+            <Route path="gruppi/:id/pagamento" element={<GroupPaymentPage />} />
+            <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
+            <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
             <Route path="consulente" element={<ConsultantPage />} />
-            <Route path="risparmi" element={<SavingsPage />} />
-            <Route path="investimenti" element={<InvestmentsPage />} />
+            <Route path="patrimonio" element={<WealthPage tab="risparmi" />} />
+            <Route path="patrimonio/investimenti" element={<WealthPage tab="investimenti" />} />
+            {/* indirizzi della versione precedente */}
+            <Route path="risparmi" element={<Navigate to="/patrimonio" replace />} />
+            <Route path="investimenti" element={<Navigate to="/patrimonio/investimenti" replace />} />
             <Route path="mercati/cerca" element={<MarketSearchPage />} />
             <Route path="mercati/:symbol" element={<QuotePage />} />
             <Route path="nuovo" element={<TransactionEditPage />} />
@@ -75,6 +91,7 @@ export function App() {
             <Route path="/impostazioni/info" element={<AboutPage />} />
             <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
             <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />
+            <Route path="/impostazioni/privacy" element={<PrivacyPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -88,6 +105,8 @@ function Gate({ children }: { children: ReactNode }) {
   const data = useData()
   const location = useLocation()
   if (!data) return <Splash />
-  if (!data.settings.onboarded && location.pathname !== '/benvenuto' && location.pathname !== '/collega') return <Navigate to="/benvenuto" replace />
+  // chi è stato invitato in un gruppo può usarlo anche prima di configurare il resto dell'app
+  const open = location.pathname === '/benvenuto' || location.pathname === '/collega' || location.pathname.startsWith('/gruppi')
+  if (!data.settings.onboarded && !open) return <Navigate to="/benvenuto" replace />
   return <LockGate credential={data.settings.lockCredential}>{children}</LockGate>
 }

@@ -103,7 +103,7 @@ export function AffordPage() {
           {ai && (
             <div className="flex items-end gap-2">
               <AppIcon className="size-8 shrink-0" />
-              <div className="min-w-0 flex-1 rounded-3xl bg-fill px-4 py-3 text-[15px]">
+              <div className="min-w-0 flex-1 rounded-3xl bg-fill px-4 py-3 text-base">
                 {thinking ? (
                   <span className="flex items-center gap-2 text-muted">
                     <span className="flex gap-1">
@@ -147,7 +147,7 @@ export function AffordPage() {
 
           <div>
             <h2 className="mb-1.5 text-sm font-semibold text-muted">I numeri dietro al verdetto</h2>
-            <ul className="list-disc space-y-1 pl-5 text-[15px]">
+            <ul className="list-disc space-y-1 pl-5 text-base">
               {result.reasons.map((r) => (
                 <li key={r}>{r}</li>
               ))}
@@ -255,8 +255,8 @@ function History() {
         {data.decisions.slice(0, 10).map((d) => (
           <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold">{d.item}</span>
-              <span className="block text-[13px] text-muted">
+              <span className="block truncate text-base font-semibold">{d.item}</span>
+              <span className="block text-sm text-muted">
                 {eur(d.price, { round: true })} · {shortDate(d.createdAt.slice(0, 10))}
                 {d.outcome ? ` · ${d.outcome === 'comprato' ? 'comprato' : 'rinunciato'}` : ''}
               </span>

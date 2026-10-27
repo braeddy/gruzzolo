@@ -16,6 +16,7 @@ import {
   type Data,
 } from './finance'
 import { eur } from './money'
+import { groupAccountId } from './groups'
 
 // Segnali oggettivi sui tuoi soldi: controlli fissi sui numeri, sempre uguali per tutti.
 // L'AI li riceve e li commenta (check-up), ma non li inventa.
@@ -150,7 +151,7 @@ export function insights(d: Data): Insight[] {
         tone: em.months < 1 ? 'bad' : 'warn',
         title: `Fondo emergenza: ${em.months.toFixed(1).replace('.', ',')} mesi su ${em.targetMonths}`,
         text: `Mancano circa ${r(em.target - em.fund)} per essere tranquillo.`,
-        to: '/risparmi',
+        to: '/patrimonio',
       })
     else out.push({ id: 'emergenza', tone: 'good', title: 'Fondo emergenza completo', text: `Copre ${Number.isFinite(em.months) ? Math.floor(em.months) : 'molti'} mesi di spese.` })
   }
@@ -164,7 +165,7 @@ export function insights(d: Data): Insight[] {
         tone: 'info',
         title: `${r(idle)} fermi sul conto`,
         text: "Oltre due mesi di spese e con il fondo emergenza a posto: un conto deposito, BTP o un ETF a basso costo li farebbero rendere più dell'inflazione.",
-        to: '/investimenti',
+        to: '/patrimonio/investimenti',
       })
   }
   const bigCurrent = activeAccounts(d).filter((a) => a.kind === 'conto' && (tot.balances.get(a.id) ?? 0) > 500000)
@@ -200,6 +201,19 @@ export function insights(d: Data): Insight[] {
       to: '/impostazioni/ricorrenti',
     })
 
+  // debiti con gli amici dei gruppi
+  for (const g of d.groups) {
+    const v = tot.balances.get(groupAccountId(g.id)) ?? 0
+    if (v <= -500)
+      out.push({
+        id: `gruppo-${g.id}`,
+        tone: 'info',
+        title: `Devi ${r(-v)} nel gruppo ${g.emoji} ${g.name}`,
+        text: 'Quando restituisci i soldi, segnalo nel gruppo con «Segna pagato»: si aggiorna anche il tuo conto.',
+        to: `/gruppi/${g.id}`,
+      })
+  }
+
   // spese insolite recenti
   for (const tx of unusual(d).slice(0, 2))
     out.push({
@@ -230,7 +244,7 @@ export function insights(d: Data): Insight[] {
         tone: 'warn',
         title: `Le crypto sono il ${Math.round((crypto / port.value) * 100)}% degli investimenti`,
         text: 'Sono molto volatili: possono perdere metà del valore in pochi mesi. Tienile a una quota che puoi permetterti di perdere.',
-        to: '/investimenti',
+        to: '/patrimonio/investimenti',
       })
     const stale = port.list.filter((x) => !x.holding.symbol && x.holding.valueUpdatedAt < addDays(t, -30))
     if (stale.length)
@@ -239,7 +253,7 @@ export function insights(d: Data): Insight[] {
         tone: 'info',
         title: `${stale.length === 1 ? '1 investimento non è aggiornato' : `${stale.length} investimenti non sono aggiornati`}`,
         text: 'Collegali a una quotazione e il valore si aggiornerà da solo.',
-        to: '/investimenti',
+        to: '/patrimonio/investimenti',
       })
   }
 

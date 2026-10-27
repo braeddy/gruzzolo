@@ -21,7 +21,7 @@ export function RecurringPage() {
 
   return (
     <Screen
-      title="Ricorrenti e scadenze"
+      title="Spese e entrate fisse"
       back="/impostazioni"
       right={
         <HeaderLink to="/impostazioni/ricorrenti/nuovo" label="Nuovo ricorrente">
@@ -40,7 +40,7 @@ export function RecurringPage() {
             <Stat label="Fisse" value={eur(monthlyOut, { round: true })} detail="al mese" />
             <Stat label="Risparmio" value={eur(monthlySaved, { round: true })} detail="automatico" />
           </Card>
-          <p className="mt-2 text-[13px] text-muted">Le spese annuali (bollo, assicurazione) sono divise per 12 nel totale mensile.</p>
+          <p className="mt-2 text-sm text-muted">Le spese annuali (bollo, assicurazione) sono divise per 12 nel totale mensile.</p>
           <SectionTitle>Prossimi</SectionTitle>
           <div className="-mx-4">
             {active.map((r) => (
@@ -76,8 +76,8 @@ function RecurringRow({ data, r }: { data: Data; r: Recurring }) {
         {emoji}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">{title}</span>
-        <span className="block truncate text-[13px] text-muted">
+        <span className="block truncate text-base font-semibold">{title}</span>
+        <span className="block truncate text-sm text-muted">
           {frequencies[r.frequency]} · {r.active ? dayLabel(r.nextDate) : 'in pausa'}
         </span>
       </span>

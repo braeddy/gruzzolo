@@ -84,8 +84,8 @@ export function ChatPage() {
           <span className="flex items-center justify-center gap-2">
             <AppIcon className="size-7" />
             <span>
-              <span className="block text-[15px] leading-tight">Gruzzolo AI</span>
-              <span className="block text-[11px] leading-tight font-normal text-muted">{ai ? providers[ai.provider].label : 'non collegata'}</span>
+              <span className="block text-base leading-tight">Gruzzolo AI</span>
+              <span className="block text-xs leading-tight font-normal text-muted">{ai ? providers[ai.provider].label : 'non collegata'}</span>
             </span>
           </span>
         }
@@ -229,7 +229,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
       <div className="flex flex-col items-end gap-1">
         {m.image && <img src={m.image} alt="Foto inviata" className="max-h-48 rounded-2xl" />}
         {m.content && (
-          <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
+          <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-base whitespace-pre-wrap text-white">{m.content}</div>
         )}
       </div>
     )
@@ -239,7 +239,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
       <div className="min-w-0 max-w-[85%] space-y-2">
         {m.cards?.map((c, i) => <CardView key={i} card={c} messageId={m.id} index={i} />)}
         {m.content && (
-          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-[15px] ${m.error ? 'bg-red-50 text-bad-ink' : 'border border-line bg-white shadow-card'}`}>
+          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-base ${m.error ? 'bg-red-50 text-bad-ink' : 'border border-line bg-white shadow-card'}`}>
             <RichText text={m.content} />
             {m.error && /chiave|modello/.test(m.content) && (
               <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">

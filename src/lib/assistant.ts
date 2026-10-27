@@ -45,7 +45,8 @@ export function snapshot(d: Data) {
 
   lines.push(`OGGI: ${t}`)
   lines.push(
-    `PROFILO: nome ${p.name || 'non indicato'}; età ${p.age ?? 'n.d.'}; lavoro ${p.job || 'n.d.'}; reddito ${p.incomeType}; persone a carico ${p.dependents}; propensione al rischio ${p.risk}; fondo emergenza desiderato ${p.emergencyMonths} mesi.`,
+    // nome e lavoro non servono ai consigli: per privacy restano sul telefono
+    `PROFILO: età ${p.age ?? 'n.d.'}; reddito ${p.incomeType}; persone a carico ${p.dependents}; propensione al rischio ${p.risk}; fondo emergenza desiderato ${p.emergencyMonths} mesi.`,
   )
   if (p.goals) lines.push(`OBIETTIVI DI VITA: ${p.goals}`)
   if (p.notes) lines.push(`NOTE DELL'UTENTE: ${p.notes}`)
@@ -53,6 +54,11 @@ export function snapshot(d: Data) {
 
   lines.push('', 'CONTI:')
   for (const a of d.accounts.filter((x) => !x.archived)) {
+    if (a.kind === 'gruppo') {
+      const v = tot.balances.get(a.id) ?? 0
+      lines.push(`- Gruppo di spese condivise «${a.name}»: ${v > 0 ? `gli amici gli devono ${e(v)}` : v < 0 ? `deve ${e(-v)} agli amici` : 'in pari'}`)
+      continue
+    }
     let extra = ''
     if (a.kind === 'salvadanaio') {
       const g = goalStatus(d, a)
@@ -67,7 +73,7 @@ export function snapshot(d: Data) {
     `MESE TIPICO (${typ.source === 'storico' ? `media ultimi ${typ.monthsOfData} mesi` : 'in parte dichiarato dall’utente'}): entrate ${e(typ.income)}, spese ${e(typ.expense)} (fisse ${e(typ.fixed)}, variabili ${e(typ.variable)}), risparmio ${e(typ.surplus)}/mese`,
   )
   lines.push(
-    `SPENDIBILE FINO AL ${safe.until} (${safe.untilIncome ? "giorno prima della prossima entrata" : "fine mese"}): ${e(safe.amount)} (${e(safe.perDay)} al giorno per ${safe.daysLeft} giorni; calcolato da liquidi ${e(safe.liquid)} + altre entrate previste ${e(safe.expectedIn)} − uscite fisse previste ${e(safe.expectedOut)} − spese variabili stimate ${e(safe.variableRest)} − cuscinetto ${e(safe.cushion)})`,
+    `SPENDIBILE FINO AL ${safe.until} (${safe.untilIncome ? "giorno prima della prossima entrata" : "fine mese"}): ${e(safe.amount)} (${e(safe.perDay)} al giorno per ${safe.daysLeft} giorni; calcolato da liquidi ${e(safe.liquid)} + altre entrate previste ${e(safe.expectedIn)} − uscite fisse previste ${e(safe.expectedOut)} − spese variabili stimate ${e(safe.variableRest)} − cuscinetto ${e(safe.cushion)}${safe.owed ? ` − debiti con gli amici dei gruppi ${e(safe.owed)}` : ''})`,
   )
   lines.push(
     `FONDO EMERGENZA: ${e(em.fund)} = ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese (obiettivo ${em.targetMonths} mesi = ${e(em.target)})`,

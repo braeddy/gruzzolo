@@ -54,7 +54,7 @@ export function RecurringEditPage() {
   }, [data, id, loaded])
 
   if (!data || !loaded) return <Splash />
-  const accounts = data.accounts.filter((a) => !a.archived)
+  const accounts = data.accounts.filter((a) => !a.archived && a.kind !== 'gruppo')
   const categories = data.categories.filter((c) => !c.archived && (kind === 'entrata' ? c.group === 'entrata' : c.group !== 'entrata'))
 
   async function submit(e: FormEvent) {

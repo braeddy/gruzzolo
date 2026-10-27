@@ -68,7 +68,7 @@ export class AiError extends Error {
 
 function friendlyError(status: number, body: string) {
   if (status === 401 || status === 403 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
-    return 'La chiave dell’AI non è valida. Controllala in Profilo → Impostazioni → Intelligenza artificiale.'
+    return 'La chiave dell’AI non è valida. Controllala in Impostazioni → Collegamento AI.'
   if (status === 429) return 'Hai raggiunto il limite gratuito dell’AI per ora. Riprova tra qualche minuto (o domani).'
   if (status === 404) return 'Il modello scelto non esiste più. Scegline un altro nelle impostazioni dell’AI.'
   if (status >= 500) return 'Il servizio dell’AI ha un problema in questo momento. Riprova tra poco.'

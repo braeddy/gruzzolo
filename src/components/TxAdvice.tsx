@@ -33,12 +33,12 @@ export function TxAdvice({ data, txId }: { data: Data; txId: string }) {
 
   return (
     <section className="mb-5 rounded-2xl border border-line bg-white p-4 shadow-card">
-      <h2 className="mb-2 flex items-center gap-2 text-[15px] font-bold">
+      <h2 className="mb-2 flex items-center gap-2 text-base font-bold">
         <Scale className="size-[18px] text-brand" aria-hidden="true" />
         Quanto pesa questa spesa
       </h2>
       {lines.length ? (
-        <ul className="space-y-1.5 text-sm">
+        <ul className="space-y-1.5 text-base">
           {lines.map((l) => (
             <li key={l.text} className="flex gap-2">
               <span className={`mt-1.5 size-2 shrink-0 rounded-full ${dot[l.tone]}`} aria-hidden="true" />
@@ -50,7 +50,7 @@ export function TxAdvice({ data, txId }: { data: Data; txId: string }) {
         <p className="text-sm text-muted">Registra qualche altra spesa simile e potrò confrontarla con le tue abitudini.</p>
       )}
       {advice ? (
-        <div className="mt-3 rounded-xl bg-brand-soft p-3 text-[15px]">
+        <div className="mt-3 rounded-xl bg-brand-soft p-3 text-base">
           <RichText text={advice} />
         </div>
       ) : (

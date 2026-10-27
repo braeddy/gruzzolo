@@ -39,8 +39,8 @@ export function BudgetsPage() {
                   {c.emoji}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{c.name}</span>
-                  <span className="block text-[13px] text-muted">
+                  <span className="block truncate text-base font-semibold">{c.name}</span>
+                  <span className="block text-sm text-muted">
                     media {eur(avg, { round: true })} · questo mese {eur(current.byCategory.get(c.id) ?? 0, { round: true })}
                   </span>
                 </span>

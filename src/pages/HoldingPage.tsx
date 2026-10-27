@@ -22,7 +22,7 @@ export function HoldingPage() {
   const [value, setValue] = useState('')
   if (!data) return <Splash />
   const h = data.holdings.find((x) => x.id === id)
-  if (!h) return <Navigate to="/investimenti" replace />
+  if (!h) return <Navigate to="/patrimonio/investimenti" replace />
   const s = holdingStats(data, h)
   const points = data.valuations.filter((v) => v.holdingId === h.id).map((v) => ({ label: shortDate(v.date), value: v.value }))
   const txs = data.transactions.filter((t) => t.holdingId === h.id)
@@ -38,7 +38,7 @@ export function HoldingPage() {
   return (
     <Screen
       title={h.name}
-      back="/investimenti"
+      back="/patrimonio/investimenti"
       right={
         <HeaderLink to={`/investimenti/${h.id}/modifica`} label="Modifica">
           <Pencil className="size-5" strokeWidth={1.8} />
@@ -49,14 +49,14 @@ export function HoldingPage() {
         {holdingKinds[h.kind].emoji} {holdingKinds[h.kind].label}
         {h.symbol ? ` · ${h.symbol}` : h.ticker ? ` · ${h.ticker}` : ''}
       </p>
-      <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight tabular-nums">{eur(h.currentValue)}</p>
+      <p className="mt-1 text-[2.5rem] leading-tight font-bold tracking-tight tabular-nums">{eur(h.currentValue)}</p>
       <p className="text-sm">
         <Change value={s.gain}>
           {eur(s.gain, { sign: true })} ({pct(s.gainPct, 1)}) in totale
         </Change>
       </p>
       {h.symbol && h.price ? (
-        <p className="mt-0.5 text-[13px] text-muted">
+        <p className="mt-0.5 text-sm text-muted">
           {h.quantity ?? 0} quote × {h.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €
           {h.priceChange !== undefined && (
             <>
@@ -67,7 +67,7 @@ export function HoldingPage() {
           {h.priceAt && ` · ${new Date(h.priceAt).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
         </p>
       ) : (
-        <p className="mt-0.5 text-[13px] text-muted">Valore aggiornato al {fullDate(h.valueUpdatedAt)}</p>
+        <p className="mt-0.5 text-sm text-muted">Valore aggiornato al {fullDate(h.valueUpdatedAt)}</p>
       )}
 
       {h.symbol ? (
@@ -142,7 +142,7 @@ export function HoldingPage() {
         pacs.map((r) => (
           <Link key={r.id} to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line p-3 active:bg-fill">
             <Repeat className="size-5 text-brand" aria-hidden="true" />
-            <span className="flex-1 text-[15px]">
+            <span className="flex-1 text-base">
               <strong>{eur(r.amount)}</strong> {frequencies[r.frequency].toLowerCase()} · prossimo {shortDate(r.nextDate)}
             </span>
           </Link>
@@ -159,7 +159,7 @@ export function HoldingPage() {
       {h.note && (
         <>
           <SectionTitle>Note</SectionTitle>
-          <p className="text-[15px] whitespace-pre-line">{h.note}</p>
+          <p className="text-base whitespace-pre-line">{h.note}</p>
         </>
       )}
 

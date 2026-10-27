@@ -12,11 +12,14 @@ export function AboutPage() {
         </p>
         <p className="text-sm text-muted">versione {__APP_VERSION__}</p>
       </div>
-      <div className="space-y-3 text-[15px]">
+      <div className="space-y-3 text-base">
         <SectionTitle>I tuoi dati</SectionTitle>
         <p>Tutto quello che inserisci resta sui tuoi dispositivi. Non ci sono account né collegamenti alla banca: ogni movimento lo inserisci tu (anche scrivendo una frase o fotografando lo scontrino).</p>
         <p>Se attivi la sincronizzazione, una copia dei dati viene salvata online già cifrata con il tuo codice di 32 caratteri: il server non può leggerla e senza codice nessuno può aprirla. Se perdi il codice lo ritrovi in Impostazioni → Sincronizzazione su un dispositivo collegato.</p>
         <p>Quando usi l’AI, i numeri che servono a risponderti (saldi, spese riassunte, obiettivi, memorie) vengono inviati al servizio che hai scelto (Google Gemini o Groq) con la tua chiave personale.</p>
+        <SectionTitle>Gruppi di spese condivise</SectionTitle>
+        <p>Ogni gruppo ha un codice di 24 caratteri: chi lo riceve può entrare, vedere e aggiungere le spese del gruppo. Le spese viaggiano cifrate con il codice e si aggiornano ogni pochi secondi su tutti i telefoni con il gruppo aperto. Gruzzolo calcola i saldi e il numero minimo di passaggi di soldi per pareggiare.</p>
+        <p>Se lo lasci attivo, la tua parte di ogni spesa diventa un tuo movimento: le spese pagate da te escono dal tuo conto, quelle pagate da altri vanno nel conto del gruppo, il cui saldo è quanto ti devono o quanto devi. Quello che devi viene tolto da «Puoi ancora spendere».</p>
         <SectionTitle>Prezzi degli investimenti</SectionTitle>
         <p>I prezzi di ETF, azioni, crypto e indici arrivano da Yahoo Finance attraverso il server di Gruzzolo. Sono gratuiti ma di solito hanno circa 15 minuti di ritardo sulle borse; le crypto sono quasi in tempo reale. I titoli in dollari o sterline vengono convertiti in euro al cambio del momento. Sono informazioni, non consigli di acquisto.</p>
         <SectionTitle>Segnali e check-up</SectionTitle>

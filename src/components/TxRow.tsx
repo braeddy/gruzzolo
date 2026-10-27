@@ -37,13 +37,13 @@ export function TxRow({ data, tx }: { data: Data; tx: Transaction }) {
         {emoji}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 truncate text-[15px] font-semibold">
+        <span className="flex items-center gap-1 truncate text-base font-semibold">
           <span className="truncate">{title}</span>
           {tx.recurringId && <Repeat className="size-3.5 shrink-0 text-muted" aria-label="ricorrente" />}
         </span>
-        <span className="block truncate text-[13px] text-muted">{detail}</span>
+        <span className="block truncate text-sm text-muted">{detail}</span>
       </span>
-      <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${sign > 0 ? 'text-brand' : sign === 0 ? 'text-muted' : ''}`}>
+      <span className={`shrink-0 text-base font-semibold tabular-nums ${sign > 0 ? 'text-brand' : sign === 0 ? 'text-muted' : ''}`}>
         {sign > 0 ? '+' : sign < 0 ? '−' : ''}
         {eur(tx.amount)}
       </span>

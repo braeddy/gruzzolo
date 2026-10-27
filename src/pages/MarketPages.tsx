@@ -16,7 +16,7 @@ export function MarketSearchPage() {
   const navigate = useNavigate()
   if (!data) return <Splash />
   return (
-    <Screen title="Cerca un titolo" back="/investimenti">
+    <Screen title="Cerca un titolo" back="/patrimonio/investimenti">
       <SymbolSearch autoFocus onPick={(r) => navigate(`/mercati/${encodeURIComponent(r.symbol)}`)} />
     </Screen>
   )
@@ -40,7 +40,7 @@ export function QuotePage() {
   }
 
   return (
-    <Screen title={q && !q.error ? q.name : symbol} back="/investimenti">
+    <Screen title={q && !q.error ? q.name : symbol} back="/patrimonio/investimenti">
       {error && <p className="mb-3 text-sm text-warn-ink">{error}</p>}
       {!q && loading && <p className="py-10 text-center text-muted">Carico il prezzo…</p>}
       {q?.error && <p className="py-10 text-center text-muted">Titolo non trovato.</p>}
@@ -50,7 +50,7 @@ export function QuotePage() {
             {symbol} · {typeLabels[q.type] ?? q.type}
             {q.exchange ? ` · ${q.exchange}` : ''}
           </p>
-          <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight tabular-nums">{formatPrice(q)}</p>
+          <p className="mt-1 text-[2.5rem] leading-tight font-bold tracking-tight tabular-nums">{formatPrice(q)}</p>
           <p className="text-sm">
             <Change value={q.changePct}>{pct(Math.abs(q.changePct), 2)} oggi</Change>
             {q.time && (
@@ -102,7 +102,7 @@ export function QuotePage() {
             <MessageCircle className="size-4" aria-hidden="true" />
             Chiedi al consulente
           </ButtonLink>
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-sm text-muted">
             Dati Yahoo Finance, di solito con 15 minuti di ritardo. Solo informazione: non è un consiglio di acquisto.
           </p>
         </>

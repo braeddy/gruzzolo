@@ -92,10 +92,10 @@ export function OnboardingPage() {
             <>
               <AppIcon className="size-20" />
               <div>
-                <h1 className="text-[28px] leading-tight font-bold">
+                <h1 className="text-[1.75rem] leading-tight font-bold">
                   Ciao, sono <Wordmark />
                 </h1>
-                <p className="mt-2 text-[17px] text-muted">
+                <p className="mt-2 text-lg text-muted">
                   Il tuo consulente per spese, risparmi e investimenti. Tieni tutto sotto controllo e chiedimi qualsiasi cosa, anche
                   «posso permettermelo?».
                 </p>
@@ -106,13 +106,17 @@ export function OnboardingPage() {
                 <span className="font-semibold text-brand">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
                 tutti i dati.
               </Link>
+              <Link to="/gruppi/entra" className="block rounded-xl border border-line bg-white p-3 text-sm hover:bg-fill">
+                <span className="font-semibold text-brand">Ti hanno invitato in un gruppo?</span> Entra subito con il codice: il resto dell’app puoi configurarlo
+                dopo.
+              </Link>
             </>
           )}
 
           {step === 1 && (
             <>
               <div>
-                <h1 className="text-[26px] font-bold">Quanti soldi hai adesso?</h1>
+                <h1 className="text-[1.625rem] font-bold">Quanti soldi hai adesso?</h1>
                 <p className="mt-1 text-muted">Cifre indicative vanno benissimo: potrai correggerle quando vuoi.</p>
               </div>
               <MoneyField label="🏦 Conto corrente" value={bank} onChange={(e) => setBank(e.target.value)} />
@@ -129,7 +133,7 @@ export function OnboardingPage() {
           {step === 2 && (
             <>
               <div>
-                <h1 className="text-[26px] font-bold">Il tuo mese tipo</h1>
+                <h1 className="text-[1.625rem] font-bold">Il tuo mese tipo</h1>
                 <p className="mt-1 text-muted">Servono per i primi consigli, finché non avrò abbastanza movimenti.</p>
               </div>
               <SelectField label="Le tue entrate sono" value={incomeType} onChange={(e) => setIncomeType(e.target.value as IncomeType)}>
@@ -155,7 +159,7 @@ export function OnboardingPage() {
           {step === 3 && (
             <>
               <div>
-                <h1 className="text-[26px] font-bold">Come vuoi risparmiare?</h1>
+                <h1 className="text-[1.625rem] font-bold">Come vuoi risparmiare?</h1>
                 <p className="mt-1 text-muted">Puoi cambiare idea quando vuoi.</p>
               </div>
               <div role="radiogroup" aria-label="Metodo di risparmio" className="space-y-2">
@@ -173,7 +177,7 @@ export function OnboardingPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-[13px] text-muted">
+              <p className="text-sm text-muted">
                 Gruzzolo ti aiuta a ragionare sui tuoi soldi, ma non è un consulente finanziario abilitato: le decisioni restano tue.
               </p>
             </>

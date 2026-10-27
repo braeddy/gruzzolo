@@ -10,7 +10,8 @@
   --color-brand-deep: #053b27;
   --color-sky: #0ea5e9;
   --color-ink: #101828;
-  --color-muted: #667085;
+  /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */
+  --color-muted: #4b5563;
   --color-line: #e4e7ec;
   --color-fill: #f2f4f7;
   --color-fill-strong: #e4e7ec;

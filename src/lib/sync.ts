@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, tableNames, type Tombstone } from './db'
+import { decryptJson, deriveKeys, encryptJson, newCode, normalizeCode, type Keys } from './crypto'
 
 // Sincronizzazione tra dispositivi (telefono, PC, tablet) senza account.
 //
@@ -104,96 +105,17 @@ for (const name of tableNames) {
   })
 }
 
-// ---------- codice e cifratura ----------
+// ---------- codice e cifratura (src/lib/crypto.ts) ----------
 
-const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+export { formatCode, normalizeCode } from './crypto'
 
-export function newCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(20))
-  let bits = ''
-  for (const b of bytes) bits += b.toString(2).padStart(8, '0')
-  let out = ''
-  for (let i = 0; i < bits.length; i += 5) out += alphabet[parseInt(bits.slice(i, i + 5), 2)]
-  return out
+async function syncKeys(code: string) {
+  if (code.length !== 32) throw new Error(code.length === 24 ? 'Questo è il codice di un gruppo: va inserito in Gruppi → Ho un codice.' : 'Il codice deve avere 32 caratteri.')
+  return deriveKeys(code)
 }
 
-/** toglie spazi e trattini, corregge le lettere che si confondono (O→0, I/L→1) */
-export function normalizeCode(input: string) {
-  return input
-    .toUpperCase()
-    .replace(/[^0-9A-Z]/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1')
-}
-
-export function formatCode(code: string) {
-  return code.match(/.{1,4}/g)?.join('-') ?? code
-}
-
-function codeBytes(code: string) {
-  let bits = ''
-  for (const ch of code) {
-    const v = alphabet.indexOf(ch)
-    if (v < 0) throw new Error('Il codice contiene caratteri non validi.')
-    bits += v.toString(2).padStart(5, '0')
-  }
-  return new Uint8Array(Array.from({ length: 20 }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2)))
-}
-
-const enc = new TextEncoder()
-const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-
-interface Keys {
-  id: string
-  auth: string
-  key: CryptoKey
-}
-
-async function deriveKeys(code: string): Promise<Keys> {
-  if (code.length !== 32) throw new Error('Il codice deve avere 32 caratteri.')
-  const base = await crypto.subtle.importKey('raw', codeBytes(code), 'HKDF', false, ['deriveBits', 'deriveKey'])
-  const params = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('gruzzolo'), info: enc.encode(info) })
-  const [id, auth, key] = await Promise.all([
-    crypto.subtle.deriveBits(params('id'), base, 256),
-    crypto.subtle.deriveBits(params('auth'), base, 256),
-    crypto.subtle.deriveKey(params('key'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
-  ])
-  return { id: hex(id), auth: hex(auth), key }
-}
-
-async function streamBytes(data: BufferSource, transform: CompressionStream | DecompressionStream) {
-  const stream = new Blob([data]).stream().pipeThrough(transform)
-  return new Uint8Array(await new Response(stream).arrayBuffer())
-}
-
-function toBase64(bytes: Uint8Array) {
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
-}
-
-const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
-
-async function encrypt(keys: Keys, payload: Payload) {
-  const zipped = await streamBytes(enc.encode(JSON.stringify(payload)), new CompressionStream('gzip'))
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.key, zipped))
-  const out = new Uint8Array(iv.length + sealed.length)
-  out.set(iv)
-  out.set(sealed, iv.length)
-  return toBase64(out)
-}
-
-async function decrypt(keys: Keys, data: string): Promise<Payload> {
-  const bytes = fromBase64(data)
-  let zipped: ArrayBuffer
-  try {
-    zipped = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, keys.key, bytes.subarray(12))
-  } catch {
-    throw new Error('Non riesco a leggere i dati: il codice non è quello giusto.')
-  }
-  return JSON.parse(new TextDecoder().decode(await streamBytes(zipped, new DecompressionStream('gzip'))))
-}
+const encrypt = (keys: Keys, payload: Payload) => encryptJson(keys.key, payload)
+const decrypt = (keys: Keys, data: string) => decryptJson<Payload>(keys.key, data)
 
 // ---------- server ----------
 
@@ -331,7 +253,7 @@ async function syncOnce(replaceRemote: boolean) {
   if (!navigator.onLine) return setStatus('offline', 'Sei offline: sincronizzo appena torna la connessione.')
   setStatus('in-corso')
   try {
-    const keys = await deriveKeys(state.code)
+    const keys = await syncKeys(state.code)
     for (let attempt = 0; attempt < 4; attempt++) {
       const remote = await call(keys, 'GET').catch((e: SyncError) => {
         if (e.status === 404) return null
@@ -372,7 +294,7 @@ export async function startSync() {
 /** altro dispositivo: scarica i dati collegati al codice; quelli di questo dispositivo vengono sostituiti */
 export async function joinSync(input: string) {
   const code = normalizeCode(input)
-  const keys = await deriveKeys(code)
+  const keys = await syncKeys(code)
   const remote = await call(keys, 'GET')
   const payload = await decrypt(keys, remote.data ?? '')
   await applyLocal(payload, await localPayload(), true)
@@ -383,7 +305,7 @@ export async function joinSync(input: string) {
 /** scollega questo dispositivo; deleteRemote cancella anche la copia sul server (per tutti i dispositivi) */
 export async function stopSync(deleteRemote = false) {
   const state = await getSyncState()
-  if (state && deleteRemote) await call(await deriveKeys(state.code), 'DELETE')
+  if (state && deleteRemote) await call(await syncKeys(state.code), 'DELETE')
   await saveSyncState(null)
   setStatus('spento')
 }

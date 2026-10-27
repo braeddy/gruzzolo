@@ -1,8 +1,10 @@
 // Il piccolo server di Gruzzolo (Cloudflare Workers, piano gratuito).
-// Fa solo due cose, tutto il resto dell'app gira sul telefono:
+// Fa solo tre cose, tutto il resto dell'app gira sul telefono:
 //  1. /api/sync   custodisce una copia CIFRATA dei dati per vederli da più dispositivi.
 //                 Il server non può leggerla: la chiave è nel codice di sincronizzazione, che resta sui dispositivi.
-//  2. /api/quote, /api/history, /api/search   prezzi di ETF, azioni, crypto... presi da Yahoo Finance
+//  2. /api/group  spese condivise dei gruppi, un record cifrato per ogni spesa/pagamento/persona.
+//                 Anche qui la chiave è nel codice del gruppo, che conoscono solo i membri.
+//  3. /api/quote, /api/history, /api/search   prezzi di ETF, azioni, crypto... presi da Yahoo Finance
 //                 (gratis, di solito con 15 minuti di ritardo). Il telefono non può chiamarlo direttamente.
 
 interface D1Result<T> {
@@ -16,6 +18,7 @@ interface D1Statement {
 }
 interface D1Database {
   prepare(sql: string): D1Statement
+  batch<T>(statements: D1Statement[]): Promise<D1Result<T>[]>
 }
 interface Env {
   DB: D1Database
@@ -79,6 +82,63 @@ async function sync(req: Request, env: Env, id: string) {
 
   if (req.method === 'DELETE') {
     await env.DB.prepare('DELETE FROM vaults WHERE id = ?').bind(id).run()
+    return json({ ok: true })
+  }
+  return json({ error: 'method' }, 405)
+}
+
+// ---------- gruppi ----------
+
+const MAX_RECORD = 16_000
+const MAX_RECORDS_PER_GROUP = 20_000
+
+async function group(req: Request, env: Env, id: string, url: URL) {
+  if (!/^[0-9a-f]{64}$/.test(id)) return json({ error: 'id' }, 400)
+  const token = req.headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
+  if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'auth' }, 401)
+  const auth = await sha256(token)
+  const row = await env.DB.prepare('SELECT auth FROM group_vaults WHERE id = ?').bind(id).first<{ auth: string }>()
+  if (row && row.auth !== auth) return json({ error: 'auth' }, 403)
+
+  // novità dopo il numero "since": chiamato ogni pochi secondi da chi ha il gruppo aperto
+  if (req.method === 'GET') {
+    if (!row) return json({ error: 'missing' }, 404)
+    const since = Math.max(0, Number(url.searchParams.get('since')) || 0)
+    const { results } = await env.DB.prepare('SELECT seq, rec_id AS id, data FROM group_records WHERE group_id = ? AND seq > ? ORDER BY seq LIMIT 500')
+      .bind(id, since)
+      .all<{ seq: number; id: string; data: string }>()
+    return json({ records: results, more: results.length === 500 })
+  }
+
+  if (req.method === 'POST') {
+    const body = (await req.json().catch(() => null)) as { create?: boolean; records?: { id: string; data: string }[] } | null
+    const records = body?.records
+    if (!Array.isArray(records) || records.length < 1 || records.length > 50) return json({ error: 'body' }, 400)
+    if (records.some((r) => typeof r.id !== 'string' || !/^[\w-]{1,64}$/.test(r.id) || typeof r.data !== 'string' || r.data.length > MAX_RECORD))
+      return json({ error: 'body' }, 400)
+    const now = new Date().toISOString()
+    if (!row) {
+      if (!body?.create) return json({ error: 'missing' }, 404)
+      await env.DB.prepare('INSERT INTO group_vaults (id, auth, created_at) VALUES (?, ?, ?)').bind(id, auth, now).run()
+    } else {
+      const count = await env.DB.prepare('SELECT count(*) AS n FROM group_records WHERE group_id = ?').bind(id).first<{ n: number }>()
+      if ((count?.n ?? 0) > MAX_RECORDS_PER_GROUP) return json({ error: 'too_big' }, 413)
+    }
+    // REPLACE cancella la versione vecchia e ne scrive una nuova con un numero più alto: così gli altri la vedono come novità
+    const results = await env.DB.batch<{ seq: number }>(
+      records.map((r) =>
+        env.DB.prepare('INSERT OR REPLACE INTO group_records (group_id, rec_id, data, updated_at) VALUES (?, ?, ?, ?) RETURNING seq').bind(id, r.id, r.data, now),
+      ),
+    )
+    return json({ seqs: results.map((r) => r.results[0]?.seq ?? null) })
+  }
+
+  if (req.method === 'DELETE') {
+    if (!row) return json({ ok: true })
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM group_records WHERE group_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM group_vaults WHERE id = ?').bind(id),
+    ])
     return json({ ok: true })
   }
   return json({ error: 'method' }, 405)
@@ -187,6 +247,7 @@ export default {
     const path = url.pathname
     try {
       if (path.startsWith('/api/sync/')) return await sync(req, env, path.slice('/api/sync/'.length))
+      if (path.startsWith('/api/group/')) return await group(req, env, path.slice('/api/group/'.length), url)
       if (path === '/api/quote') {
         const symbols = (url.searchParams.get('s') ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40)
         return json({ quotes: await Promise.all(symbols.map((s) => quote(s, ctx))) })

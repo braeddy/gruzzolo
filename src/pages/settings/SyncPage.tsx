@@ -50,16 +50,7 @@ export function SyncPage() {
         <>
           <Card className="p-4">
             <p className="text-sm font-semibold text-muted">Il tuo codice di sincronizzazione</p>
-            <p className="mt-2 flex flex-wrap gap-x-1 font-mono text-[19px] font-bold tracking-wide select-all">
-              {formatCode(state.code)
-                .split('-')
-                .map((g, i, all) => (
-                  <span key={i}>
-                    {g}
-                    {i < all.length - 1 ? '-' : ''}
-                  </span>
-                ))}
-            </p>
+            <p className="mt-2 font-mono text-xl font-bold tracking-wider select-all">{formatCode(state.code).replace(/-/g, ' ')}</p>
             <Button variant="secondary" size="sm" onClick={copy} className="mt-3 w-full">
               {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
               {copied ? 'Copiato' : 'Copia il codice'}
@@ -113,7 +104,7 @@ export function SyncPage() {
         </>
       ) : (
         <>
-          <p className="text-[15px]">
+          <p className="text-base">
             Usa Gruzzolo su telefono, PC e tablet con gli stessi dati: quello che inserisci da una parte compare dall’altra in pochi secondi.
           </p>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
@@ -159,7 +150,7 @@ export function JoinForm({ onError, onDone }: { onError: (m: string) => void; on
 
   return (
     <form onSubmit={submit} className="mt-8 border-t border-line pt-6">
-      <h2 className="text-[17px] font-bold">Ho già un codice</h2>
+      <h2 className="text-lg font-bold">Ho già un codice</h2>
       <p className="mb-3 text-sm text-muted">L’hai attivata su un altro dispositivo? Incolla qui il codice.</p>
       <TextField
         label="Codice di sincronizzazione"
@@ -183,7 +174,7 @@ export function JoinPage() {
   const [error, setError] = useState('')
   return (
     <Screen title="Collega un dispositivo" back="/benvenuto">
-      <p className="text-[15px]">Sull’altro dispositivo apri Impostazioni → Sincronizzazione, attivala e copia il codice. Poi incollalo qui sotto.</p>
+      <p className="text-base">Sull’altro dispositivo apri Impostazioni → Sincronizzazione, attivala e copia il codice. Poi incollalo qui sotto.</p>
       <JoinForm onError={setError} onDone={() => navigate('/', { replace: true })} />
       {error && (
         <div className="mt-4">

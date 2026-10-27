@@ -38,8 +38,8 @@ export function MemoriesPage() {
           {[...data.memories].reverse().map((m) => (
             <li key={m.id} className="flex items-start gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px]">{m.text}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="block text-base">{m.text}</span>
+                <span className="block text-sm text-muted">
                   {shortDate(m.createdAt.slice(0, 10))} · {m.source === 'ai' ? 'salvato dall’AI' : 'aggiunto da te'}
                 </span>
               </span>

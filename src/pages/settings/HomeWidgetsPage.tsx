@@ -2,15 +2,15 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, Toggle } from '../../components/ui'
-import { allWidgets, setSetting, type WidgetId } from '../../lib/db'
+import { allWidgets, defaultWidgets, setSetting, type WidgetId } from '../../lib/db'
 import { useData } from '../../lib/useData'
-import { widgetLabels } from '../HomePage'
+import { homeWidgets, widgetLabels } from '../HomePage'
 
 /** quali riquadri vedere nella Home e in che ordine */
 export function HomeWidgetsPage() {
   const data = useData()
   if (!data) return <Splash />
-  const shown = data.settings.homeWidgets ?? allWidgets
+  const shown = homeWidgets(data)
   // prima quelli visibili (nel loro ordine), poi quelli nascosti
   const list: WidgetId[] = [...shown, ...allWidgets.filter((w) => !shown.includes(w))]
 
@@ -30,14 +30,14 @@ export function HomeWidgetsPage() {
   }
 
   return (
-    <Screen title="Riquadri della Home" back="/">
-      <p className="mb-4 px-1 text-sm text-muted">Accendi quelli che ti servono e mettili nell’ordine che preferisci. Sul computer si dispongono su più colonne.</p>
+    <Screen title="Cosa vedere in Home" back="/">
+      <p className="mb-4 px-1 text-base text-muted">Accendi solo quello che ti serve e mettilo nell’ordine che preferisci con le frecce.</p>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-card">
         {list.map((id) => {
           const on = shown.includes(id)
           const i = shown.indexOf(id)
           return (
-            <div key={id} className="flex items-center gap-2 px-4 py-2">
+            <div key={id} className="flex items-center gap-1 py-2 pr-2 pl-4">
               <div className="min-w-0 flex-1">
                 <Toggle checked={on} onChange={(v) => toggle(id, v)} label={widgetLabels[id]} />
               </div>
@@ -45,26 +45,26 @@ export function HomeWidgetsPage() {
                 type="button"
                 onClick={() => move(id, -1)}
                 disabled={!on || i === 0}
-                aria-label={`Sposta su ${widgetLabels[id]}`}
-                className="grid size-9 place-items-center rounded-full hover:bg-fill disabled:opacity-25"
+                aria-label={`Sposta su: ${widgetLabels[id]}`}
+                className="grid size-11 place-items-center rounded-full hover:bg-fill disabled:opacity-25"
               >
-                <ArrowUp className="size-4" />
+                <ArrowUp className="size-5" />
               </button>
               <button
                 type="button"
                 onClick={() => move(id, 1)}
                 disabled={!on || i === shown.length - 1}
-                aria-label={`Sposta giù ${widgetLabels[id]}`}
-                className="grid size-9 place-items-center rounded-full hover:bg-fill disabled:opacity-25"
+                aria-label={`Sposta giù: ${widgetLabels[id]}`}
+                className="grid size-11 place-items-center rounded-full hover:bg-fill disabled:opacity-25"
               >
-                <ArrowDown className="size-4" />
+                <ArrowDown className="size-5" />
               </button>
             </div>
           )
         })}
       </div>
-      <Button variant="secondary" onClick={() => save(allWidgets)} className="mt-4 w-full">
-        Ripristina come all’inizio
+      <Button variant="secondary" onClick={() => save(defaultWidgets)} className="mt-4 w-full">
+        Torna alla Home essenziale
       </Button>
     </Screen>
   )

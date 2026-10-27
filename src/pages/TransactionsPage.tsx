@@ -68,7 +68,7 @@ export function TransactionsPage() {
         <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-10 place-items-center rounded-full hover:bg-fill active:bg-fill">
           <ChevronLeft className="size-6" />
         </button>
-        <p className="text-[17px] font-bold capitalize">{monthLabel(month)}</p>
+        <p className="text-lg font-bold capitalize">{monthLabel(month)}</p>
         <button
           type="button"
           onClick={() => setMonth(shiftMonth(month, 1))}
@@ -147,14 +147,14 @@ export function TransactionsPage() {
           </div>
           {groups.length === 0 ? (
             <Empty emoji="🧾" title="Nessun movimento">
-              {query ? 'Prova con un’altra parola.' : 'Tocca + in basso per aggiungerne uno.'}
+              {query ? 'Prova con un’altra parola.' : 'Tocca «Aggiungi» per registrarne uno.'}
             </Empty>
           ) : (
             groups.map((g) => {
               const dayTotal = g.items.reduce((s, t) => s + (t.kind === 'uscita' ? -t.amount : t.kind === 'entrata' ? t.amount : 0), 0)
               return (
                 <section key={g.day} className="mt-4">
-                  <h2 className="flex justify-between px-1 pb-1.5 text-[13px] font-semibold text-muted">
+                  <h2 className="flex justify-between px-1 pb-1.5 text-sm font-semibold text-muted">
                     <span>{dayLabel(g.day)}</span>
                     {dayTotal !== 0 && <span className="tabular-nums">{eur(dayTotal, { sign: true })}</span>}
                   </h2>
@@ -202,7 +202,7 @@ function Analysis({ data, month, onCategory }: { data: NonNullable<ReturnType<ty
       {items.length ? <CategoryBars items={items} total={m.expense} onSelect={onCategory} /> : <p className="text-sm text-muted">Nessuna spesa in questo mese.</p>}
       <SectionTitle>Ultimi 6 mesi</SectionTitle>
       <MonthBars months={months} />
-      <p className="mt-1 text-[13px] text-muted">Tocca un mese per vedere le cifre.</p>
+      <p className="mt-1 text-sm text-muted">Tocca un mese per vedere le cifre.</p>
     </>
   )
 }

@@ -38,7 +38,7 @@ export function CategoriesPage() {
               editing === c.id ? (
                 <Editor key={c.id} category={c} onDone={() => setEditing(null)} />
               ) : (
-                <button key={c.id} type="button" onClick={() => setEditing(c.id)} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-[15px] active:bg-black/[.04]">
+                <button key={c.id} type="button" onClick={() => setEditing(c.id)} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-base active:bg-black/[.04]">
                   <span className="text-xl" aria-hidden="true">
                     {c.emoji}
                   </span>

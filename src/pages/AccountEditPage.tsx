@@ -4,7 +4,7 @@ import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { Button, ErrorMessage, MoneyField, SelectField, TextField, Toggle } from '../components/ui'
 import { db, type AccountKind } from '../lib/db'
-import { accountKinds } from '../lib/labels'
+import { accountKinds, creatableAccountKinds } from '../lib/labels'
 import { centsToInput, parseAmount } from '../lib/money'
 import { createAccount, removeAccount } from '../lib/ops'
 import { useData } from '../lib/useData'
@@ -72,11 +72,11 @@ export function AccountEditPage() {
   async function remove() {
     if (!id || !confirm('Eliminare? Se ci sono movimenti verrà solo nascosto, senza perdere lo storico.')) return
     await removeAccount(id)
-    navigate('/risparmi', { replace: true })
+    navigate('/patrimonio', { replace: true })
   }
 
   return (
-    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back="/risparmi">
+    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back="/patrimonio">
       <form onSubmit={submit} className="space-y-4">
         <SelectField
           label="Tipo"
@@ -87,7 +87,7 @@ export function AccountEditPage() {
             if (!id) setEmoji(accountKinds[k].emoji)
           }}
         >
-          {(Object.keys(accountKinds) as AccountKind[]).map((k) => (
+          {creatableAccountKinds.map((k) => (
             <option key={k} value={k}>
               {accountKinds[k].emoji} {accountKinds[k].label}
             </option>

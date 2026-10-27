@@ -1,10 +1,11 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { MessageCircle, Settings, Share, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { LayoutDashboard, ScanFace, Settings, Share, X } from 'lucide-react'
 import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
+import { Button } from '../components/ui'
 import {
-  AffordWidget,
+  GroupsWidget,
   InsightsWidget,
   MarketsWidget,
   MethodWidget,
@@ -16,9 +17,10 @@ import {
   SafeWidget,
   UpcomingWidget,
 } from '../components/widgets'
-import { allWidgets, type WidgetId } from '../lib/db'
+import { allWidgets, defaultWidgets, setSetting, type WidgetId } from '../lib/db'
 import { fullDate, today } from '../lib/dates'
 import type { Data } from '../lib/finance'
+import { createLock, lockSupported } from '../lib/lock'
 import { readSetting, writeSetting } from '../lib/storage'
 import { useData } from '../lib/useData'
 
@@ -26,37 +28,40 @@ export const widgetLabels: Record<WidgetId, string> = {
   spendibile: 'Quanto puoi spendere',
   segnali: 'Segnali sui tuoi soldi',
   mese: 'Questo mese',
-  posso: 'Posso permettermelo?',
-  metodo: 'Metodo di risparmio e budget',
+  gruppi: 'Gruppi (se ne hai)',
+  movimenti: 'Ultimi movimenti',
+  scadenze: 'Prossime scadenze',
   salvadanai: 'Salvadanai',
-  scadenze: 'In arrivo',
+  metodo: 'Metodo di risparmio e budget',
   patrimonio: 'Patrimonio',
   investimenti: 'Investimenti',
   mercati: 'Mercati',
-  movimenti: 'Ultimi movimenti',
 }
 
 const render: Record<WidgetId, (d: Data) => ReactNode> = {
   spendibile: (d) => <SafeWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
   mese: (d) => <MonthWidget data={d} />,
-  posso: () => <AffordWidget />,
-  metodo: (d) => <MethodWidget data={d} />,
-  salvadanai: (d) => <PotsWidget data={d} />,
+  gruppi: () => <GroupsWidget />,
+  movimenti: (d) => <RecentWidget data={d} />,
   scadenze: (d) => <UpcomingWidget data={d} />,
+  salvadanai: (d) => <PotsWidget data={d} />,
+  metodo: (d) => <MethodWidget data={d} />,
   patrimonio: (d) => <NetWorthWidget data={d} />,
   investimenti: (d) => <PortfolioWidget data={d} />,
   mercati: (d) => <MarketsWidget data={d} />,
-  movimenti: (d) => <RecentWidget data={d} />,
 }
 
-// Home a riquadri: ognuno sceglie quali vedere e in che ordine (Impostazioni → Riquadri della Home).
-// Telefono: una colonna; computer: due o tre colonne.
+/** riquadri scelti (quelli di versioni vecchie che non esistono più vengono ignorati) */
+export function homeWidgets(d: Data) {
+  return (d.settings.homeWidgets ?? defaultWidgets).filter((w) => allWidgets.includes(w))
+}
+
+// Home essenziale: solo le cose che servono ogni giorno. Il resto si accende in "Cosa vedere in Home".
 export function HomePage() {
   const data = useData()
   if (!data) return <Splash />
   const name = data.settings.profile.name
-  const widgets = data.settings.homeWidgets ?? allWidgets
 
   return (
     <Screen
@@ -64,39 +69,74 @@ export function HomePage() {
       title={name ? `Ciao ${name}` : 'Ciao!'}
       subtitle={fullDate(today())}
       right={
-        <>
-          <HeaderLink to="/impostazioni/home" label="Scegli i riquadri">
-            <SlidersHorizontal className="size-[22px]" strokeWidth={2} />
+        <span className="lg:hidden">
+          <HeaderLink to="/impostazioni" label="Impostazioni">
+            <Settings className="size-6" strokeWidth={2} />
           </HeaderLink>
-          <HeaderLink to="/chat" label="Chiedi all’AI">
-            <MessageCircle className="size-[22px]" strokeWidth={2} />
-          </HeaderLink>
-          <span className="lg:hidden">
-            <HeaderLink to="/impostazioni" label="Impostazioni">
-              <Settings className="size-[22px]" strokeWidth={2} />
-            </HeaderLink>
-          </span>
-        </>
+        </span>
       }
     >
       <InstallHint />
-      {!data.settings.ai && (
-        <Link to="/impostazioni/ai" className="mb-4 flex items-center gap-3 rounded-2xl border border-brand/30 bg-brand-soft p-3 hover:bg-brand-soft/70">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white" aria-hidden="true">
-            <Sparkles className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-semibold">Collega l’AI, è gratis</span>
-            <span className="block text-muted">Serve per la chat, i consigli e il check-up. Ci vogliono 2 minuti.</span>
-          </span>
-        </Link>
-      )}
+      <FaceIdHint data={data} />
       <div className="gap-4 md:columns-2 xl:columns-3">
-        {widgets.map((id) => (
-          <Fragment key={id}>{render[id]?.(data)}</Fragment>
+        {homeWidgets(data).map((id) => (
+          <Fragment key={id}>{render[id](data)}</Fragment>
         ))}
       </div>
+      <Link
+        to="/impostazioni/home"
+        className="mx-auto mt-2 flex h-12 w-fit items-center gap-2 rounded-xl px-4 text-base font-semibold text-brand hover:bg-brand-soft"
+      >
+        <LayoutDashboard className="size-5" aria-hidden="true" />
+        Scegli cosa vedere in Home
+      </Link>
     </Screen>
+  )
+}
+
+/** una volta sola: proponi di proteggere l'app con Face ID */
+function FaceIdHint({ data }: { data: Data }) {
+  const [supported, setSupported] = useState(false)
+  const [hidden, setHidden] = useState(() => readSetting('gruzzolo-faceid-proposto') === '1')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    lockSupported().then(setSupported)
+  }, [])
+  if (hidden || !supported || data.settings.lockCredential) return null
+
+  function close() {
+    writeSetting('gruzzolo-faceid-proposto', '1')
+    setHidden(true)
+  }
+
+  async function enable() {
+    setBusy(true)
+    try {
+      await setSetting('lockCredential', await createLock(data.settings.profile.name))
+      close()
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
+        <ScanFace className="size-6" />
+      </span>
+      <span className="min-w-0 flex-1 basis-48">
+        <span className="block text-base font-semibold">Proteggi i tuoi conti con Face ID</span>
+        <span className="block text-sm text-muted">Chi prende il telefono sbloccato non vedrà i tuoi soldi.</span>
+      </span>
+      <span className="flex w-full gap-2 sm:w-auto">
+        <Button size="sm" variant="secondary" onClick={close} className="flex-1 sm:flex-none">
+          Non ora
+        </Button>
+        <Button size="sm" onClick={enable} busy={busy} className="flex-1 sm:flex-none">
+          Attiva
+        </Button>
+      </span>
+    </div>
   )
 }
 
@@ -107,10 +147,10 @@ function InstallHint() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (hidden || standalone || !ios) return null
   return (
-    <div className="relative mb-4 rounded-2xl border border-line bg-white p-3 pr-10 text-sm shadow-card">
+    <div className="relative mb-4 rounded-2xl border border-line bg-white p-4 pr-12 text-base shadow-card">
       <p className="font-semibold">Installa Gruzzolo sull’iPhone</p>
       <p className="mt-0.5 text-muted">
-        Tocca <Share className="inline size-4 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home». Così funziona come
+        Tocca <Share className="inline size-5 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home». Così funziona come
         un’app e i dati restano al sicuro.
       </p>
       <button
@@ -120,9 +160,9 @@ function InstallHint() {
           writeSetting('gruzzolo-install-visto', '1')
           setHidden(true)
         }}
-        className="absolute top-2 right-2 grid size-8 place-items-center rounded-full active:bg-black/5"
+        className="absolute top-2 right-2 grid size-11 place-items-center rounded-full active:bg-black/5"
       >
-        <X className="size-4" />
+        <X className="size-5" />
       </button>
     </div>
   )

@@ -5,6 +5,7 @@ import {
   type Budget,
   type Category,
   type Decision,
+  type GroupRow,
   type Holding,
   type Memory,
   type Recurring,
@@ -30,11 +31,12 @@ export interface Data {
   valuations: Valuation[]
   memories: Memory[]
   decisions: Decision[]
+  groups: GroupRow[]
   settings: Settings
 }
 
 export async function loadData(): Promise<Data> {
-  const [accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, settings] =
+  const [accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, groups, settings] =
     await Promise.all([
       db.accounts.orderBy('order').toArray(),
       db.transactions.orderBy('date').reverse().toArray(),
@@ -45,9 +47,10 @@ export async function loadData(): Promise<Data> {
       db.valuations.orderBy('date').toArray(),
       db.memories.orderBy('createdAt').toArray(),
       db.decisions.orderBy('createdAt').reverse().toArray(),
+      db.groups.toArray(),
       getSettings(),
     ])
-  return { accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, settings }
+  return { accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, groups, settings }
 }
 
 
@@ -76,6 +79,25 @@ export function activeAccounts(d: Data) {
   return d.accounts.filter((a) => !a.archived)
 }
 
+/** i conti che gestisci tu (esclusi quelli creati da soli per i gruppi) */
+export function ownAccounts(d: Data) {
+  return activeAccounts(d).filter((a) => a.kind !== 'gruppo')
+}
+
+/** saldo con gli amici dei gruppi: credit = ti devono, debt = devi */
+export function friendsBalance(d: Data) {
+  const bal = balances(d)
+  let credit = 0
+  let debt = 0
+  for (const a of activeAccounts(d)) {
+    if (a.kind !== 'gruppo') continue
+    const v = bal.get(a.id) ?? 0
+    if (v > 0) credit += v
+    else debt -= v
+  }
+  return { credit, debt, net: credit - debt }
+}
+
 export function pots(d: Data) {
   return activeAccounts(d).filter((a) => a.kind === 'salvadanaio')
 }
@@ -84,12 +106,14 @@ export function totals(d: Data) {
   const bal = balances(d)
   let liquid = 0
   let savings = 0
+  let friends = 0
   for (const a of activeAccounts(d)) {
-    if (isLiquid(a)) liquid += bal.get(a.id) ?? 0
+    if (a.kind === 'gruppo') friends += bal.get(a.id) ?? 0
+    else if (isLiquid(a)) liquid += bal.get(a.id) ?? 0
     else savings += bal.get(a.id) ?? 0
   }
   const investments = d.holdings.filter((h) => !h.archived).reduce((s, h) => s + h.currentValue, 0)
-  return { liquid, savings, investments, netWorth: liquid + savings + investments, balances: bal }
+  return { liquid, savings, investments, friends, netWorth: liquid + savings + investments + friends, balances: bal }
 }
 
 export function holdingStats(d: Data, h: Holding) {
@@ -254,7 +278,9 @@ export function safeToSpend(d: Data) {
   }
   const variableRest = Math.round((typ.variable * daysLeft) / 30.44)
   const cushion = Math.round(typ.expense * 0.1)
-  const amount = liquid + expectedIn - expectedOut - variableRest - cushion
+  // quello che devi agli amici dei gruppi prima o poi esce dal conto
+  const owed = friendsBalance(d).debt
+  const amount = liquid + expectedIn - expectedOut - variableRest - cushion - owed
   return {
     amount,
     perDay: Math.round(amount / daysLeft),
@@ -267,6 +293,7 @@ export function safeToSpend(d: Data) {
     expectedOut,
     variableRest,
     cushion,
+    owed,
   }
 }
 

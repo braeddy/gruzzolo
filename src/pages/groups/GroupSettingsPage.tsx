@@ -1,0 +1,200 @@
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router'
+import { Pencil, Plus } from 'lucide-react'
+import { Screen } from '../../components/Screen'
+import { Splash } from '../../components/Splash'
+import { InviteCard } from '../../components/groupParts'
+import { Button, ErrorMessage, SelectField, TextField, Toggle } from '../../components/ui'
+import { newId, nowIso } from '../../lib/db'
+import { isLiquid, ownAccounts } from '../../lib/finance'
+import { deleteGroupForEveryone, groupEmojis, leaveGroup, saveRecords, updateGroupPrefs, useGroup } from '../../lib/groups'
+import { useData } from '../../lib/useData'
+
+/** persone, nome del gruppo, come entra nei tuoi conti, invito, uscita */
+export function GroupSettingsPage() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const view = useGroup(id)
+  const data = useData()
+  const [name, setName] = useState<string | null>(null)
+  const [emoji, setEmoji] = useState<string | null>(null)
+  const [newPerson, setNewPerson] = useState('')
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
+
+  useEffect(() => {
+    if (location.hash === '#invita') document.getElementById('invita')?.scrollIntoView()
+  }, [view])
+
+  if (view === undefined || !data) return <Splash />
+  if (view === null) return <Navigate to="/gruppi" replace />
+  const { group, state } = view
+  const me = group.memberId
+  const accounts = ownAccounts(data).filter(isLiquid)
+  const currentName = name ?? state.info.name
+  const currentEmoji = emoji ?? state.info.emoji
+
+  function done(msg: string) {
+    setSaved(msg)
+    setTimeout(() => setSaved(''), 2000)
+  }
+
+  async function saveInfo() {
+    if (!currentName.trim()) return setError('Il gruppo deve avere un nome.')
+    setError('')
+    await saveRecords(id, [{ ...state.info, name: currentName.trim(), emoji: currentEmoji }])
+    done('Nome salvato')
+  }
+
+  async function addPerson() {
+    if (!newPerson.trim()) return
+    await saveRecords(id, [{ type: 'member', id: newId(), name: newPerson.trim(), joinedAt: nowIso() }])
+    setNewPerson('')
+    done('Persona aggiunta')
+  }
+
+  async function rename() {
+    if (!renaming?.name.trim()) return
+    const m = state.members.find((x) => x.id === renaming.id)
+    if (m) await saveRecords(id, [{ ...m, name: renaming.name.trim() }])
+    setRenaming(null)
+  }
+
+  return (
+    <Screen title="Persone e impostazioni" back={`/gruppi/${id}`}>
+      <div className="space-y-8">
+        <section>
+          <h2 className="mb-2 text-lg font-bold">Persone nel gruppo</h2>
+          <div className="divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+            {state.members.map((m) =>
+              renaming?.id === m.id ? (
+                <div key={m.id} className="flex gap-2 p-3">
+                  <input
+                    value={renaming.name}
+                    onChange={(e) => setRenaming({ id: m.id, name: e.target.value })}
+                    aria-label="Nuovo nome"
+                    autoFocus
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-line px-3 text-base outline-none focus:border-brand"
+                  />
+                  <Button onClick={rename}>Salva</Button>
+                </div>
+              ) : (
+                <div key={m.id} className="flex items-center gap-3 p-4">
+                  <span className="min-w-0 flex-1 truncate text-base font-semibold">
+                    {m.name}
+                    {m.id === me && <span className="font-normal text-muted"> (tu)</span>}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRenaming({ id: m.id, name: m.name })}
+                    aria-label={`Cambia il nome di ${m.name}`}
+                    className="grid size-11 place-items-center rounded-full hover:bg-fill"
+                  >
+                    <Pencil className="size-5" />
+                  </button>
+                </div>
+              ),
+            )}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={newPerson}
+              onChange={(e) => setNewPerson(e.target.value)}
+              placeholder="Nome di una persona da aggiungere"
+              aria-label="Nome della persona da aggiungere"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-white px-4 text-base outline-none focus:border-brand"
+            />
+            <Button onClick={addPerson} disabled={!newPerson.trim()}>
+              <Plus className="size-5" aria-hidden="true" />
+              Aggiungi
+            </Button>
+          </div>
+        </section>
+
+        <section id="invita">
+          <InviteCard group={group} />
+        </section>
+
+        {accounts.length > 0 && (
+          <section>
+            <h2 className="mb-2 text-lg font-bold">I tuoi conti</h2>
+            <div className="space-y-4 rounded-2xl border border-line bg-white p-4 shadow-card">
+              <Toggle
+                checked={group.mirror}
+                onChange={(v) => updateGroupPrefs(id, { mirror: v, accountId: group.accountId ?? accounts[0]?.id })}
+                label="Metti la mia parte tra i miei movimenti"
+                hint="Così «Quanto puoi spendere» sa anche delle spese fatte con il gruppo e di quello che devi agli altri."
+              />
+              {group.mirror && (
+                <SelectField label="Quando pago io, i soldi escono da" value={group.accountId ?? accounts[0]?.id} onChange={(e) => updateGroupPrefs(id, { accountId: e.target.value })}>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.emoji} {a.name}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section>
+          <h2 className="mb-2 text-lg font-bold">Nome e simbolo</h2>
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+            <TextField label="Nome del gruppo" value={currentName} onChange={(e) => setName(e.target.value)} />
+            <div className="flex flex-wrap gap-2">
+              {groupEmojis.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  onClick={() => setEmoji(x)}
+                  aria-pressed={currentEmoji === x}
+                  className={`grid size-12 place-items-center rounded-xl border text-2xl ${currentEmoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white'}`}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+            <Button variant="secondary" onClick={saveInfo} className="w-full">
+              Salva nome e simbolo
+            </Button>
+          </div>
+        </section>
+
+        {saved && <p className="rounded-xl bg-brand-soft p-3 text-base text-good-ink">✓ {saved}</p>}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+
+        <section className="space-y-2">
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={async () => {
+              if (!confirm('Uscire dal gruppo? Gli altri continuano a vederlo. Potrai rientrare con il codice.')) return
+              await leaveGroup(id)
+              navigate('/gruppi', { replace: true })
+            }}
+          >
+            Esci dal gruppo
+          </Button>
+          <Button
+            variant="danger"
+            className="w-full"
+            onClick={async () => {
+              if (!confirm('Eliminare il gruppo PER TUTTI? Spese e saldi spariranno anche dalle app degli altri.')) return
+              if (!confirm('Sicuro? Non si può annullare.')) return
+              try {
+                await deleteGroupForEveryone(id)
+                navigate('/gruppi', { replace: true })
+              } catch (e) {
+                setError((e as Error).message)
+              }
+            }}
+          >
+            Elimina il gruppo per tutti
+          </Button>
+        </section>
+      </div>
+    </Screen>
+  )
+}

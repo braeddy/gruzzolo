@@ -11,8 +11,10 @@ export function AccountsPage() {
   const data = useData()
   if (!data) return <Splash />
   const bal = balances(data)
-  const active = data.accounts.filter((a) => !a.archived)
-  const archived = data.accounts.filter((a) => a.archived)
+  // i conti dei gruppi li gestisce l'app (sezione Gruppi)
+  const own = data.accounts.filter((a) => a.kind !== 'gruppo')
+  const active = own.filter((a) => !a.archived)
+  const archived = own.filter((a) => a.archived)
   const list = (accounts: typeof active) =>
     accounts.map((a) => (
       <RowLink key={a.id} to={`/conti/${a.id}`} icon={a.emoji} detail={accountKinds[a.kind].label} value={eur(bal.get(a.id) ?? 0, { round: true })}>

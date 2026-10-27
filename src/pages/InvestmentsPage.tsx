@@ -1,18 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Plus, RefreshCw, Search, TrendingUp, Wallet, X } from 'lucide-react'
-import { HeaderButton, HeaderLink, Screen } from '../components/Screen'
-import { Splash } from '../components/Splash'
+import { RefreshCw, Search, TrendingUp, Wallet, X } from 'lucide-react'
 import { AllocationBar, otherColor, series } from '../components/charts'
 import { QuoteRow, todayChange } from '../components/widgets'
+import { Term } from '../components/Term'
 import { ButtonLink, Change, Empty, Notice, TextLink, Widget } from '../components/ui'
 import { setSetting, type HoldingKind } from '../lib/db'
 import { daysBetween, today } from '../lib/dates'
-import { portfolio } from '../lib/finance'
+import { portfolio, type Data } from '../lib/finance'
 import { holdingKinds } from '../lib/labels'
 import { refreshHoldingPrices, useQuotes } from '../lib/markets'
 import { eur, pct } from '../lib/money'
-import { useData } from '../lib/useData'
 
 /** colore fisso per tipo di investimento: il colore segue il tipo, non la posizione */
 export function kindColor(kind: HoldingKind) {
@@ -20,12 +18,11 @@ export function kindColor(kind: HoldingKind) {
   return i < series.length ? series[i] : otherColor
 }
 
-export function InvestmentsPage() {
-  const data = useData()
+/** Patrimonio → Investimenti: i tuoi investimenti con prezzi automatici e i mercati che segui */
+export function InvestmentsView({ data }: { data: Data }) {
   const [refreshing, setRefreshing] = useState(false)
   const [editingList, setEditingList] = useState(false)
-  const watch = useQuotes(data?.settings.watchlist ?? [])
-  if (!data) return <Splash />
+  const watch = useQuotes(data.settings.watchlist)
   const p = portfolio(data)
   const day = todayChange(data)
   const manualStale = p.list.filter((x) => !x.holding.symbol && daysBetween(x.holding.valueUpdatedAt, today()) > 30)
@@ -50,27 +47,12 @@ export function InvestmentsPage() {
   async function unfollow(symbol: string) {
     await setSetting(
       'watchlist',
-      data!.settings.watchlist.filter((s) => s !== symbol),
+      data.settings.watchlist.filter((s) => s !== symbol),
     )
   }
 
   return (
-    <Screen
-      wide
-      title="Investimenti"
-      subtitle="Prezzi Yahoo Finance · ritardo ~15 min"
-      right={
-        <>
-          <HeaderButton onClick={refresh} label="Aggiorna i prezzi">
-            <RefreshCw className={`size-[22px] ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
-          </HeaderButton>
-          <HeaderLink to="/investimenti/nuovo" label="Aggiungi investimento">
-            <Plus className="size-6" strokeWidth={2} />
-          </HeaderLink>
-        </>
-      }
-    >
-      <div className="gap-4 lg:columns-2">
+      <div className="gap-4 md:columns-2">
         {p.list.length === 0 ? (
           <Widget title="I tuoi investimenti" icon={Wallet}>
             <Empty emoji="🌱" title="Nessun investimento">
@@ -83,9 +65,18 @@ export function InvestmentsPage() {
           </Widget>
         ) : (
           <>
-            <Widget title="Valore totale" icon={TrendingUp}>
-              <p className="text-[40px] leading-none font-bold tracking-tight tabular-nums">{eur(p.value, { round: true })}</p>
-              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Widget
+              title="Valore totale"
+              icon={TrendingUp}
+              action={
+                <button type="button" onClick={refresh} className="flex min-h-11 items-center gap-1.5 text-base font-semibold text-brand">
+                  <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  Aggiorna
+                </button>
+              }
+            >
+              <p className="text-[2.5rem] leading-none font-bold tracking-tight tabular-nums">{eur(p.value, { round: true })}</p>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base">
                 <Change value={p.gain}>
                   {eur(p.gain, { round: true, sign: true })} ({pct(p.gainPct, 1)}) su {eur(p.invested, { round: true })} versati
                 </Change>
@@ -94,7 +85,9 @@ export function InvestmentsPage() {
               <div className="mt-4">
                 <AllocationBar slices={slices} />
               </div>
-              <p className="mt-3 text-xs text-muted">Guadagno prima delle tasse: in Italia di norma 26% sulle plusvalenze, 12,5% sui titoli di Stato.</p>
+              <p className="mt-3 text-sm text-muted">
+                Guadagno prima delle tasse sulle <Term word="plusvalenze">plusvalenze</Term>. Prezzi da Yahoo Finance, con circa 15 minuti di ritardo.
+              </p>
             </Widget>
 
             <Widget title="I tuoi investimenti" icon={Wallet} action={<TextLink to="/investimenti/nuovo">+ Aggiungi</TextLink>}>
@@ -114,21 +107,21 @@ export function InvestmentsPage() {
                         <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full ring-2 ring-white" style={{ background: kindColor(x.holding.kind) }} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-semibold">{x.holding.name}</span>
-                        <span className="block truncate text-[13px] text-muted">
+                        <span className="block truncate text-base font-semibold">{x.holding.name}</span>
+                        <span className="block truncate text-sm text-muted">
                           {x.holding.symbol
                             ? `${x.holding.symbol}${x.holding.price ? ` · ${x.holding.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €` : ''}`
                             : `${holdingKinds[x.holding.kind].label} · valore a mano`}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="block text-[15px] font-semibold tabular-nums">{eur(x.holding.currentValue, { round: true })}</span>
+                        <span className="block text-base font-semibold tabular-nums">{eur(x.holding.currentValue, { round: true })}</span>
                         {x.holding.symbol && x.holding.priceChange !== undefined ? (
-                          <Change value={x.holding.priceChange} className="block text-[13px]">
+                          <Change value={x.holding.priceChange} className="block text-sm">
                             {pct(Math.abs(x.holding.priceChange), 2)} oggi
                           </Change>
                         ) : (
-                          <Change value={x.gain} className="block text-[13px]">
+                          <Change value={x.gain} className="block text-sm">
                             {pct(Math.abs(x.gainPct), 1)}
                           </Change>
                         )}
@@ -145,7 +138,7 @@ export function InvestmentsPage() {
             title="Mercati"
             icon={TrendingUp}
             action={
-              <button type="button" onClick={() => setEditingList(!editingList)} className="text-sm font-semibold text-brand">
+              <button type="button" onClick={() => setEditingList(!editingList)} className="min-h-11 text-base font-semibold text-brand">
                 {editingList ? 'Fatto' : 'Modifica'}
               </button>
             }
@@ -158,7 +151,7 @@ export function InvestmentsPage() {
                     <div className="min-w-0 flex-1">
                       <QuoteRow symbol={s} quote={watch.quotes.get(s)} />
                     </div>
-                    <button type="button" onClick={() => unfollow(s)} aria-label={`Togli ${s}`} className="grid size-9 place-items-center rounded-full bg-red-50 text-bad-ink">
+                    <button type="button" onClick={() => unfollow(s)} aria-label={`Togli ${s}`} className="grid size-11 place-items-center rounded-full bg-red-50 text-bad-ink">
                       <X className="size-4" />
                     </button>
                   </div>
@@ -167,13 +160,12 @@ export function InvestmentsPage() {
                 ),
               )}
             </div>
-            <Link to="/mercati/cerca" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl bg-fill text-sm font-semibold hover:bg-fill-strong">
-              <Search className="size-4" aria-hidden="true" />
+            <Link to="/mercati/cerca" className="mt-2 flex h-12 items-center justify-center gap-2 rounded-xl bg-fill text-base font-semibold hover:bg-fill-strong">
+              <Search className="size-5" aria-hidden="true" />
               Cerca un titolo da seguire
             </Link>
           </Widget>
         </div>
       </div>
-    </Screen>
   )
 }

@@ -5,6 +5,11 @@ import { App } from './App'
 import { ensureCategories, runRecurring } from './lib/ops'
 import { startAutoSync } from './lib/sync'
 import { startPriceUpdates } from './lib/markets'
+import { startGroupSync } from './lib/groups'
+import { applyTextSize } from './lib/textSize'
+
+// testo grande se scelto in Impostazioni (prima di disegnare, così non "salta")
+applyTextSize()
 
 // Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
 navigator.storage?.persist?.().catch(() => {})
@@ -19,6 +24,7 @@ async function start() {
   // dati uguali su telefono e PC; prezzi degli investimenti aggiornati
   startAutoSync()
   startPriceUpdates()
+  startGroupSync()
 }
 
 start()

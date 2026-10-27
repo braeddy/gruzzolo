@@ -37,11 +37,11 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
               <button type="button" onClick={goBack} aria-label="Indietro" className={iconButtonClass}>
                 <ChevronLeft className="size-6" strokeWidth={2} />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h1>
+              <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
             </>
           ) : (
             <div className="min-w-0 flex-1 px-2 pt-2 pb-1 lg:px-0 lg:pt-6">
-              <h1 className="truncate text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
+              <h1 className="truncate text-[1.75rem] leading-tight font-bold tracking-tight">{title}</h1>
               {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
             </div>
           )}
@@ -53,7 +53,7 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
   )
 }
 
-export const iconButtonClass = 'relative grid size-10 place-items-center rounded-full text-ink hover:bg-black/[.05] active:bg-black/[.07]'
+export const iconButtonClass = 'relative grid size-11 place-items-center rounded-full text-ink hover:bg-black/[.05] active:bg-black/[.07]'
 
 export function HeaderLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
   return (

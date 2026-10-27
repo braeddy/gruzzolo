@@ -22,12 +22,12 @@ const variants: Record<Variant, string> = {
 }
 
 const sizes: Record<Size, string> = {
-  md: 'h-12 rounded-xl px-6 text-base',
-  sm: 'h-9 rounded-[10px] px-4 text-sm',
+  md: 'min-h-13 rounded-xl px-6 py-2 text-lg',
+  sm: 'min-h-11 rounded-xl px-4 py-1.5 text-base',
 }
 
 export function buttonClass({ variant = 'primary', size = 'md' }: Look, className = '') {
-  return `inline-flex items-center justify-center gap-2 font-semibold transition-transform active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`
+  return `inline-flex items-center justify-center gap-2 text-center leading-tight font-semibold transition-transform active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & Look & { busy?: boolean }
@@ -53,7 +53,7 @@ const inputClass =
 function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
+      <label htmlFor={id} className="mb-1.5 block text-base font-semibold">
         {label}
       </label>
       {children}
@@ -131,7 +131,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
   return (
     <label className="flex cursor-pointer items-center gap-3 py-1">
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">{label}</span>
+        <span className="block text-base font-semibold">{label}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
@@ -164,7 +164,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`h-9 flex-1 rounded-[10px] text-sm font-semibold transition ${value === o.value ? 'bg-white shadow-sm' : 'text-muted'}`}
+          className={`min-h-11 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
         >
           {o.label}
         </button>
@@ -179,7 +179,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-base font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
     >
       {children}
     </button>
@@ -190,8 +190,8 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
 
 export function Notice({ children, className = '', tone = 'brand' }: { children: ReactNode; className?: string; tone?: 'brand' | 'warn' }) {
   return (
-    <div className={`flex gap-3 rounded-xl p-3 text-sm ${tone === 'warn' ? 'bg-amber-50' : 'bg-brand-soft'} ${className}`}>
-      <Info className={`mt-0.5 size-4 shrink-0 ${tone === 'warn' ? 'text-warn-ink' : 'text-brand'}`} aria-hidden="true" />
+    <div className={`flex gap-3 rounded-xl p-3 text-base ${tone === 'warn' ? 'bg-amber-50' : 'bg-brand-soft'} ${className}`}>
+      <Info className={`mt-0.5 size-5 shrink-0 ${tone === 'warn' ? 'text-warn-ink' : 'text-brand'}`} aria-hidden="true" />
       <div className="min-w-0">{children}</div>
     </div>
   )
@@ -199,7 +199,7 @@ export function Notice({ children, className = '', tone = 'brand' }: { children:
 
 export function ErrorMessage({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-bad-ink">
+    <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-bad-ink">
       {children}
     </p>
   )
@@ -213,7 +213,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mt-6 mb-2 flex items-baseline justify-between px-1">
-      <h2 className="text-[17px] font-bold">{children}</h2>
+      <h2 className="text-lg font-bold">{children}</h2>
       {action}
     </div>
   )
@@ -231,13 +231,13 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
 export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="mb-5">
-      {title && <h2 className="px-1 pb-1.5 text-[13px] font-semibold tracking-wide text-muted uppercase">{title}</h2>}
+      {title && <h2 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h2>}
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-card">{children}</div>
     </section>
   )
 }
 
-const rowClass = 'flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-[15px]'
+const rowClass = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-base'
 
 type RowIcon = LucideIcon | string
 
@@ -255,9 +255,10 @@ function RowContent({ icon: Icon, children, detail, trailing }: { icon?: RowIcon
           </span>
         )
       )}
+      {/* niente testo tagliato: con il testo grande le righe vanno a capo */}
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{children}</span>
-        {detail && <span className="block truncate text-[13px] text-muted">{detail}</span>}
+        <span className="block break-words">{children}</span>
+        {detail && <span className="block text-sm text-muted">{detail}</span>}
       </span>
       {trailing}
     </>
@@ -282,7 +283,7 @@ export function RowLink({ to, icon, children, detail, value }: { to: string; ico
         detail={detail}
         trailing={
           <>
-            {value !== undefined && <span className="shrink-0 text-[15px] text-muted">{value}</span>}
+            {value !== undefined && <span className="shrink-0 text-base text-muted">{value}</span>}
             <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
           </>
         }
@@ -321,7 +322,7 @@ export function Empty({ emoji, title, children }: { emoji: string; title: string
 export function Meter({ ratio, label }: { ratio: number; label: string }) {
   const tone = ratio >= 1 ? 'bg-bad' : ratio >= 0.85 ? 'bg-warn' : 'bg-brand'
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} className="h-2 overflow-hidden rounded-full bg-brand-soft">
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)} className="h-2.5 overflow-hidden rounded-full bg-brand-soft">
       <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, Math.max(2, ratio * 100))}%` }} />
     </div>
   )
@@ -331,9 +332,9 @@ export function Meter({ ratio, label }: { ratio: number; label: string }) {
 export function Stat({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[12px] font-semibold tracking-wide text-muted uppercase">{label}</p>
+      <p className="text-sm font-semibold text-muted">{label}</p>
       <p className="truncate text-lg font-bold tabular-nums">{value}</p>
-      {detail && <p className="truncate text-[13px] text-muted">{detail}</p>}
+      {detail && <p className="truncate text-sm text-muted">{detail}</p>}
     </div>
   )
 }
@@ -359,7 +360,7 @@ export function Widget({
     <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-white p-4 shadow-card ${className}`}>
       <div className="mb-3 flex items-center gap-2">
         {Icon && <Icon className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />}
-        <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h2>
         {action}
       </div>
       {children}

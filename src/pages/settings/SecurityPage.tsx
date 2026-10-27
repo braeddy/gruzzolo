@@ -66,7 +66,7 @@ export function SecurityPage() {
           <Button onClick={enable} busy={busy} className="w-full">
             Attiva Face ID
           </Button>
-          <p className="mt-3 text-[13px] text-muted">iPhone ti chiederà di salvare una «passkey» per Gruzzolo: è il modo in cui le app web usano Face ID.</p>
+          <p className="mt-3 text-sm text-muted">iPhone ti chiederà di salvare una «passkey» per Gruzzolo: è il modo in cui le app web usano Face ID.</p>
         </>
       )}
       {error && (

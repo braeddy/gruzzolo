@@ -3,8 +3,11 @@ import Dexie, { type EntityTable, type Table } from 'dexie'
 // Tutti i dati restano sul telefono (IndexedDB). Gli importi sono sempre in CENTESIMI interi,
 // le date sono stringhe 'AAAA-MM-GG' (giorno locale, niente fusi orari).
 
-/** salvadanaio = obiettivo di risparmio (vacanza, auto, fondo emergenza...) con traguardo e scadenza */
-export type AccountKind = 'conto' | 'contanti' | 'carta' | 'risparmio' | 'salvadanaio'
+/**
+ * salvadanaio = obiettivo di risparmio (vacanza, auto, fondo emergenza...) con traguardo e scadenza.
+ * gruppo = conto creato da solo per ogni gruppo di spese condivise: il saldo è quanto ti devono (+) o quanto devi (−)
+ */
+export type AccountKind = 'conto' | 'contanti' | 'carta' | 'risparmio' | 'salvadanaio' | 'gruppo'
 
 export interface Account {
   id: string
@@ -171,6 +174,86 @@ export interface LocalRow {
   value: unknown
 }
 
+// ---------- gruppi di spese condivise ----------
+
+export type GroupCategory = 'spesa' | 'ristoranti' | 'casa' | 'bollette' | 'trasporti' | 'viaggi' | 'svago' | 'altro'
+
+/** campi comuni a ogni record di un gruppo */
+interface GroupRecordBase {
+  /** ultima modifica (millisecondi) */
+  at: number
+  /** chi l'ha scritto (id della persona nel gruppo) */
+  by: string
+}
+
+export interface GroupInfo extends GroupRecordBase {
+  type: 'info'
+  name: string
+  emoji: string
+  createdAt: string
+}
+
+export interface GroupMember extends GroupRecordBase {
+  type: 'member'
+  id: string
+  name: string
+  joinedAt: string
+}
+
+export interface GroupExpense extends GroupRecordBase {
+  type: 'expense'
+  id: string
+  title: string
+  amount: number
+  paidBy: string
+  /** quanto tocca a ciascuno (centesimi): la somma è sempre uguale ad amount */
+  shares: Record<string, number>
+  date: string
+  category: GroupCategory
+  deleted?: boolean
+}
+
+/** soldi dati da una persona all'altra per pareggiare i conti */
+export interface GroupPayment extends GroupRecordBase {
+  type: 'payment'
+  id: string
+  from: string
+  to: string
+  amount: number
+  date: string
+  deleted?: boolean
+}
+
+export type GroupRecord = GroupInfo | GroupMember | GroupExpense | GroupPayment
+
+/** un gruppo di cui fai parte: si sincronizza tra i tuoi dispositivi (con il codice dentro, cifrato) */
+export interface GroupRow {
+  /** indirizzo del gruppo sul server, ricavato dal codice */
+  id: string
+  /** codice segreto: chi lo ha può entrare nel gruppo */
+  code: string
+  /** chi sei tu nel gruppo */
+  memberId: string
+  name: string
+  emoji: string
+  /** la tua parte delle spese diventa da sola un tuo movimento */
+  mirror: boolean
+  /** conto da cui escono i soldi quando paghi tu */
+  accountId?: string
+  /** da questo giorno le spese diventano tuoi movimenti; quelle prima contano solo nel saldo iniziale */
+  since: string
+  joinedAt: string
+}
+
+/** copia locale e decifrata dei record di un gruppo: non si sincronizza, ogni dispositivo la scarica dal server */
+export interface GroupRecordRow {
+  groupId: string
+  recId: string
+  data: GroupRecord
+  /** scritto su questo dispositivo ma non ancora arrivato al server */
+  pending?: 1
+}
+
 class GruzzoloDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>
   transactions!: EntityTable<Transaction, 'id'>
@@ -185,6 +268,8 @@ class GruzzoloDB extends Dexie {
   settings!: EntityTable<Setting, 'key'>
   tombstones!: Table<Tombstone, [string, string]>
   local!: EntityTable<LocalRow, 'key'>
+  groups!: EntityTable<GroupRow, 'id'>
+  groupRecords!: Table<GroupRecordRow, [string, string]>
 
   constructor() {
     super('gruzzolo')
@@ -206,6 +291,10 @@ class GruzzoloDB extends Dexie {
       tombstones: '[table+key], at',
       local: 'key',
     })
+    this.version(3).stores({
+      groups: 'id',
+      groupRecords: '[groupId+recId], groupId',
+    })
   }
 }
 
@@ -223,6 +312,7 @@ export const tableNames = [
   'decisions',
   'chat',
   'settings',
+  'groups',
 ] as const
 
 export function newId() {
@@ -296,7 +386,7 @@ export type WidgetId =
   | 'spendibile'
   | 'mese'
   | 'segnali'
-  | 'posso'
+  | 'gruppi'
   | 'metodo'
   | 'salvadanai'
   | 'scadenze'
@@ -305,7 +395,10 @@ export type WidgetId =
   | 'mercati'
   | 'movimenti'
 
-export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'posso', 'metodo', 'salvadanai', 'scadenze', 'patrimonio', 'investimenti', 'mercati', 'movimenti']
+export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'salvadanai', 'metodo', 'patrimonio', 'investimenti', 'mercati']
+
+/** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
+export const defaultWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti']
 
 export const defaultWatchlist = ['FTSEMIB.MI', '^GSPC', 'SWDA.MI', 'BTC-EUR', 'GC=F', 'EURUSD=X']
 

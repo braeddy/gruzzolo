@@ -1,19 +1,48 @@
 import { db, nowIso, setSetting, tableNames } from './db'
 import { getSyncState, syncNow } from './sync'
 import { today } from './dates'
+import { decryptJson, encryptJson, fromBase64, passwordKey, randomBytes, toBase64 } from './crypto'
 
 // Copia di sicurezza: un file .json che puoi salvare in File/iCloud e ricaricare su un altro telefono.
+// Con la password il contenuto è cifrato (AES): chi trova il file senza password non può leggerlo.
 // La chiave dell'AI e il blocco Face ID restano fuori: sono legati a questo telefono.
 
 const privateKeys = new Set(['ai', 'lockCredential'])
 
-export async function exportBackup() {
+interface Plain {
+  app: 'gruzzolo'
+  version: 1
+  exportedAt: string
+  tables: Record<string, unknown[]>
+}
+
+interface Sealed {
+  app: 'gruzzolo'
+  version: 2
+  encrypted: true
+  salt: string
+  data: string
+}
+
+export class PasswordNeeded extends Error {
+  constructor() {
+    super('Questo backup è protetto: scrivi la password.')
+  }
+}
+
+export async function exportBackup(password = '') {
   const tables: Record<string, unknown[]> = {}
   for (const name of tableNames) {
     const rows = await db.table(name).toArray()
     tables[name] = name === 'settings' ? rows.filter((r: { key: string }) => !privateKeys.has(r.key)) : rows
   }
-  const json = JSON.stringify({ app: 'gruzzolo', version: 1, exportedAt: nowIso(), tables })
+  const plain: Plain = { app: 'gruzzolo', version: 1, exportedAt: nowIso(), tables }
+  let json: string
+  if (password) {
+    const salt = randomBytes(16)
+    const sealed: Sealed = { app: 'gruzzolo', version: 2, encrypted: true, salt: toBase64(salt), data: await encryptJson(await passwordKey(password, salt), plain) }
+    json = JSON.stringify(sealed)
+  } else json = JSON.stringify(plain)
   const file = new File([json], `gruzzolo-backup-${today()}.json`, { type: 'application/json' })
 
   // su iPhone il foglio "Condividi" permette di salvarlo in File o mandarlo dove vuoi
@@ -35,12 +64,36 @@ export async function exportBackup() {
   await setSetting('lastBackup', nowIso())
 }
 
-export async function importBackup(file: File) {
-  const data = JSON.parse(await file.text()) as { app?: string; tables?: Record<string, unknown[]> }
-  if (data.app !== 'gruzzolo' || !data.tables) throw new Error('Questo file non è un backup di Gruzzolo.')
-  await db.transaction('rw', tableNames.map((n) => db.table(n)), async () => {
+/** true se il file è un backup protetto da password */
+export async function backupNeedsPassword(file: File) {
+  try {
+    return !!(JSON.parse(await file.text()) as Partial<Sealed>).encrypted
+  } catch {
+    return false
+  }
+}
+
+/** un file qualunque letto come backup: i campi vanno controllati */
+type AnyBackup = { app?: string; encrypted?: boolean; salt?: string; data?: string; tables?: Record<string, unknown[]> }
+
+export async function importBackup(file: File, password = '') {
+  let data: AnyBackup
+  try {
+    data = JSON.parse(await file.text())
+  } catch {
+    throw new Error('Questo file non è un backup di Gruzzolo.')
+  }
+  if (data.app !== 'gruzzolo') throw new Error('Questo file non è un backup di Gruzzolo.')
+  if (data.encrypted) {
+    if (!password) throw new PasswordNeeded()
+    const key = await passwordKey(password, fromBase64(data.salt ?? ''))
+    data = await decryptJson<Plain>(key, data.data ?? '', true, 'Password sbagliata: riprova.')
+  }
+  const tables = data.tables
+  if (!tables) throw new Error('Questo file non è un backup di Gruzzolo.')
+  await db.transaction('rw', [...tableNames.map((n) => db.table(n)), db.groupRecords, db.local], async () => {
     for (const name of tableNames) {
-      const rows = data.tables![name] ?? []
+      const rows = tables[name] ?? []
       const table = db.table(name)
       if (name === 'settings') {
         // tieni chiave AI e blocco di questo telefono
@@ -52,6 +105,9 @@ export async function importBackup(file: File) {
         await table.bulkPut(rows)
       }
     }
+    // le spese dei gruppi si riscaricano dal server
+    await db.groupRecords.clear()
+    await db.local.where('key').startsWith('gseq:').delete()
   })
   // con la sincronizzazione attiva il backup diventa la versione buona anche per gli altri dispositivi
   if (await getSyncState()) await syncNow({ replaceRemote: true })

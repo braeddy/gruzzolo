@@ -6,11 +6,13 @@ Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone 
 
 - **Home a riquadri** (scegli tu quali e in che ordine): quanto puoi spendere, segnali, mese, salvadanai, scadenze, patrimonio, investimenti, mercati
 - **Consulente**: chat, «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), check-up dei conti, segnali oggettivi, parere su ogni spesa
+- **Gruppi**: spese divise con amici e famiglia, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi»
 - **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
 - **Prezzi automatici** di ETF, azioni, crypto e indici (Yahoo Finance, ~15 min di ritardo)
 - **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, ricorrenti automatici, analisi per categoria
 - **Investimenti**: ETF, azioni, BTP, crypto, conti deposito, fondo pensione, PAC
-- **Risparmi**: fondo emergenza, salvadanai, metodo, conti, proiezione a 12 mesi
+- **Patrimonio**: conti, salvadanai e fondo emergenza, investimenti, proiezione a 12 mesi
+- **Per tutti**: testo ingrandibile, parole difficili spiegate toccandole, backup con password
 - Budget, metodo 50/30/20, buste, "paga prima te stesso", fondo emergenza, blocco con Face ID, backup
 
 ## Comandi
@@ -30,6 +32,8 @@ Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone 
 - `src/lib/assistant.ts` – cosa sa e cosa può fare l'AI
 - `src/lib/db.ts` – struttura dei dati sul telefono
 - `src/lib/sync.ts` – sincronizzazione cifrata tra dispositivi
+- `src/lib/groups.ts` – gruppi di spese condivise
+- `src/lib/crypto.ts` – cifratura (codici, AES, password)
 - `src/lib/markets.ts` – prezzi degli investimenti
 - `src/lib/insights.ts` – segnali oggettivi sui conti
-- `worker/index.ts` – il piccolo server (sincronizzazione e prezzi)
+- `worker/index.ts` – il piccolo server (sincronizzazione, gruppi e prezzi)

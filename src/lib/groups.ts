@@ -1,0 +1,645 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import {
+  db,
+  newId,
+  nowIso,
+  type GroupCategory,
+  type GroupExpense,
+  type GroupInfo,
+  type GroupMember,
+  type GroupPayment,
+  type GroupRecord,
+  type GroupRecordRow,
+  type GroupRow,
+  type Transaction,
+} from './db'
+import { decryptJson, deriveKeys, encryptJson, newCode, normalizeCode, type Keys } from './crypto'
+import { today } from './dates'
+import { accountKinds } from './labels'
+
+// Spese condivise tra amici (stile Splitwise), senza account.
+//
+// Ogni gruppo ha un codice segreto di 24 caratteri: da lui si ricavano indirizzo, password e chiave di cifratura,
+// come per la sincronizzazione personale. Sul server ogni spesa, pagamento o persona è un record cifrato separato;
+// chi ha il gruppo aperto chiede le novità ogni 3 secondi, così vede le modifiche degli altri quasi subito.
+//
+// La tua parte di ogni spesa diventa da sola un tuo movimento (mirrorGroup), su un conto "gruppo" creato apposta
+// il cui saldo è sempre uguale a quanto ti devono (+) o devi (−) nel gruppo.
+
+const api = '/api/group'
+const salt = 'gruzzolo-gruppo'
+export const groupCodeLength = 24
+
+export const groupCategories: Record<GroupCategory, { label: string; emoji: string; personal: string }> = {
+  spesa: { label: 'Spesa', emoji: '🛒', personal: 'Spesa' },
+  ristoranti: { label: 'Ristoranti', emoji: '🍕', personal: 'Ristoranti' },
+  casa: { label: 'Casa', emoji: '🏠', personal: 'Casa e affitto' },
+  bollette: { label: 'Bollette', emoji: '💡', personal: 'Bollette' },
+  trasporti: { label: 'Trasporti', emoji: '🚗', personal: 'Trasporti' },
+  viaggi: { label: 'Viaggi', emoji: '✈️', personal: 'Viaggi' },
+  svago: { label: 'Svago', emoji: '🎉', personal: 'Svago e uscite' },
+  altro: { label: 'Altro', emoji: '📦', personal: 'Altro' },
+}
+
+export const groupEmojis = ['🏠', '🏖️', '🍕', '✈️', '🎉', '👨‍👩‍👧', '⚽', '💼', '🎓', '🚗']
+
+const prefixOf = (groupId: string) => `g-${groupId.slice(0, 12)}-`
+export const groupAccountId = (groupId: string) => `grp-${groupId.slice(0, 16)}`
+const recIdOf = (r: GroupRecord) => (r.type === 'info' ? 'info' : r.id)
+
+/** il gruppo da cui arriva un movimento creato da solo (id che inizia con g-) */
+export function groupOfTransaction(groups: GroupRow[], txId: string) {
+  return txId.startsWith('g-') ? groups.find((g) => txId.startsWith(prefixOf(g.id))) : undefined
+}
+
+// ---------- stato del gruppo: saldi e "chi deve a chi" ----------
+
+export interface Transfer {
+  from: string
+  to: string
+  amount: number
+}
+
+export interface GroupState {
+  info: GroupInfo
+  members: GroupMember[]
+  /** nome di ogni persona (anche se il record non è ancora arrivato) */
+  name: (id: string) => string
+  expenses: GroupExpense[]
+  payments: GroupPayment[]
+  balances: Map<string, number>
+  transfers: Transfer[]
+  myBalance: number
+  total: number
+  lastActivity: number
+}
+
+export function groupState(records: GroupRecord[], me: string): GroupState {
+  let info: GroupInfo = { type: 'info', name: 'Gruppo', emoji: '👥', createdAt: '', at: 0, by: '' }
+  const members: GroupMember[] = []
+  const expenses: GroupExpense[] = []
+  const payments: GroupPayment[] = []
+  let lastActivity = 0
+  for (const r of records) {
+    lastActivity = Math.max(lastActivity, r.at)
+    if (r.type === 'info') info = r
+    else if (r.type === 'member') members.push(r)
+    else if (r.type === 'expense' && !r.deleted) expenses.push(r)
+    else if (r.type === 'payment' && !r.deleted) payments.push(r)
+  }
+  members.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name))
+  const names = new Map(members.map((m) => [m.id, m.name]))
+  const balances = new Map<string, number>(members.map((m) => [m.id, 0]))
+  const add = (id: string, v: number) => balances.set(id, (balances.get(id) ?? 0) + v)
+  for (const e of expenses) {
+    add(e.paidBy, e.amount)
+    for (const [id, share] of Object.entries(e.shares)) add(id, -share)
+  }
+  // chi dà soldi a un altro riduce il suo debito (o aumenta il suo credito)
+  for (const p of payments) {
+    add(p.from, p.amount)
+    add(p.to, -p.amount)
+  }
+  const newest = (a: { date: string; at: number }, b: { date: string; at: number }) => b.date.localeCompare(a.date) || b.at - a.at
+  expenses.sort(newest)
+  payments.sort(newest)
+  return {
+    info,
+    members,
+    name: (id) => (id === me ? 'Tu' : (names.get(id) ?? 'Qualcuno')),
+    expenses,
+    payments,
+    balances,
+    transfers: settle(balances),
+    myBalance: balances.get(me) ?? 0,
+    total: expenses.reduce((s, e) => s + e.amount, 0),
+    lastActivity,
+  }
+}
+
+/** il minor numero di passaggi di soldi per pareggiare tutti */
+export function settle(balances: Map<string, number>): Transfer[] {
+  const creditors = [...balances].filter(([, v]) => v > 0).map(([id, v]) => ({ id, v }))
+  const debtors = [...balances].filter(([, v]) => v < 0).map(([id, v]) => ({ id, v: -v }))
+  creditors.sort((a, b) => b.v - a.v)
+  debtors.sort((a, b) => b.v - a.v)
+  const out: Transfer[] = []
+  let i = 0
+  let j = 0
+  while (i < debtors.length && j < creditors.length) {
+    const amount = Math.min(debtors[i].v, creditors[j].v)
+    if (amount > 0) out.push({ from: debtors[i].id, to: creditors[j].id, amount })
+    debtors[i].v -= amount
+    creditors[j].v -= amount
+    if (debtors[i].v === 0) i++
+    if (creditors[j].v === 0) j++
+  }
+  return out
+}
+
+/** divide in parti uguali; i centesimi che avanzano vanno ai primi della lista */
+export function splitEqually(amount: number, ids: string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!ids.length) return out
+  const base = Math.floor(amount / ids.length)
+  let rest = amount - base * ids.length
+  for (const id of ids) {
+    out[id] = base + (rest > 0 ? 1 : 0)
+    if (rest > 0) rest--
+  }
+  return out
+}
+
+// ---------- stato della connessione (pallino "in tempo reale") ----------
+
+export type LiveStatus = 'carico' | 'ok' | 'offline' | 'errore' | 'eliminato'
+const statuses = new Map<string, LiveStatus>()
+const listeners = new Set<() => void>()
+
+function setStatus(id: string, s: LiveStatus) {
+  if (statuses.get(id) === s) return
+  statuses.set(id, s)
+  listeners.forEach((l) => l())
+}
+
+export function useGroupStatus(id: string) {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => statuses.get(id) ?? 'carico',
+  )
+}
+
+// ---------- server ----------
+
+class GroupError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+const keyCache = new Map<string, Promise<Keys>>()
+function groupKeys(code: string) {
+  let k = keyCache.get(code)
+  if (!k) {
+    k = deriveKeys(code, salt)
+    keyCache.set(code, k)
+  }
+  return k
+}
+
+interface ServerRecord {
+  seq: number
+  id: string
+  data: string
+}
+
+async function call<T>(keys: Keys, method: 'GET' | 'POST' | 'DELETE', body?: unknown, query = ''): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${api}/${keys.id}${query}`, {
+      method,
+      headers: { Authorization: `Bearer ${keys.auth}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new GroupError('Sei offline: le modifiche partiranno appena torna internet.', 0)
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const msg =
+      res.status === 404
+        ? 'Gruppo non trovato: controlla il codice.'
+        : res.status === 403
+          ? 'Il codice non è valido.'
+          : res.status === 413
+            ? 'Il gruppo ha troppe spese.'
+            : 'Il server dei gruppi non risponde. Riprovo tra poco.'
+    throw new GroupError(msg, res.status)
+  }
+  return data as T
+}
+
+async function seal(keys: Keys, records: GroupRecord[]) {
+  return Promise.all(records.map(async (r) => ({ id: recIdOf(r), data: await encryptJson(keys.key, r, false) })))
+}
+
+async function fetchAll(keys: Keys, since: number) {
+  const out: { seq: number; id: string; record: GroupRecord }[] = []
+  for (;;) {
+    const res = await call<{ records: ServerRecord[]; more: boolean }>(keys, 'GET', undefined, `?since=${since}`)
+    for (const r of res.records) {
+      since = Math.max(since, r.seq)
+      try {
+        out.push({ seq: r.seq, id: r.id, record: await decryptJson<GroupRecord>(keys.key, r.data, false) })
+      } catch {
+        // record illeggibile (scritto con un altro codice): si salta
+      }
+    }
+    if (!res.more) return { records: out, last: since }
+  }
+}
+
+const seqKey = (id: string) => `gseq:${id}`
+const seenKey = (id: string) => `gseen:${id}`
+
+// ---------- scaricare e inviare ----------
+
+/** manda al server le modifiche fatte qui e non ancora partite */
+async function pushPending(g: GroupRow, keys: Keys) {
+  const pending = await db.groupRecords
+    .where('groupId')
+    .equals(g.id)
+    .filter((r) => !!r.pending)
+    .toArray()
+  for (let i = 0; i < pending.length; i += 50) {
+    const chunk = pending.slice(i, i + 50)
+    await call(keys, 'POST', { records: await seal(keys, chunk.map((r) => r.data)) })
+    for (const r of chunk) {
+      // se nel frattempo è stato modificato di nuovo, resta in attesa del prossimo giro
+      const now = await db.groupRecords.get([g.id, r.recId])
+      if (now?.data.at === r.data.at) await db.groupRecords.put({ groupId: g.id, recId: r.recId, data: r.data })
+    }
+  }
+}
+
+async function pullOnce(id: string) {
+  const g = await db.groups.get(id)
+  if (!g) return
+  if (!navigator.onLine) return setStatus(id, 'offline')
+  try {
+    const keys = await groupKeys(g.code)
+    await pushPending(g, keys)
+    const since = ((await db.local.get(seqKey(id)))?.value as number | undefined) ?? 0
+    const { records, last } = await fetchAll(keys, since)
+    const rows: GroupRecordRow[] = []
+    for (const r of records) {
+      const local = await db.groupRecords.get([id, r.id])
+      // una modifica fatta qui e non ancora partita vince se è più recente
+      if (local?.pending && local.data.at >= r.record.at) continue
+      rows.push({ groupId: id, recId: r.id, data: r.record })
+    }
+    if (rows.length) await db.groupRecords.bulkPut(rows)
+    if (last !== since) await db.local.put({ key: seqKey(id), value: last })
+    setStatus(id, 'ok')
+    if (rows.length) await mirrorGroup(id)
+  } catch (e) {
+    const err = e as GroupError
+    setStatus(id, err.status === 0 ? 'offline' : err.status === 404 ? 'eliminato' : 'errore')
+  }
+}
+
+const running = new Map<string, Promise<void>>()
+const again = new Set<string>()
+
+/** scarica le novità del gruppo (e invia le modifiche in attesa). Se è già in corso, ripete una volta alla fine */
+export function pullGroup(id: string): Promise<void> {
+  const current = running.get(id)
+  if (current) {
+    again.add(id)
+    return current
+  }
+  const p = (async () => {
+    try {
+      do {
+        again.delete(id)
+        await pullOnce(id)
+      } while (again.has(id))
+    } finally {
+      running.delete(id)
+    }
+  })()
+  running.set(id, p)
+  return p
+}
+
+/** mentre la pagina del gruppo è aperta: novità ogni 3 secondi (ogni 15 se non tocchi niente da 3 minuti) */
+export function useGroupLive(id: string | undefined) {
+  useEffect(() => {
+    if (!id) return
+    let stop = false
+    let busy = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let lastTouch = Date.now()
+    const touch = () => {
+      lastTouch = Date.now()
+    }
+    const schedule = (delay: number) => {
+      clearTimeout(timer)
+      if (!stop) timer = setTimeout(run, delay)
+    }
+    const run = async () => {
+      if (stop || busy) return
+      busy = true
+      if (document.visibilityState === 'visible') await pullGroup(id).catch(() => {})
+      busy = false
+      schedule(Date.now() - lastTouch > 180_000 ? 15_000 : 3_000)
+    }
+    const wake = () => {
+      if (document.visibilityState === 'visible') schedule(0)
+    }
+    window.addEventListener('pointerdown', touch)
+    window.addEventListener('keydown', touch)
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    run()
+    return () => {
+      stop = true
+      clearTimeout(timer)
+      window.removeEventListener('pointerdown', touch)
+      window.removeEventListener('keydown', touch)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+    }
+  }, [id])
+}
+
+/** all'avvio, al ritorno nell'app e ogni minuto: novità di tutti i gruppi (per saldi e avvisi in Home) */
+export function startGroupSync() {
+  const run = async () => {
+    if (document.visibilityState !== 'visible') return
+    await cleanupOrphans().catch(() => {})
+    for (const g of await db.groups.toArray()) await pullGroup(g.id).catch(() => {})
+  }
+  run()
+  document.addEventListener('visibilitychange', run)
+  window.addEventListener('online', run)
+  setInterval(run, 60_000)
+}
+
+// ---------- scrivere ----------
+
+type Draft<T> = T extends GroupRecord ? Omit<T, 'at' | 'by'> : never
+
+/** salva subito qui (la pagina si aggiorna all'istante) e poi invia al server */
+export async function saveRecords(id: string, drafts: Draft<GroupRecord>[]) {
+  const g = await db.groups.get(id)
+  if (!g) throw new Error('Gruppo non trovato.')
+  const at = Date.now()
+  const rows: GroupRecordRow[] = drafts.map((d) => {
+    const data = { ...d, at, by: g.memberId } as GroupRecord
+    return { groupId: id, recId: recIdOf(data), data, pending: 1 }
+  })
+  await db.groupRecords.bulkPut(rows)
+  await mirrorGroup(id)
+  pullGroup(id).catch(() => {})
+}
+
+export async function createGroup(opts: { name: string; emoji: string; myName: string; others: string[]; accountId?: string }) {
+  const code = newCode(15)
+  const keys = await groupKeys(code)
+  const at = Date.now()
+  const me = newId()
+  const info: GroupInfo = { type: 'info', name: opts.name, emoji: opts.emoji, createdAt: nowIso(), at, by: me }
+  const members: GroupMember[] = [opts.myName, ...opts.others].map((name, i) => ({
+    type: 'member',
+    id: i === 0 ? me : newId(),
+    name,
+    joinedAt: new Date(at + i).toISOString(),
+    at,
+    by: me,
+  }))
+  const records: GroupRecord[] = [info, ...members]
+  await call(keys, 'POST', { create: true, records: await seal(keys, records) })
+  const g: GroupRow = {
+    id: keys.id,
+    code,
+    memberId: me,
+    name: opts.name,
+    emoji: opts.emoji,
+    mirror: !!opts.accountId,
+    accountId: opts.accountId,
+    since: today(),
+    joinedAt: nowIso(),
+  }
+  await db.groupRecords.bulkPut(records.map((data) => ({ groupId: g.id, recId: recIdOf(data), data })))
+  await db.local.put({ key: seenKey(g.id), value: Date.now() })
+  await db.groups.put(g)
+  await mirrorGroup(g.id)
+  return g
+}
+
+export interface GroupPreview {
+  code: string
+  id: string
+  records: { seq: number; id: string; record: GroupRecord }[]
+  last: number
+  state: GroupState
+}
+
+/** primo passo per entrare: legge il gruppo dal codice (nome e persone) */
+export async function previewGroup(input: string): Promise<GroupPreview> {
+  const code = normalizeCode(input)
+  if (code.length === 32) throw new Error('Questo è un codice di sincronizzazione personale, non di un gruppo.')
+  if (code.length !== groupCodeLength) throw new Error('Il codice di un gruppo ha 24 caratteri: controlla di averlo copiato tutto.')
+  const keys = await groupKeys(code)
+  if (await db.groups.get(keys.id)) throw new Error('Fai già parte di questo gruppo.')
+  const { records, last } = await fetchAll(keys, 0)
+  if (!records.length) throw new Error('Il codice non è valido.')
+  return { code, id: keys.id, records, last, state: groupState(records.map((r) => r.record), '') }
+}
+
+/** entra nel gruppo: come una persona già elencata (memberId) oppure come persona nuova (newName) */
+export async function joinGroup(p: GroupPreview, who: { memberId?: string; newName?: string }, accountId?: string) {
+  const memberId = who.memberId ?? newId()
+  const g: GroupRow = {
+    id: p.id,
+    code: p.code,
+    memberId,
+    name: p.state.info.name,
+    emoji: p.state.info.emoji,
+    mirror: !!accountId,
+    accountId,
+    since: today(),
+    joinedAt: nowIso(),
+  }
+  await db.groupRecords.bulkPut(p.records.map((r) => ({ groupId: p.id, recId: r.id, data: r.record })))
+  await db.local.put({ key: seqKey(p.id), value: p.last })
+  await db.local.put({ key: seenKey(p.id), value: Date.now() })
+  await db.groups.put(g)
+  if (who.newName) await saveRecords(p.id, [{ type: 'member', id: memberId, name: who.newName, joinedAt: nowIso() }])
+  else await mirrorGroup(p.id)
+  return g
+}
+
+/** esci dal gruppo su tutti i tuoi dispositivi (il gruppo resta per gli altri) */
+export async function leaveGroup(id: string) {
+  await db.groups.delete(id)
+  await cleanupOrphans()
+  await db.local.bulkDelete([seqKey(id), seenKey(id)])
+}
+
+/** cancella il gruppo dal server per tutti */
+export async function deleteGroupForEveryone(id: string) {
+  const g = await db.groups.get(id)
+  if (g) await call(await groupKeys(g.code), 'DELETE')
+  await leaveGroup(id)
+}
+
+export async function markSeen(id: string) {
+  await db.local.put({ key: seenKey(id), value: Date.now() })
+}
+
+// ---------- la tua parte diventa un tuo movimento ----------
+
+async function defaultPayAccount() {
+  return (await db.accounts.orderBy('order').toArray()).find((a) => !a.archived && accountKinds[a.kind].liquid)
+}
+
+const sameTx = (a: Transaction, b: Transaction) =>
+  a.kind === b.kind &&
+  a.amount === b.amount &&
+  a.accountId === b.accountId &&
+  a.toAccountId === b.toAccountId &&
+  a.categoryId === b.categoryId &&
+  a.date === b.date &&
+  a.note === b.note
+
+/**
+ * Tiene allineati i tuoi movimenti con il gruppo:
+ *  - spesa pagata da te: la tua parte è un'uscita dal tuo conto, il resto un trasferimento verso il conto "gruppo" (soldi che ti devono)
+ *  - spesa pagata da altri: la tua parte è un'uscita dal conto "gruppo" (soldi che devi)
+ *  - soldi dati o ricevuti per pareggiare: trasferimenti tra il tuo conto e il conto "gruppo"
+ * Le spese prima del giorno in cui sei entrato contano solo come saldo iniziale del conto "gruppo".
+ */
+export async function mirrorGroup(id: string) {
+  const g = await db.groups.get(id)
+  if (!g) return
+  const prefix = prefixOf(id)
+  const accId = groupAccountId(id)
+  const existing = await db.transactions.where('id').startsWith(prefix).toArray()
+  const want = new Map<string, Transaction>()
+  const chosen = g.accountId ? await db.accounts.get(g.accountId) : undefined
+  const pay = chosen && !chosen.archived ? chosen.id : (await defaultPayAccount())?.id
+
+  if (g.mirror && pay) {
+    const st = groupState((await db.groupRecords.where('groupId').equals(id).toArray()).map((r) => r.data), g.memberId)
+    const cats = await db.categories.toArray()
+    const catId = (c: GroupCategory) =>
+      cats.find((x) => !x.archived && x.name === groupCategories[c].personal)?.id ?? cats.find((x) => !x.archived && x.name === 'Altro')?.id
+    const me = g.memberId
+    const where = st.info.name
+    let opening = 0
+    const add = (t: Omit<Transaction, 'createdAt'>, at: number) => want.set(t.id, { ...t, createdAt: new Date(at).toISOString() })
+
+    for (const e of st.expenses) {
+      const share = e.shares[me] ?? 0
+      const paid = e.paidBy === me ? e.amount : 0
+      if (!share && !paid) continue
+      if (e.date < g.since) {
+        opening += paid - share
+        continue
+      }
+      if (share > 0)
+        add({ id: `${prefix}${e.id}-q`, kind: 'uscita', amount: share, accountId: paid ? pay : accId, categoryId: catId(e.category), date: e.date, note: `${e.title} (${where})` }, e.at)
+      if (paid - share > 0)
+        add({ id: `${prefix}${e.id}-a`, kind: 'trasferimento', amount: paid - share, accountId: pay, toAccountId: accId, date: e.date, note: `Anticipato per ${where}: ${e.title}` }, e.at)
+    }
+    for (const p of st.payments) {
+      if (p.from !== me && p.to !== me) continue
+      if (p.date < g.since) {
+        opening += p.from === me ? p.amount : -p.amount
+        continue
+      }
+      if (p.from === me)
+        add({ id: `${prefix}${p.id}-p`, kind: 'trasferimento', amount: p.amount, accountId: pay, toAccountId: accId, date: p.date, note: `Dato a ${st.name(p.to)} (${where})` }, p.at)
+      else
+        add({ id: `${prefix}${p.id}-p`, kind: 'trasferimento', amount: p.amount, accountId: accId, toAccountId: pay, date: p.date, note: `Ricevuto da ${st.name(p.from)} (${where})` }, p.at)
+    }
+
+    const acc = await db.accounts.get(accId)
+    const fields = { name: st.info.name, emoji: st.info.emoji, initialBalance: opening, archived: false }
+    if (!acc) await db.accounts.put({ id: accId, kind: 'gruppo', order: 900, createdAt: g.joinedAt, ...fields })
+    else if (acc.name !== fields.name || acc.emoji !== fields.emoji || acc.initialBalance !== opening || acc.archived)
+      await db.accounts.update(accId, fields)
+    if (g.name !== st.info.name || g.emoji !== st.info.emoji) await db.groups.update(id, { name: st.info.name, emoji: st.info.emoji })
+  }
+
+  const toPut = [...want.values()].filter((t) => {
+    const old = existing.find((x) => x.id === t.id)
+    return !old || !sameTx(old, t)
+  })
+  const toDelete = existing.filter((x) => !want.has(x.id)).map((x) => x.id)
+  if (toPut.length || toDelete.length)
+    await db.transaction('rw', db.transactions, async () => {
+      if (toDelete.length) await db.transactions.bulkDelete(toDelete)
+      if (toPut.length) await db.transactions.bulkPut(toPut)
+    })
+  if (!g.mirror && (await db.accounts.get(accId))) await db.accounts.delete(accId)
+}
+
+/** cambia le tue preferenze sul gruppo e riallinea i movimenti */
+export async function updateGroupPrefs(id: string, prefs: Partial<Pick<GroupRow, 'mirror' | 'accountId'>>) {
+  await db.groups.update(id, prefs)
+  await mirrorGroup(id)
+}
+
+/** toglie movimenti, conti e copie locali di gruppi da cui sei uscito (anche da un altro dispositivo) */
+async function cleanupOrphans() {
+  const groups = await db.groups.toArray()
+  const prefixes = new Set(groups.map((g) => prefixOf(g.id)))
+  const orphanTx = (await db.transactions.where('id').startsWith('g-').primaryKeys()).filter((k) => !prefixes.has(String(k).slice(0, 15)))
+  if (orphanTx.length) await db.transactions.bulkDelete(orphanTx)
+  const accIds = new Set(groups.map((g) => groupAccountId(g.id)))
+  const orphanAcc = (await db.accounts.where('kind').equals('gruppo').toArray()).filter((a) => !accIds.has(a.id))
+  if (orphanAcc.length) await db.accounts.bulkDelete(orphanAcc.map((a) => a.id))
+  const ids = new Set(groups.map((g) => g.id))
+  await db.groupRecords.filter((r) => !ids.has(r.groupId)).delete()
+}
+
+// ---------- per le pagine ----------
+
+export interface GroupView {
+  group: GroupRow
+  state: GroupState
+  /** novità scritte da altri dall'ultima volta che hai aperto il gruppo */
+  unread: number
+  /** quando hai aperto il gruppo l'ultima volta (millisecondi) */
+  seen: number
+  /** modifiche fatte qui non ancora arrivate al server */
+  pending: number
+  loaded: boolean
+}
+
+async function loadView(g: GroupRow): Promise<GroupView> {
+  const rows = await db.groupRecords.where('groupId').equals(g.id).toArray()
+  const seen = ((await db.local.get(seenKey(g.id)))?.value as number | undefined) ?? 0
+  const records = rows.map((r) => r.data)
+  return {
+    group: g,
+    state: groupState(records, g.memberId),
+    unread: records.filter((r) => r.type !== 'info' && r.by !== g.memberId && r.at > seen).length,
+    seen,
+    pending: rows.filter((r) => r.pending).length,
+    loaded: rows.length > 0,
+  }
+}
+
+export function useGroupList() {
+  return useLiveQuery(async () => {
+    const views = await Promise.all((await db.groups.toArray()).map(loadView))
+    return views.sort((a, b) => b.state.lastActivity - a.state.lastActivity)
+  })
+}
+
+/** undefined mentre carica, null se il gruppo non c'è (più) */
+export function useGroup(id: string | undefined) {
+  return useLiveQuery(async () => {
+    const g = id ? await db.groups.get(id) : undefined
+    return g ? loadView(g) : null
+  }, [id])
+}
+
+/** testo pronto da mandare su WhatsApp per invitare qualcuno */
+export function inviteText(g: Pick<GroupRow, 'code' | 'name' | 'emoji'>, formatted: string) {
+  return `Ti invito nel gruppo «${g.emoji} ${g.name}» su Gruzzolo, per dividere le spese.
+
+1. Apri Gruzzolo: ${location.origin}
+2. Vai su Gruppi → «Ho un codice»
+3. Scrivi il codice: ${formatted}`
+}
