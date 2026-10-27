@@ -12,16 +12,28 @@ function holdingDelta(tx: Pick<Transaction, 'kind' | 'amount' | 'holdingId'> | u
   return 0
 }
 
+function quantityDelta(tx: Pick<Transaction, 'kind' | 'quantity' | 'holdingId'> | undefined, holdingId: string) {
+  if (!tx || tx.holdingId !== holdingId || !tx.quantity) return 0
+  return tx.kind === 'investimento' ? tx.quantity : tx.kind === 'disinvestimento' ? -tx.quantity : 0
+}
+
+/** un solo valore al giorno per investimento (l'id fisso evita doppioni anche tra dispositivi sincronizzati) */
+export async function putValuation(holdingId: string, value: number, date = today()) {
+  await db.valuations.put({ id: `${holdingId}-${date}`, holdingId, date, value })
+}
+
 async function adjustHoldings(before: Transaction | undefined, after: Transaction | undefined) {
   const ids = new Set([before?.holdingId, after?.holdingId].filter(Boolean) as string[])
   for (const id of ids) {
     const delta = holdingDelta(after, id) - holdingDelta(before, id)
-    if (!delta) continue
+    if (!delta && !quantityDelta(after, id) && !quantityDelta(before, id)) continue
     const h = await db.holdings.get(id)
     if (!h) continue
-    const value = Math.max(0, h.currentValue + delta)
-    await db.holdings.update(id, { currentValue: value })
-    await db.valuations.add({ id: newId(), holdingId: id, date: today(), value })
+    const quantity = h.quantity !== undefined ? Math.max(0, h.quantity + quantityDelta(after, id) - quantityDelta(before, id)) : undefined
+    // con prezzo automatico il valore segue le quote; altrimenti si somma quanto speso
+    const value = quantity !== undefined && h.price ? Math.round(quantity * h.price * 100) : Math.max(0, h.currentValue + delta)
+    await db.holdings.update(id, { currentValue: value, quantity })
+    await putValuation(id, value)
   }
 }
 
@@ -67,6 +79,8 @@ export async function runRecurring() {
     for (let i = 0; next <= t && i < 400; i++) {
       if (r.endDate && next > r.endDate) break
       await saveTransaction({
+        // id fisso: se anche l'altro dispositivo lo registra, la sincronizzazione non crea doppioni
+        id: `r-${r.id}-${next}`,
         kind: r.kind,
         amount: r.amount,
         accountId: r.accountId,
@@ -87,7 +101,7 @@ export async function runRecurring() {
 
 export async function ensureCategories() {
   if ((await db.categories.count()) > 0) return
-  await db.categories.bulkAdd(defaultCategories.map((c) => ({ ...c, id: newId() })))
+  await db.categories.bulkAdd(defaultCategories.map((c) => ({ ...c, id: `cat-${c.name.toLowerCase().replace(/[^a-z]+/g, '-')}` })))
 }
 
 export async function createAccount(a: Omit<Account, 'id' | 'createdAt' | 'order'>) {
@@ -100,16 +114,16 @@ export async function createAccount(a: Omit<Account, 'id' | 'createdAt' | 'order
 export async function createHolding(h: Omit<Holding, 'id' | 'createdAt' | 'valueUpdatedAt'>) {
   const holding: Holding = { ...h, id: newId(), createdAt: nowIso(), valueUpdatedAt: today() }
   await db.holdings.add(holding)
-  await db.valuations.add({ id: newId(), holdingId: holding.id, date: today(), value: holding.currentValue })
+  await putValuation(holding.id, holding.currentValue)
   return holding
 }
 
 export async function updateHoldingValue(id: string, value: number) {
   await db.holdings.update(id, { currentValue: value, valueUpdatedAt: today() })
   // un solo valore al giorno: l'ultimo vince
-  const same = await db.valuations.where('holdingId').equals(id).filter((v) => v.date === today()).toArray()
+  const same = await db.valuations.where('holdingId').equals(id).filter((v) => v.date === today() && v.id !== `${id}-${today()}`).toArray()
   await db.valuations.bulkDelete(same.map((v) => v.id))
-  await db.valuations.add({ id: newId(), holdingId: id, date: today(), value })
+  await putValuation(id, value)
 }
 
 /** elimina un conto solo se non ha movimenti; altrimenti lo archivia */

@@ -24,7 +24,7 @@ const suggestions = [
   'Quando posso comprare un’auto da 15.000 €?',
 ]
 
-// Chat stile messaggi diretti di Instagram
+// Chat con il consulente: le risposte possono contenere schede (movimento registrato, verdetto, memoria)
 export function ChatPage() {
   const data = useData()
   const messages = useLiveQuery(() => db.chat.orderBy('createdAt').toArray())
@@ -79,7 +79,7 @@ export function ChatPage() {
   return (
     <div className="flex flex-1 flex-col">
       <Screen
-        back="/"
+        back="/consulente"
         title={
           <span className="flex items-center justify-center gap-2">
             <AppIcon className="size-7" />
@@ -122,7 +122,7 @@ export function ChatPage() {
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line px-3.5 py-2 text-sm active:bg-fill">
+                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line bg-white px-3.5 py-2 text-sm hover:bg-fill active:bg-fill">
                       {s}
                     </button>
                   ))}
@@ -135,7 +135,7 @@ export function ChatPage() {
             {busy && (
               <div className="flex items-end gap-2">
                 <AppIcon className="size-7 shrink-0" />
-                <div className="flex gap-1 rounded-3xl bg-fill px-4 py-3.5" aria-label="Sto pensando">
+                <div className="flex gap-1 rounded-2xl border border-line bg-white px-4 py-3.5" aria-label="Sto pensando">
                   {[0, 1, 2].map((i) => (
                     <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
                   ))}
@@ -153,9 +153,9 @@ export function ChatPage() {
             e.preventDefault()
             send(text)
           }}
-          className="fixed inset-x-0 bottom-0 z-30 bg-white/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur lg:left-64"
         >
-          <div className="mx-auto max-w-xl">
+          <div className="mx-auto max-w-2xl">
             {image && (
               <div className="relative mb-2 inline-block">
                 <img src={image} alt="Foto allegata" className="h-20 rounded-xl object-cover" />
@@ -211,7 +211,7 @@ export function ChatPage() {
                 type="submit"
                 disabled={busy || (!text.trim() && !image)}
                 aria-label="Invia"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-white transition disabled:opacity-30"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white transition disabled:opacity-30"
               >
                 <ArrowUp className="size-5" />
               </button>
@@ -229,7 +229,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
       <div className="flex flex-col items-end gap-1">
         {m.image && <img src={m.image} alt="Foto inviata" className="max-h-48 rounded-2xl" />}
         {m.content && (
-          <div className="max-w-[80%] rounded-3xl bg-gradient-to-br from-brand to-sky px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
+          <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[15px] whitespace-pre-wrap text-white">{m.content}</div>
         )}
       </div>
     )
@@ -239,7 +239,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
       <div className="min-w-0 max-w-[85%] space-y-2">
         {m.cards?.map((c, i) => <CardView key={i} card={c} messageId={m.id} index={i} />)}
         {m.content && (
-          <div className={`rounded-3xl px-4 py-2.5 text-[15px] ${m.error ? 'bg-red-50 text-bad-ink' : 'bg-fill'}`}>
+          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-[15px] ${m.error ? 'bg-red-50 text-bad-ink' : 'border border-line bg-white shadow-card'}`}>
             <RichText text={m.content} />
             {m.error && /chiave|modello/.test(m.content) && (
               <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">

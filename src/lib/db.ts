@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
 
 // Tutti i dati restano sul telefono (IndexedDB). Gli importi sono sempre in CENTESIMI interi,
 // le date sono stringhe 'AAAA-MM-GG' (giorno locale, niente fusi orari).
@@ -42,6 +42,8 @@ export interface Transaction {
   date: string
   note: string
   recurringId?: string
+  /** solo investimenti con prezzo automatico: quante quote/azioni comprate o vendute */
+  quantity?: number
   createdAt: string
 }
 
@@ -89,9 +91,18 @@ export interface Holding {
   kind: HoldingKind
   /** quanto avevi già messo prima di usare l'app */
   initialInvested: number
-  /** valore attuale, aggiornato a mano */
+  /** valore attuale: a mano, oppure quote × prezzo se è collegato a una quotazione */
   currentValue: number
   valueUpdatedAt: string
+  /** codice della quotazione su Yahoo Finance (es. VWCE.DE): se c'è, il prezzo si aggiorna da solo */
+  symbol?: string
+  /** quante quote/azioni possiedi */
+  quantity?: number
+  /** ultimo prezzo di una quota, in euro */
+  price?: number
+  /** variazione di oggi, 0.012 = +1,2% */
+  priceChange?: number
+  priceAt?: string
   note?: string
   archived?: boolean
   createdAt: string
@@ -147,6 +158,19 @@ export interface Setting {
   value: unknown
 }
 
+/** chi elimina cosa e quando: serve alla sincronizzazione per cancellare anche sugli altri dispositivi */
+export interface Tombstone {
+  table: string
+  key: string
+  at: number
+}
+
+/** cose che riguardano solo questo dispositivo e non si sincronizzano (es. il codice di sincronizzazione) */
+export interface LocalRow {
+  key: string
+  value: unknown
+}
+
 class GruzzoloDB extends Dexie {
   accounts!: EntityTable<Account, 'id'>
   transactions!: EntityTable<Transaction, 'id'>
@@ -159,6 +183,8 @@ class GruzzoloDB extends Dexie {
   decisions!: EntityTable<Decision, 'id'>
   chat!: EntityTable<ChatMessage, 'id'>
   settings!: EntityTable<Setting, 'key'>
+  tombstones!: Table<Tombstone, [string, string]>
+  local!: EntityTable<LocalRow, 'key'>
 
   constructor() {
     super('gruzzolo')
@@ -174,6 +200,11 @@ class GruzzoloDB extends Dexie {
       decisions: 'id, createdAt',
       chat: 'id, createdAt',
       settings: 'key',
+    })
+    this.version(2).stores({
+      holdings: 'id, kind, symbol',
+      tombstones: '[table+key], at',
+      local: 'key',
     })
   }
 }
@@ -253,7 +284,30 @@ export interface Settings {
   /** id della passkey usata per il blocco con Face ID */
   lockCredential: string | null
   lastBackup: string | null
+  /** widget della Home, nell'ordine scelto (quelli assenti sono nascosti) */
+  homeWidgets: WidgetId[] | null
+  /** quotazioni da tenere d'occhio nella sezione Mercati */
+  watchlist: string[]
+  /** ultimo check-up dei conti fatto dall'AI */
+  checkup: { text: string; createdAt: string } | null
 }
+
+export type WidgetId =
+  | 'spendibile'
+  | 'mese'
+  | 'segnali'
+  | 'posso'
+  | 'metodo'
+  | 'salvadanai'
+  | 'scadenze'
+  | 'patrimonio'
+  | 'investimenti'
+  | 'mercati'
+  | 'movimenti'
+
+export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'posso', 'metodo', 'salvadanai', 'scadenze', 'patrimonio', 'investimenti', 'mercati', 'movimenti']
+
+export const defaultWatchlist = ['FTSEMIB.MI', '^GSPC', 'SWDA.MI', 'BTC-EUR', 'GC=F', 'EURUSD=X']
 
 export const defaultSettings: Settings = {
   onboarded: false,
@@ -262,6 +316,9 @@ export const defaultSettings: Settings = {
   ai: null,
   lockCredential: null,
   lastBackup: null,
+  homeWidgets: null,
+  watchlist: defaultWatchlist,
+  checkup: null,
 }
 
 export async function getSettings(): Promise<Settings> {

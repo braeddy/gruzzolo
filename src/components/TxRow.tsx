@@ -32,8 +32,8 @@ export function describeTx(d: Data, t: Transaction) {
 export function TxRow({ data, tx }: { data: Data; tx: Transaction }) {
   const { emoji, title, detail, sign } = describeTx(data, tx)
   return (
-    <Link to={`/movimento/${tx.id}`} className="-mx-4 flex items-center gap-3 px-4 py-2.5 active:bg-black/[.04]">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fill text-xl" aria-hidden="true">
+    <Link to={`/movimento/${tx.id}`} className="-mx-4 flex items-center gap-3 px-4 py-2.5 hover:bg-fill/60 active:bg-fill">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-fill text-xl" aria-hidden="true">
         {emoji}
       </span>
       <span className="min-w-0 flex-1">

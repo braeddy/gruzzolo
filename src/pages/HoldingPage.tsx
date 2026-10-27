@@ -5,11 +5,13 @@ import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { TxRow } from '../components/TxRow'
 import { LineChart } from '../components/charts'
-import { Button, ButtonLink, Card, MoneyField, SectionTitle, Stat } from '../components/ui'
+import { Button, ButtonLink, Card, Change, MoneyField, SectionTitle, Stat } from '../components/ui'
+import { PriceChart } from '../components/PriceChart'
 import { fullDate, shortDate } from '../lib/dates'
 import { holdingStats } from '../lib/finance'
 import { frequencies, holdingKinds } from '../lib/labels'
 import { centsToInput, eur, parseAmount, pct } from '../lib/money'
+import { refreshHoldingPrices } from '../lib/markets'
 import { updateHoldingValue } from '../lib/ops'
 import { useData } from '../lib/useData'
 
@@ -45,15 +47,42 @@ export function HoldingPage() {
     >
       <p className="text-sm text-muted">
         {holdingKinds[h.kind].emoji} {holdingKinds[h.kind].label}
-        {h.ticker ? ` · ${h.ticker}` : ''}
+        {h.symbol ? ` · ${h.symbol}` : h.ticker ? ` · ${h.ticker}` : ''}
       </p>
-      <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight">{eur(h.currentValue)}</p>
-      <p className={`text-sm font-semibold ${s.gain >= 0 ? 'text-good-ink' : 'text-bad-ink'}`}>
-        {s.gain >= 0 ? '▲' : '▼'} {eur(s.gain, { sign: true })} ({pct(s.gainPct, 1)})
+      <p className="mt-1 text-[40px] leading-tight font-bold tracking-tight tabular-nums">{eur(h.currentValue)}</p>
+      <p className="text-sm">
+        <Change value={s.gain}>
+          {eur(s.gain, { sign: true })} ({pct(s.gainPct, 1)}) in totale
+        </Change>
       </p>
-      <p className="mt-0.5 text-[13px] text-muted">Valore aggiornato al {fullDate(h.valueUpdatedAt)}</p>
+      {h.symbol && h.price ? (
+        <p className="mt-0.5 text-[13px] text-muted">
+          {h.quantity ?? 0} quote × {h.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €
+          {h.priceChange !== undefined && (
+            <>
+              {' · '}
+              <Change value={h.priceChange}>{pct(Math.abs(h.priceChange), 2)} oggi</Change>
+            </>
+          )}
+          {h.priceAt && ` · ${new Date(h.priceAt).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+        </p>
+      ) : (
+        <p className="mt-0.5 text-[13px] text-muted">Valore aggiornato al {fullDate(h.valueUpdatedAt)}</p>
+      )}
 
-      {editing ? (
+      {h.symbol ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <Button size="sm" variant="secondary" onClick={() => refreshHoldingPrices(true).catch(() => {})}>
+            Aggiorna
+          </Button>
+          <ButtonLink size="sm" to={`/nuovo?tipo=investimento&investimento=${h.id}`}>
+            Compra
+          </ButtonLink>
+          <ButtonLink size="sm" variant="secondary" to={`/nuovo?tipo=disinvestimento&investimento=${h.id}`}>
+            Vendi
+          </ButtonLink>
+        </div>
+      ) : editing ? (
         <Card className="mt-4 space-y-3 p-4">
           <MoneyField label="Valore di oggi" value={value} onChange={(e) => setValue(e.target.value)} autoFocus hint="Lo trovi nell’app della banca o del broker." />
           <div className="flex gap-2">
@@ -85,10 +114,21 @@ export function HoldingPage() {
         </div>
       )}
 
+      {h.symbol && (
+        <>
+          <SectionTitle>Andamento del titolo</SectionTitle>
+          <Card className="p-4">
+            <PriceChart symbol={h.symbol} type={h.kind === 'crypto' ? 'CRYPTOCURRENCY' : 'ETF'} />
+          </Card>
+        </>
+      )}
+
       {points.length >= 2 && (
         <>
-          <SectionTitle>Andamento</SectionTitle>
-          <LineChart points={points} label={`Valore di ${h.name}`} />
+          <SectionTitle>Il valore del tuo investimento</SectionTitle>
+          <Card className="p-4">
+            <LineChart points={points} label={`Valore di ${h.name}`} />
+          </Card>
         </>
       )}
 

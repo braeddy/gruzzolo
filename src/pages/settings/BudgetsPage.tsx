@@ -69,7 +69,7 @@ function BudgetInput({ categoryId, initial, label }: { categoryId: string; initi
         onBlur={save}
         placeholder="—"
         aria-label={`Budget ${label}`}
-        className="h-10 w-full rounded-xl border border-line bg-field pr-7 pl-3 text-right text-base outline-none focus:border-ink/40 focus:bg-white"
+        className="h-10 w-full rounded-xl border border-line bg-field pr-7 pl-3 text-right text-base outline-none focus:border-brand"
       />
       <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-muted">€</span>
     </div>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ChevronLeft } from 'lucide-react'
 import { AppIcon, Wordmark } from '../components/Logo'
 import { Button, MoneyField, Notice, SelectField, TextField, Toggle } from '../components/ui'
@@ -101,7 +101,11 @@ export function OnboardingPage() {
                 </p>
               </div>
               <TextField label="Come ti chiami?" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Il tuo nome" />
-              <Notice>I tuoi dati restano solo su questo telefono. Nessun account, nessun collegamento alla banca.</Notice>
+              <Notice>I tuoi dati restano sui tuoi dispositivi. Nessun account, nessun collegamento alla banca.</Notice>
+              <Link to="/collega" className="block rounded-xl border border-line bg-white p-3 text-sm hover:bg-fill">
+                <span className="font-semibold text-brand">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
+                tutti i dati.
+              </Link>
             </>
           )}
 
@@ -162,7 +166,7 @@ export function OnboardingPage() {
                     role="radio"
                     aria-checked={method === m}
                     onClick={() => setMethod(m)}
-                    className={`w-full rounded-2xl border p-4 text-left transition ${method === m ? 'border-ink ring-1 ring-ink' : 'border-line'}`}
+                    className={`w-full rounded-2xl border p-4 text-left transition ${method === m ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-white'}`}
                   >
                     <span className="block font-bold">{savingMethods[m].label}</span>
                     <span className="mt-0.5 block text-sm text-muted">{savingMethods[m].description}</span>

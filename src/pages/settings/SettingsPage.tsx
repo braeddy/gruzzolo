@@ -1,4 +1,5 @@
-import { Bot, Brain, CalendarClock, Info, Landmark, LayoutGrid, Lock, PiggyBank, SaveAll, Tags, UserRound, Wallet } from 'lucide-react'
+import { Bot, Brain, CalendarClock, Info, Landmark, LayoutDashboard, LayoutGrid, Lock, PiggyBank, RefreshCw, SaveAll, Tags, UserRound, Wallet } from 'lucide-react'
+import { useSyncState } from '../../lib/sync'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { RowLink, Section } from '../../components/ui'
@@ -7,20 +8,24 @@ import { providers } from '../../lib/ai'
 import { savingMethods } from '../../lib/labels'
 import { useData } from '../../lib/useData'
 
-// Menu come "Impostazioni e attività" di Instagram: gruppi di righe con freccia
+// Menu delle impostazioni: gruppi di righe con freccia
 export function SettingsPage() {
   const data = useData()
+  const sync = useSyncState()
   if (!data) return <Splash />
   const s = data.settings
   const backupAge = s.lastBackup ? daysBetween(s.lastBackup.slice(0, 10), today()) : null
   return (
-    <Screen title="Impostazioni" back="/profilo">
+    <Screen title="Impostazioni" back="/">
       <Section title="Tu">
         <RowLink to="/impostazioni/profilo" icon={UserRound} detail="Lavoro, entrate, obiettivi, rischio">
           Profilo finanziario
         </RowLink>
         <RowLink to="/impostazioni/metodo" icon={PiggyBank} value={savingMethods[s.method].label}>
           Metodo di risparmio
+        </RowLink>
+        <RowLink to="/impostazioni/home" icon={LayoutDashboard} detail="Scegli cosa vedere e in che ordine">
+          Riquadri della Home
         </RowLink>
       </Section>
       <Section title="I tuoi soldi">
@@ -49,6 +54,9 @@ export function SettingsPage() {
         </RowLink>
       </Section>
       <Section title="Sicurezza e dati">
+        <RowLink to="/impostazioni/sincronizzazione" icon={RefreshCw} value={sync ? 'Attiva' : 'No'} detail="Stessi dati su telefono e PC">
+          Sincronizzazione
+        </RowLink>
         <RowLink to="/impostazioni/sicurezza" icon={Lock} value={s.lockCredential ? 'Attivo' : 'No'}>
           Blocco con Face ID
         </RowLink>

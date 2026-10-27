@@ -25,7 +25,25 @@ export interface LinePoint {
   value: number
 }
 
-export function LineChart({ points, color = '#0a7d4f', height = 180, label }: { points: LinePoint[]; color?: string; height?: number; label: string }) {
+export function LineChart({
+  points,
+  color = '#0a7d4f',
+  height = 180,
+  label,
+  format = (v: number) => eur(v),
+  tickFormat = eurShort,
+  fit = false,
+}: {
+  points: LinePoint[]
+  color?: string
+  height?: number
+  label: string
+  /** come scrivere un valore (di base: centesimi → euro) */
+  format?: (v: number) => string
+  tickFormat?: (v: number) => string
+  /** asse adattato a minimo e massimo invece che partire da zero (prezzi di borsa) */
+  fit?: boolean
+}) {
   const gradientId = `area-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const ref = useRef<SVGSVGElement>(null)
   const [active, setActive] = useState<number | null>(null)
@@ -33,13 +51,16 @@ export function LineChart({ points, color = '#0a7d4f', height = 180, label }: { 
   const pad = { l: 40, r: 12, t: 12, b: 22 }
   if (points.length < 2) return null
   const values = points.map((p) => p.value)
-  const lo = Math.min(0, ...values)
-  const hiRaw = Math.max(...values)
-  const hi = niceMax(hiRaw - lo) + lo
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min || Math.abs(max) * 0.02 || 1
+  const lo = fit ? min - span * 0.08 : Math.min(0, min)
+  const hi = fit ? max + span * 0.08 : niceMax(max - lo) + lo
   const x = (i: number) => pad.l + (i / (points.length - 1)) * (width - pad.l - pad.r)
   const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (height - pad.t - pad.b)
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('')
-  const area = `${path}L${x(points.length - 1)},${y(Math.max(lo, 0))}L${x(0)},${y(Math.max(lo, 0))}Z`
+  const base = fit ? lo : Math.max(lo, 0)
+  const area = `${path}L${x(points.length - 1)},${y(base)}L${x(0)},${y(base)}Z`
   const ticks = [lo, lo + (hi - lo) / 2, hi]
   const labelEvery = Math.ceil(points.length / 6)
   const last = points.length - 1
@@ -56,14 +77,14 @@ export function LineChart({ points, color = '#0a7d4f', height = 180, label }: { 
     <figure className="select-none">
       <figcaption className="sr-only">{label}</figcaption>
       <p className="mb-1 text-sm text-muted">
-        {points[shown].label}: <span className="font-semibold text-ink">{eur(points[shown].value)}</span>
+        {points[shown].label}: <span className="font-semibold text-ink">{format(points[shown].value)}</span>
       </p>
       <svg
         ref={ref}
         viewBox={`0 0 ${width} ${height}`}
         className="w-full touch-none"
         role="img"
-        aria-label={`${label}: da ${eur(points[0].value)} a ${eur(points[last].value)}`}
+        aria-label={`${label}: da ${format(points[0].value)} a ${format(points[last].value)}`}
         onPointerDown={onPointer}
         onPointerMove={(e) => e.buttons && onPointer(e)}
         onPointerLeave={() => setActive(null)}
@@ -79,7 +100,7 @@ export function LineChart({ points, color = '#0a7d4f', height = 180, label }: { 
           <g key={t}>
             <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={grid} strokeWidth={1} />
             <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
-              {eurShort(t)}
+              {tickFormat(t)}
             </text>
           </g>
         ))}
@@ -215,7 +236,7 @@ export function AllocationBar({ slices }: { slices: Slice[] }) {
   if (total <= 0) return null
   return (
     <figure>
-      <div className="flex h-3 gap-[2px] overflow-hidden rounded-full" role="img" aria-label="Divisione degli investimenti">
+      <div className="flex h-3 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={slices.map((s) => `${s.label} ${Math.round((s.value / total) * 100)}%`).join(", ")}>
         {slices.map((s) => (
           <span key={s.key} style={{ width: `${(s.value / total) * 100}%`, background: s.color }} className="first:rounded-l-full last:rounded-r-full" />
         ))}

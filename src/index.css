@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 /* Colori e font dell'app: usarli sempre tramite le classi (bg-brand, text-muted, ...).
-   Stile: bianco e pulito come Instagram, pulsanti neri, il verde solo nei dettagli. */
+   Stile: cruscotto pulito da app di finanza. Sfondo grigio chiaro, riquadri bianchi, verde come colore principale. */
 @theme {
   --color-brand: #0a7d4f;
   --color-brand-strong: #086641;
   --color-brand-light: #2bc48a;
-  --color-brand-soft: #e8f6ef;
+  --color-brand-soft: #e7f5ee;
+  --color-brand-deep: #053b27;
   --color-sky: #0ea5e9;
-  --color-ink: #111318;
-  --color-muted: #737373;
-  --color-line: #dbdbdb;
-  --color-fill: #efefef;
-  --color-fill-strong: #e2e2e2;
-  --color-field: #fafafa;
-  --color-canvas: #ffffff;
+  --color-ink: #101828;
+  --color-muted: #667085;
+  --color-line: #e4e7ec;
+  --color-fill: #f2f4f7;
+  --color-fill-strong: #e4e7ec;
+  --color-field: #ffffff;
+  --color-canvas: #f4f5f7;
   /* stati: sempre insieme a icona + parola, mai solo colore */
   --color-good: #0ca30c;
   --color-good-ink: #006300;
@@ -23,6 +24,7 @@
   --color-bad: #d03b3b;
   --color-bad-ink: #a32020;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
 
 /* Spazi riservati a notch e barra Home dell'iPhone */
@@ -31,11 +33,6 @@
 }
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-/* Anello sfumato delle "storie" (salvadanai) */
-@utility bg-ring {
-  background: conic-gradient(from 200deg, #2bc48a, #0ea5e9, #0a7d4f, #2bc48a);
 }
 
 html {

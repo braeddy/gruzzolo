@@ -1,13 +1,16 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { Plus } from 'lucide-react'
-import { HeaderLink, Screen } from '../components/Screen'
+import { Plus, RefreshCw, Search, TrendingUp, Wallet, X } from 'lucide-react'
+import { HeaderButton, HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { AllocationBar, otherColor, series } from '../components/charts'
-import { ButtonLink, Card, Empty, Notice, SectionTitle, Stat } from '../components/ui'
-import type { HoldingKind } from '../lib/db'
+import { QuoteRow, todayChange } from '../components/widgets'
+import { ButtonLink, Change, Empty, Notice, TextLink, Widget } from '../components/ui'
+import { setSetting, type HoldingKind } from '../lib/db'
 import { daysBetween, today } from '../lib/dates'
 import { portfolio } from '../lib/finance'
 import { holdingKinds } from '../lib/labels'
+import { refreshHoldingPrices, useQuotes } from '../lib/markets'
 import { eur, pct } from '../lib/money'
 import { useData } from '../lib/useData'
 
@@ -19,9 +22,13 @@ export function kindColor(kind: HoldingKind) {
 
 export function InvestmentsPage() {
   const data = useData()
+  const [refreshing, setRefreshing] = useState(false)
+  const [editingList, setEditingList] = useState(false)
+  const watch = useQuotes(data?.settings.watchlist ?? [])
   if (!data) return <Splash />
   const p = portfolio(data)
-  const stale = p.list.filter((x) => daysBetween(x.holding.valueUpdatedAt, today()) > 30)
+  const day = todayChange(data)
+  const manualStale = p.list.filter((x) => !x.holding.symbol && daysBetween(x.holding.valueUpdatedAt, today()) > 30)
 
   const byKind = new Map<HoldingKind, number>()
   for (const x of p.list) byKind.set(x.holding.kind, (byKind.get(x.holding.kind) ?? 0) + x.holding.currentValue)
@@ -29,84 +36,144 @@ export function InvestmentsPage() {
     .filter((k) => (byKind.get(k) ?? 0) > 0)
     .map((k) => ({ key: k, label: holdingKinds[k].label.replace(/ \(.*\)/, ''), value: byKind.get(k)!, color: kindColor(k) }))
 
+  async function refresh() {
+    setRefreshing(true)
+    try {
+      await Promise.all([refreshHoldingPrices(true), watch.refresh()])
+    } catch {
+      // l'errore dei prezzi è già mostrato nella sezione Mercati
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  async function unfollow(symbol: string) {
+    await setSetting(
+      'watchlist',
+      data!.settings.watchlist.filter((s) => s !== symbol),
+    )
+  }
+
   return (
     <Screen
+      wide
       title="Investimenti"
-      leftTitle
+      subtitle="Prezzi Yahoo Finance · ritardo ~15 min"
       right={
-        <HeaderLink to="/investimenti/nuovo" label="Aggiungi investimento">
-          <Plus className="size-7" strokeWidth={1.8} />
-        </HeaderLink>
+        <>
+          <HeaderButton onClick={refresh} label="Aggiorna i prezzi">
+            <RefreshCw className={`size-[22px] ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
+          </HeaderButton>
+          <HeaderLink to="/investimenti/nuovo" label="Aggiungi investimento">
+            <Plus className="size-6" strokeWidth={2} />
+          </HeaderLink>
+        </>
       }
     >
-      {p.list.length === 0 ? (
-        <>
-          <Empty emoji="🌱" title="Nessun investimento">
-            ETF, azioni, BTP, crypto, conti deposito, fondo pensione… aggiungili qui e aggiorna il valore quando vuoi.
-          </Empty>
-          <ButtonLink to="/investimenti/nuovo" className="w-full">
-            Aggiungi il primo
-          </ButtonLink>
-          <Notice className="mt-4">
-            Non sai da dove partire? Chiedi in chat: «Ho 3.000 € da parte, come dovrei iniziare a investire?»
-          </Notice>
-        </>
-      ) : (
-        <>
-          <Card className="p-4">
-            <p className="text-sm font-semibold text-muted">Valore totale</p>
-            <p className="text-[40px] leading-tight font-bold tracking-tight">{eur(p.value, { round: true })}</p>
-            <p className={`text-sm font-semibold ${p.gain >= 0 ? 'text-good-ink' : 'text-bad-ink'}`}>
-              {p.gain >= 0 ? '▲' : '▼'} {eur(p.gain, { round: true, sign: true })} ({pct(p.gainPct, 1)}) su {eur(p.invested, { round: true })} versati
-            </p>
-            <div className="mt-4">
-              <AllocationBar slices={slices} />
+      <div className="gap-4 lg:columns-2">
+        {p.list.length === 0 ? (
+          <Widget title="I tuoi investimenti" icon={Wallet}>
+            <Empty emoji="🌱" title="Nessun investimento">
+              ETF, azioni, BTP, crypto, conti deposito, fondo pensione… Collegali a una quotazione e il valore si aggiorna da solo.
+            </Empty>
+            <ButtonLink to="/investimenti/nuovo" className="w-full">
+              Aggiungi il primo
+            </ButtonLink>
+            <Notice className="mt-4">Non sai da dove partire? Chiedi al consulente: «Ho 3.000 € da parte, come dovrei iniziare a investire?»</Notice>
+          </Widget>
+        ) : (
+          <>
+            <Widget title="Valore totale" icon={TrendingUp}>
+              <p className="text-[40px] leading-none font-bold tracking-tight tabular-nums">{eur(p.value, { round: true })}</p>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <Change value={p.gain}>
+                  {eur(p.gain, { round: true, sign: true })} ({pct(p.gainPct, 1)}) su {eur(p.invested, { round: true })} versati
+                </Change>
+                {day !== 0 && <Change value={day}>{eur(day, { round: true, sign: true })} oggi</Change>}
+              </p>
+              <div className="mt-4">
+                <AllocationBar slices={slices} />
+              </div>
+              <p className="mt-3 text-xs text-muted">Guadagno prima delle tasse: in Italia di norma 26% sulle plusvalenze, 12,5% sui titoli di Stato.</p>
+            </Widget>
+
+            <Widget title="I tuoi investimenti" icon={Wallet} action={<TextLink to="/investimenti/nuovo">+ Aggiungi</TextLink>}>
+              {manualStale.length > 0 && (
+                <Notice tone="warn" className="mb-2">
+                  {manualStale.length === 1 ? `${manualStale[0].holding.name} non è aggiornato` : `${manualStale.length} valori non sono aggiornati`} da più di un mese.
+                  Collegali a una quotazione per aggiornarli da soli.
+                </Notice>
+              )}
+              <div className="divide-y divide-line">
+                {[...p.list]
+                  .sort((a, b) => b.holding.currentValue - a.holding.currentValue)
+                  .map((x) => (
+                    <Link key={x.holding.id} to={`/investimenti/${x.holding.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-fill/60">
+                      <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-fill text-xl" aria-hidden="true">
+                        {holdingKinds[x.holding.kind].emoji}
+                        <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full ring-2 ring-white" style={{ background: kindColor(x.holding.kind) }} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-semibold">{x.holding.name}</span>
+                        <span className="block truncate text-[13px] text-muted">
+                          {x.holding.symbol
+                            ? `${x.holding.symbol}${x.holding.price ? ` · ${x.holding.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €` : ''}`
+                            : `${holdingKinds[x.holding.kind].label} · valore a mano`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[15px] font-semibold tabular-nums">{eur(x.holding.currentValue, { round: true })}</span>
+                        {x.holding.symbol && x.holding.priceChange !== undefined ? (
+                          <Change value={x.holding.priceChange} className="block text-[13px]">
+                            {pct(Math.abs(x.holding.priceChange), 2)} oggi
+                          </Change>
+                        ) : (
+                          <Change value={x.gain} className="block text-[13px]">
+                            {pct(Math.abs(x.gainPct), 1)}
+                          </Change>
+                        )}
+                      </span>
+                    </Link>
+                  ))}
+              </div>
+            </Widget>
+          </>
+        )}
+
+        <div id="mercati">
+          <Widget
+            title="Mercati"
+            icon={TrendingUp}
+            action={
+              <button type="button" onClick={() => setEditingList(!editingList)} className="text-sm font-semibold text-brand">
+                {editingList ? 'Fatto' : 'Modifica'}
+              </button>
+            }
+          >
+            {watch.error && <p className="mb-2 text-sm text-warn-ink">{watch.error}</p>}
+            <div className="divide-y divide-line">
+              {data.settings.watchlist.map((s) =>
+                editingList ? (
+                  <div key={s} className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <QuoteRow symbol={s} quote={watch.quotes.get(s)} />
+                    </div>
+                    <button type="button" onClick={() => unfollow(s)} aria-label={`Togli ${s}`} className="grid size-9 place-items-center rounded-full bg-red-50 text-bad-ink">
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <QuoteRow key={s} symbol={s} quote={watch.quotes.get(s)} to={`/mercati/${encodeURIComponent(s)}`} />
+                ),
+              )}
             </div>
-          </Card>
-
-          {stale.length > 0 && (
-            <Notice tone="warn" className="mt-3">
-              {stale.length === 1 ? `Il valore di ${stale[0].holding.name} non è aggiornato` : `${stale.length} valori non sono aggiornati`} da più di un mese. Tocca
-              l’investimento e premi «Aggiorna valore».
-            </Notice>
-          )}
-
-          <SectionTitle>I tuoi investimenti</SectionTitle>
-          <div className="-mx-4">
-            {p.list
-              .sort((a, b) => b.holding.currentValue - a.holding.currentValue)
-              .map((x) => (
-                <Link key={x.holding.id} to={`/investimenti/${x.holding.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-black/[.04]">
-                  <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-fill text-xl" aria-hidden="true">
-                    {holdingKinds[x.holding.kind].emoji}
-                    <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full ring-2 ring-white" style={{ background: kindColor(x.holding.kind) }} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{x.holding.name}</span>
-                    <span className="block truncate text-[13px] text-muted">
-                      {holdingKinds[x.holding.kind].label}
-                      {x.holding.ticker ? ` · ${x.holding.ticker}` : ''}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[15px] font-semibold tabular-nums">{eur(x.holding.currentValue, { round: true })}</span>
-                    <span className={`block text-[13px] tabular-nums ${x.gain >= 0 ? 'text-good-ink' : 'text-bad-ink'}`}>
-                      {x.gain >= 0 ? '▲' : '▼'} {pct(x.gainPct, 1)}
-                    </span>
-                  </span>
-                </Link>
-              ))}
-          </div>
-
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Stat label="Versati" value={eur(p.invested, { round: true })} />
-            <Stat label="Guadagno" value={eur(p.gain, { round: true, sign: true })} detail="prima delle tasse" />
-          </div>
-          <p className="mt-4 text-[13px] text-muted">
-            I valori li aggiorni tu: Gruzzolo non è collegato a banche o broker. Sulle plusvalenze in Italia si paga di norma il 26% (12,5% sui titoli di Stato).
-          </p>
-        </>
-      )}
+            <Link to="/mercati/cerca" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl bg-fill text-sm font-semibold hover:bg-fill-strong">
+              <Search className="size-4" aria-hidden="true" />
+              Cerca un titolo da seguire
+            </Link>
+          </Widget>
+        </div>
+      </div>
     </Screen>
   )
 }

@@ -1,22 +1,24 @@
 # Gruzzolo – note per lo sviluppo
 
-PWA di finanza personale con consulente AI (React + TypeScript + Vite, Tailwind 4, Dexie/IndexedDB). La usano l'utente e i suoi amici, su iPhone. Chi la commissiona è alle prime armi: Claude scrive tutto il codice e spiega in italiano semplice.
+PWA di finanza personale con consulente AI (React + TypeScript + Vite, Tailwind 4, Dexie/IndexedDB) più un piccolo server Cloudflare Worker (`worker/index.ts`). La usano l'utente e i suoi amici, su iPhone e anche dal PC. Chi la commissiona è alle prime armi: Claude scrive tutto il codice e spiega in italiano semplice.
 
 ## Vincoli decisi con l'utente
 
-- **Costo zero**: niente server, niente database online, niente AI a pagamento. Ogni persona usa la propria chiave gratuita (Google Gemini o Groq) incollata nelle impostazioni.
+- **Costo zero**: solo piani gratuiti (Cloudflare Workers + D1), niente AI a pagamento. Ogni persona usa la propria chiave gratuita (Google Gemini o Groq) incollata nelle impostazioni.
 - **Tutto manuale**: nessun collegamento a banche o broker. L'inserimento deve essere velocissimo (frase libera, foto dello scontrino, ricorrenti automatici).
-- **Dati solo sul telefono** (IndexedDB). Backup = file JSON esportato/importato (`src/lib/backup.ts`). Chiave AI e blocco Face ID non finiscono nel backup.
-- **Stile come Instagram** (simile ma non identico): bianco, barra in basso flottante con sole icone, profilo con cerchio + numeri + "in evidenza" + griglia, salvadanai come "storie" con anello sfumato, chat come i DM, impostazioni a righe con freccia. Pulsanti neri, verde (`brand`) solo nei dettagli.
+- **Dati sui dispositivi** (IndexedDB). Sincronizzazione facoltativa tra dispositivi senza account (`src/lib/sync.ts`): codice di 32 caratteri → id, password e chiave AES; il server (tabella D1 `vaults`) conserva solo una copia cifrata e compressa. Unione record per record con campo `_u` (ultima modifica) e lapidi (`tombstones`) per le eliminazioni; gli hook Dexie li scrivono da soli. `local` = tabella mai sincronizzata (stato della sincronizzazione). Backup JSON resta (`src/lib/backup.ts`).
+- **Prezzi degli investimenti**: Yahoo Finance tramite il worker (`/api/quote`, `/api/history`, `/api/search`), ~15 min di ritardo, conversione in euro. Un investimento con `symbol` + `quantity` ha il valore = quote × prezzo, aggiornato da `refreshHoldingPrices` (`src/lib/markets.ts`).
+- **Stile cruscotto** (l'utente NON vuole lo stile Instagram): sfondo grigio chiaro `canvas`, riquadri bianchi (`Widget`, `Card`), verde `brand` per pulsanti principali e selezioni. Telefono: barra in basso con 5 sezioni con nome (Home, Movimenti, Consulente, Risparmi, Investimenti) + pulsante "+" fluttuante; computer: barra laterale (`Shell.tsx`). Home fatta di riquadri che l'utente accende e ordina (`homeWidgets`).
 - Solo italiano per ora (testi scritti direttamente nei componenti).
 
 ## Regole del codice
 
 - Importi sempre in **centesimi interi**; date come stringhe `AAAA-MM-GG` locali (`src/lib/dates.ts`). Formattazione con `eur()` di `src/lib/money.ts`.
 - Tutti i calcoli finanziari stanno in `src/lib/finance.ts` e sono deterministici. L'AI riceve i risultati (`snapshot()` in `src/lib/assistant.ts`) e li commenta: non deve mai calcolare o inventare cifre da sola.
+- Segnali oggettivi (`src/lib/insights.ts`): controlli fissi sui numeri, mostrati in Home/Consulente e passati all'AI nel check-up. `txContext` = confronti su un singolo movimento.
 - «Puoi ancora spendere» (`safeToSpend`) arriva fino al giorno prima della prossima entrata ricorrente (o a fine mese) e **non** conta le entrate future.
 - Il verdetto di «Posso permettermelo?» è in `affordability()`; l'AI lo spiega (`adviseOnPurchase`). Ogni verdetto viene salvato in `decisions`, le scelte dell'utente diventano `memories`.
-- Scritture su più tabelle passano da `src/lib/ops.ts` (es. un investimento cambia anche il valore del titolo). I ricorrenti si registrano da soli all'avvio e al rientro nell'app (`runRecurring`).
+- Scritture su più tabelle passano da `src/lib/ops.ts` (es. un investimento cambia anche il valore del titolo). I ricorrenti si registrano da soli all'avvio e al rientro nell'app (`runRecurring`) con id fisso `r-<ricorrente>-<data>`, così due dispositivi sincronizzati non creano doppioni (stessa idea per valutazioni e categorie iniziali).
 - Strumenti dell'AI (tool calling formato OpenAI, uguale per Gemini e Groq) in `tools`/`runTool` di `assistant.ts`. Il messaggio dell'assistente con `tool_calls` va rimandato così com'è (Gemini ci mette dati necessari).
 - Grafici fatti a mano in `src/components/charts.tsx`: colori categorici in ordine fisso (`series`), testi mai del colore della serie.
 - `localStorage` solo per comodità e sempre tramite `src/lib/storage.ts`.
@@ -24,11 +26,11 @@ PWA di finanza personale con consulente AI (React + TypeScript + Vite, Tailwind 
 
 ## Prove in locale
 
-`npm run dev` (oppure la configurazione `gruzzolo` di `.claude/launch.json`, porta 5174). Nella console del browser si possono importare i moduli (`await import('/src/lib/ops.ts')`) per inserire dati di prova; ricordarsi di cancellarli (`indexedDB.deleteDatabase('gruzzolo')`).
+`npm run dev` (oppure la configurazione `gruzzolo` di `.claude/launch.json`, porta 5174). Le chiamate `/api` vanno al worker già pubblicato (proxy in `vite.config.ts`): dopo modifiche a `worker/index.ts` serve `npm run pubblica`. Nella console del browser si possono importare i moduli (`await import('/src/lib/ops.ts')`) per inserire dati di prova; ricordarsi di cancellarli (`indexedDB.deleteDatabase('gruzzolo')`).
 
 ## Pubblicazione
 
-`npm run pubblica` → Cloudflare Workers con soli file statici (`wrangler.jsonc`), stesso account di Tappa.
+`npm run pubblica` → Cloudflare Workers (`wrangler.jsonc`): file statici + worker per `/api/*` + database D1 `gruzzolo` (tabelle in `migrations/`, si applicano con `npx wrangler d1 migrations apply gruzzolo --remote`). Stesso account di Tappa.
 
 ## Verifica
 

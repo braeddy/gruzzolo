@@ -41,7 +41,8 @@ export function BackupPage() {
   return (
     <Screen title="Backup ed esportazione" back="/impostazioni">
       <Notice>
-        I dati sono solo su questo telefono: se lo perdi, o cancelli l’app, spariscono. Fai un backup ogni tanto e salvalo in <strong>File → iCloud Drive</strong>.
+        Senza sincronizzazione i dati sono solo su questo dispositivo: se lo perdi, o cancelli l’app, spariscono. Attiva la sincronizzazione o fai un backup ogni
+        tanto e salvalo in <strong>File → iCloud Drive</strong>.
       </Notice>
       <p className="mt-3 text-sm text-muted">
         Ultimo backup: {data.settings.lastBackup ? fullDate(data.settings.lastBackup.slice(0, 10)) : 'mai'}

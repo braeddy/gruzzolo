@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 const background = '#ffffff'
 
 export default defineConfig({
+  // in sviluppo le chiamate /api vanno al server già pubblicato su Cloudflare
+  server: { proxy: { '/api': { target: 'https://gruzzolo.tappa.workers.dev', changeOrigin: true } } },
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
   },
@@ -37,6 +39,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',
+        // le chiamate al server (sincronizzazione e prezzi) non devono mai finire nella cache dell'app
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

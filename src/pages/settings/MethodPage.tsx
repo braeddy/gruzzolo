@@ -26,7 +26,7 @@ export function MethodPage() {
             role="radio"
             aria-checked={current === m}
             onClick={() => setSetting('method', m)}
-            className={`w-full rounded-2xl border p-4 text-left transition ${current === m ? 'border-ink ring-1 ring-ink' : 'border-line'}`}
+            className={`w-full rounded-2xl border p-4 text-left transition ${current === m ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-white'}`}
           >
             <span className="block font-bold">{savingMethods[m].label}</span>
             <span className="mt-0.5 block text-sm text-muted">{savingMethods[m].description}</span>

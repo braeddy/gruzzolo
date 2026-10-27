@@ -304,7 +304,7 @@ export function goalStatus(d: Data, pot: Account) {
   const monthsLeft = pot.deadline ? Math.max(0, daysBetween(t, pot.deadline) / 30.44) : null
   const required = monthsLeft !== null && remaining > 0 ? Math.ceil(remaining / Math.max(1, monthsLeft)) : 0
   const eta = remaining === 0 ? 0 : pace > 0 ? remaining / pace : null
-  const onTrack = remaining === 0 || (monthsLeft === null ? pace > 0 : pace >= required)
+  const onTrack = remaining === 0 || (monthsLeft === null ? pace > 0 : pace >= required * 0.95)
   return { balance: bal, target, remaining, progress, monthsLeft, required, pace, eta, onTrack }
 }
 

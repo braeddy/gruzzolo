@@ -1,0 +1,542 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import {
+  AlertTriangle,
+  CalendarClock,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Gauge,
+  Info,
+  Landmark,
+  ListChecks,
+  PiggyBank,
+  ReceiptText,
+  Scale,
+  Sparkles,
+  TrendingUp,
+  TriangleAlert,
+  Wallet,
+} from 'lucide-react'
+import { Change, Meter, TextLink, Widget } from './ui'
+import { TxRow } from './TxRow'
+import { AllocationBar, series } from './charts'
+import { ProgressRing } from './ProgressRing'
+import {
+  budgetStatus,
+  goalStatus,
+  monthTotals,
+  occurrences,
+  pots,
+  portfolio,
+  projection,
+  safeToSpend,
+  split503020,
+  totals,
+  typical,
+  type Data,
+} from '../lib/finance'
+import { insights, type Insight, type Tone } from '../lib/insights'
+import { formatPrice, typeLabels, useQuotes, type Quote } from '../lib/markets'
+import { addDays, dayLabel, monthOf, shortDate, today } from '../lib/dates'
+import { eur, pct } from '../lib/money'
+
+const r = (c: number) => eur(c, { round: true })
+
+// ---------- quanto puoi spendere ----------
+
+export function SafeWidget({ data }: { data: Data }) {
+  const [open, setOpen] = useState(false)
+  const s = safeToSpend(data)
+  const negative = s.amount < 0
+  return (
+    <section className="mb-4 break-inside-avoid rounded-2xl bg-gradient-to-br from-brand-deep to-brand p-5 text-white shadow-card">
+      <p className="flex items-center gap-2 text-sm font-semibold text-white/80">
+        <Wallet className="size-4" aria-hidden="true" />
+        {negative ? 'Sei sotto di' : 'Puoi ancora spendere'}
+      </p>
+      <p className="mt-1 text-[44px] leading-none font-bold tracking-tight tabular-nums">
+        {negative && <AlertTriangle className="mr-1 mb-1 inline size-8" aria-label="attenzione" />}
+        {r(Math.abs(s.amount))}
+      </p>
+      <p className="mt-2 text-sm text-white/80">
+        {negative
+          ? 'Rimanda le spese non necessarie fino alle prossime entrate.'
+          : `fino al ${shortDate(s.until)}${s.untilIncome ? ' (prossima entrata)' : ''}`}
+      </p>
+      {!negative && (
+        <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-sm font-semibold tabular-nums">≈ {r(Math.max(0, s.perDay))} al giorno</p>
+      )}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 flex items-center gap-1 text-sm font-semibold text-white/90">
+        Come lo calcolo
+        <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <dl className="mt-2 space-y-1 text-sm">
+          {[
+            ['Soldi su conti, carte e contanti', s.liquid],
+            ['+ altre entrate previste prima di allora', s.expectedIn],
+            ['− uscite fisse e versamenti previsti', -s.expectedOut],
+            ['− spese di tutti i giorni stimate', -s.variableRest],
+            ['− cuscinetto per gli imprevisti', -s.cushion],
+          ].map(([label, v]) => (
+            <div key={label as string} className="flex justify-between gap-3">
+              <dt className="text-white/75">{label}</dt>
+              <dd className="font-semibold tabular-nums">{r(v as number)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  )
+}
+
+// ---------- segnali ----------
+
+const toneLook: Record<Tone, { icon: typeof Info; className: string; label: string }> = {
+  bad: { icon: CircleAlert, className: 'text-bad bg-red-50', label: 'Problema' },
+  warn: { icon: TriangleAlert, className: 'text-warn-ink bg-amber-50', label: 'Attenzione' },
+  info: { icon: Info, className: 'text-sky bg-sky-50', label: 'Da sapere' },
+  good: { icon: CircleCheck, className: 'text-good-ink bg-brand-soft', label: 'Bene' },
+}
+
+export function InsightRow({ insight: x }: { insight: Insight }) {
+  const look = toneLook[x.tone]
+  const Icon = look.icon
+  const body = (
+    <>
+      <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${look.className}`}>
+        <Icon className="size-[18px]" aria-label={look.label} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">{x.title}</span>
+        <span className="block text-sm text-muted">{x.text}</span>
+      </span>
+      {x.to && <ChevronRight className="mt-1.5 size-4 shrink-0 text-muted" aria-hidden="true" />}
+    </>
+  )
+  return x.to ? (
+    <Link to={x.to} className="-mx-2 flex gap-3 rounded-xl px-2 py-2 hover:bg-fill/60 active:bg-fill">
+      {body}
+    </Link>
+  ) : (
+    <div className="flex gap-3 py-2">{body}</div>
+  )
+}
+
+export function InsightsWidget({ data, limit = 3 }: { data: Data; limit?: number }) {
+  const list = insights(data)
+  return (
+    <Widget title="Segnali sui tuoi soldi" icon={ListChecks} action={list.length > limit ? <TextLink to="/consulente">Tutti ({list.length})</TextLink> : undefined}>
+      {list.length ? (
+        <div className="divide-y divide-line">
+          {list.slice(0, limit).map((x) => (
+            <InsightRow key={x.id} insight={x} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Nessun segnale per ora. Registra qualche settimana di movimenti e qui vedrai cosa va bene e cosa sistemare.</p>
+      )}
+    </Widget>
+  )
+}
+
+// ---------- questo mese ----------
+
+export function MonthWidget({ data }: { data: Data }) {
+  const month = monthOf(today())
+  const m = monthTotals(data, month)
+  const typ = typical(data)
+  const saved = m.income - m.expense
+  const top = [...m.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+  return (
+    <Widget title="Questo mese" icon={Gauge} action={<TextLink to="/movimenti">Dettagli</TextLink>}>
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ['Entrate', m.income],
+          ['Uscite', m.expense],
+          ['Messi via', saved],
+        ].map(([label, v]) => (
+          <div key={label as string} className="rounded-xl bg-fill px-3 py-2">
+            <p className="text-xs font-semibold text-muted">{label}</p>
+            <p className={`truncate font-bold tabular-nums ${label === 'Messi via' && (v as number) < 0 ? 'text-bad-ink' : ''}`}>{r(v as number)}</p>
+          </div>
+        ))}
+      </div>
+      {typ.expense > 0 && (
+        <div className="mt-3">
+          <div className="mb-1 flex justify-between text-sm">
+            <span className="text-muted">Spese rispetto a un mese tipico</span>
+            <span className="font-semibold tabular-nums">
+              {r(m.expense)} / {r(typ.expense)}
+            </span>
+          </div>
+          <Meter ratio={m.expense / typ.expense} label="Spese rispetto a un mese tipico" />
+        </div>
+      )}
+      {top.length > 0 && (
+        <ul className="mt-3 space-y-1 text-sm">
+          {top.map(([id, v]) => {
+            const c = data.categories.find((x) => x.id === id)
+            return (
+              <li key={id} className="flex justify-between gap-2">
+                <span className="truncate">
+                  {c?.emoji} {c?.name ?? 'Senza categoria'}
+                </span>
+                <span className="font-semibold tabular-nums">{r(v)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Widget>
+  )
+}
+
+// ---------- posso permettermelo? ----------
+
+export function AffordWidget() {
+  const navigate = useNavigate()
+  const [item, setItem] = useState('')
+  const [price, setPrice] = useState('')
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    navigate(`/posso?${new URLSearchParams({ cosa: item.trim(), prezzo: price.trim() })}`)
+  }
+  return (
+    <Widget title="Posso permettermelo?" icon={Scale}>
+      <form onSubmit={submit} className="space-y-2">
+        <p className="text-sm text-muted">Verdetto franco con i tuoi numeri, spiegato dall’AI.</p>
+        <div className="flex gap-2">
+          <input
+            value={item}
+            onChange={(e) => setItem(e.target.value)}
+            placeholder="Cosa? Es. bici"
+            aria-label="Cosa vuoi comprare"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-line px-3 text-base outline-none focus:border-brand"
+          />
+          <input
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder="€"
+            inputMode="decimal"
+            aria-label="Prezzo in euro"
+            className="h-11 w-24 rounded-xl border border-line px-3 text-base outline-none focus:border-brand"
+          />
+        </div>
+        <button type="submit" className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-ink font-semibold text-white active:bg-black">
+          <Sparkles className="size-4" aria-hidden="true" />
+          Valuta
+        </button>
+      </form>
+    </Widget>
+  )
+}
+
+// ---------- metodo di risparmio ----------
+
+export function MethodWidget({ data }: { data: Data }) {
+  const month = monthOf(today())
+  if (data.settings.method === '50-30-20') {
+    const s = split503020(data, month)
+    if (!s.income) return null
+    const rows = [
+      { label: 'Necessità', value: s.needs, target: 0.5 },
+      { label: 'Desideri', value: s.wants, target: 0.3 },
+      { label: 'Risparmio', value: s.saved, target: 0.2, isSaving: true },
+    ]
+    return (
+      <Widget title="50 / 30 / 20 di questo mese" icon={PiggyBank} action={<TextLink to="/impostazioni/metodo">Metodo</TextLink>}>
+        <div className="space-y-3">
+          {rows.map((x) => {
+            const limit = s.income * x.target
+            return (
+              <div key={x.label}>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span className="font-semibold">
+                    {x.label} <span className="font-normal text-muted">· {Math.round(x.target * 100)}%</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {r(x.value)} <span className="text-muted">/ {r(limit)}</span>
+                  </span>
+                </div>
+                {x.isSaving ? (
+                  <div className="h-2 overflow-hidden rounded-full bg-brand-soft">
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (x.value / limit) * 100)}%` }} />
+                  </div>
+                ) : (
+                  <Meter ratio={x.value / limit} label={x.label} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </Widget>
+    )
+  }
+  const budgets = budgetStatus(data, month)
+  const title = data.settings.method === 'buste' ? 'Le tue buste' : 'Budget del mese'
+  if (!budgets.length)
+    return (
+      <Widget title={title} icon={PiggyBank}>
+        <Link to="/impostazioni/budget" className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:bg-fill">
+          Dai un tetto mensile alle categorie (spesa, ristoranti, svago…) e qui vedrai quanto ti resta →
+        </Link>
+      </Widget>
+    )
+  return (
+    <Widget title={title} icon={PiggyBank} action={<TextLink to="/impostazioni/budget">Modifica</TextLink>}>
+      <div className="space-y-3">
+        {budgets.slice(0, 6).map((b) => (
+          <div key={b.budget.categoryId}>
+            <div className="mb-1 flex justify-between gap-2 text-sm">
+              <span className="truncate font-semibold">
+                {b.category!.emoji} {b.category!.name}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                {b.left >= 0 ? (
+                  <>
+                    restano <strong>{r(b.left)}</strong>
+                  </>
+                ) : (
+                  <span className="font-semibold text-bad-ink">sforato di {r(-b.left)}</span>
+                )}
+              </span>
+            </div>
+            <Meter ratio={b.ratio} label={b.category!.name} />
+          </div>
+        ))}
+      </div>
+    </Widget>
+  )
+}
+
+// ---------- salvadanai ----------
+
+export function PotsWidget({ data }: { data: Data }) {
+  const list = pots(data)
+  return (
+    <Widget title="Salvadanai" icon={PiggyBank} action={<TextLink to="/conti/nuovo?tipo=salvadanaio">+ Nuovo</TextLink>}>
+      {list.length ? (
+        <div className="space-y-1">
+          {list.map((p) => {
+            const g = goalStatus(data, p)
+            return (
+              <Link key={p.id} to={`/conti/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-fill/60 active:bg-fill">
+                <ProgressRing progress={g.progress} size={44}>
+                  <span aria-hidden="true">{p.emoji}</span>
+                </ProgressRing>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{p.name}</span>
+                  <span className="block truncate text-[13px] text-muted">
+                    {g.target ? `${r(g.balance)} di ${r(g.target)}` : r(g.balance)}
+                    {g.target > 0 && g.monthsLeft !== null && !g.onTrack ? ' · in ritardo' : ''}
+                  </span>
+                </span>
+                {g.target > 0 && <span className="text-sm font-bold tabular-nums">{Math.round(g.progress * 100)}%</span>}
+              </Link>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Vacanza, auto, fondo emergenza: crea un salvadanaio per ogni obiettivo e segui quanto manca.</p>
+      )}
+    </Widget>
+  )
+}
+
+// ---------- scadenze ----------
+
+export function UpcomingWidget({ data }: { data: Data }) {
+  const t = today()
+  const list = occurrences(data, addDays(t, 1), addDays(t, 21))
+  return (
+    <Widget title="In arrivo" icon={CalendarClock} action={<TextLink to="/impostazioni/ricorrenti">Tutte</TextLink>}>
+      {list.length ? (
+        <div className="divide-y divide-line">
+          {list.slice(0, 5).map((o) => {
+            const x = o.recurring
+            const cat = data.categories.find((c) => c.id === x.categoryId)
+            const plus = x.kind === 'entrata'
+            return (
+              <div key={`${x.id}-${o.date}`} className="flex items-center gap-3 py-2">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-fill text-lg" aria-hidden="true">
+                  {x.kind === 'investimento' ? '📈' : x.kind === 'trasferimento' ? '🐷' : (cat?.emoji ?? '🔹')}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{x.note || cat?.name}</span>
+                  <span className="block text-[13px] text-muted">{dayLabel(o.date)}</span>
+                </span>
+                <span className={`font-semibold tabular-nums ${plus ? 'text-good-ink' : ''}`}>
+                  {plus ? '+' : '−'}
+                  {eur(x.amount)}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Nessuna scadenza nelle prossime 3 settimane. Aggiungi stipendio, affitto e abbonamenti tra i ricorrenti.</p>
+      )}
+    </Widget>
+  )
+}
+
+// ---------- patrimonio ----------
+
+export function NetWorthWidget({ data }: { data: Data }) {
+  const tot = totals(data)
+  const proj = projection(data, 12)
+  const parts = [
+    { key: 'liquidi', label: 'Conti e contanti', value: Math.max(0, tot.liquid), color: series[0] },
+    { key: 'risparmi', label: 'Risparmi', value: Math.max(0, tot.savings), color: series[2] },
+    { key: 'investimenti', label: 'Investimenti', value: Math.max(0, tot.investments), color: series[1] },
+  ].filter((x) => x.value > 0)
+  const in12 = proj[proj.length - 1].value
+  return (
+    <Widget title="Patrimonio" icon={Landmark} action={<TextLink to="/risparmi">Conti</TextLink>}>
+      <p className="text-[32px] leading-none font-bold tracking-tight tabular-nums">{r(tot.netWorth)}</p>
+      {parts.length > 0 && (
+        <div className="mt-3">
+          <AllocationBar slices={parts} />
+        </div>
+      )}
+      <p className="mt-3 text-sm text-muted">
+        Tra 12 mesi, continuando così: <strong className="text-ink tabular-nums">{r(in12)}</strong>
+      </p>
+    </Widget>
+  )
+}
+
+// ---------- investimenti ----------
+
+/** variazione di oggi in euro degli investimenti con prezzo automatico */
+export function todayChange(data: Data) {
+  let change = 0
+  for (const h of data.holdings) {
+    if (h.archived || !h.symbol || h.quantity === undefined || h.priceChange === undefined) continue
+    change += h.currentValue - h.currentValue / (1 + h.priceChange)
+  }
+  return Math.round(change)
+}
+
+export function PortfolioWidget({ data }: { data: Data }) {
+  const p = portfolio(data)
+  const day = todayChange(data)
+  return (
+    <Widget title="Investimenti" icon={TrendingUp} action={<TextLink to="/investimenti">Apri</TextLink>}>
+      {p.list.length ? (
+        <>
+          <p className="text-[32px] leading-none font-bold tracking-tight tabular-nums">{r(p.value)}</p>
+          <p className="mt-1.5 flex flex-wrap gap-x-3 text-sm">
+            <Change value={p.gain}>
+              {eur(p.gain, { round: true, sign: true })} ({pct(p.gainPct, 1)}) in totale
+            </Change>
+            {day !== 0 && <Change value={day}>{eur(day, { round: true, sign: true })} oggi</Change>}
+          </p>
+          <div className="mt-3 divide-y divide-line">
+            {[...p.list]
+              .sort((a, b) => b.holding.currentValue - a.holding.currentValue)
+              .slice(0, 3)
+              .map((x) => (
+                <Link key={x.holding.id} to={`/investimenti/${x.holding.id}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="min-w-0 truncate font-semibold">{x.holding.name}</span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    {r(x.holding.currentValue)}
+                    {x.holding.priceChange !== undefined && x.holding.symbol && (
+                      <Change value={x.holding.priceChange} className="ml-2 text-xs">
+                        {pct(Math.abs(x.holding.priceChange), 2)}
+                      </Change>
+                    )}
+                  </span>
+                </Link>
+              ))}
+          </div>
+        </>
+      ) : (
+        <p className="text-sm text-muted">ETF, azioni, BTP, crypto: aggiungili e collega la quotazione, il valore si aggiorna da solo.</p>
+      )}
+    </Widget>
+  )
+}
+
+// ---------- mercati ----------
+
+/** nomi lunghi degli ETF accorciati ("iShares Core MSCI World UCITS ETF USD (Acc)" → "iShares Core MSCI World") */
+export function shortName(name: string, type = '') {
+  if (type !== 'ETF' && type !== 'MUTUALFUND') return name
+  const short = name
+    .replace(/\((Acc|Dist)\)/gi, '')
+    .replace(/\b(UCITS|ETF|USD|EUR|GBP|Acc|Accumulation|Accumulating|Dist|Distributing)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return short || name
+}
+
+export function QuoteRow({ symbol, quote, to }: { symbol: string; quote?: Quote; to?: string }) {
+  const body = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold">{quote && !quote.error ? shortName(quote.name, quote.type) : symbol}</span>
+        <span className="block truncate text-[13px] text-muted">
+          {symbol}
+          {quote?.type ? ` · ${typeLabels[quote.type] ?? quote.type}` : ''}
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        {quote && !quote.error ? (
+          <>
+            <span className="block text-[15px] font-semibold tabular-nums">{formatPrice(quote)}</span>
+            <Change value={quote.changePct} className="block text-[13px]">
+              {pct(Math.abs(quote.changePct), 2)}
+            </Change>
+          </>
+        ) : (
+          <span className="text-sm text-muted">{quote?.error ? 'non trovato' : '…'}</span>
+        )}
+      </span>
+    </>
+  )
+  return to ? (
+    <Link to={to} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-fill/60 active:bg-fill">
+      {body}
+    </Link>
+  ) : (
+    <div className="flex items-center gap-3 py-2">{body}</div>
+  )
+}
+
+export function MarketsWidget({ data }: { data: Data }) {
+  const list = data.settings.watchlist
+  const { quotes, error } = useQuotes(list)
+  return (
+    <Widget title="Mercati" icon={TrendingUp} action={<TextLink to="/investimenti#mercati">Modifica</TextLink>}>
+      {error && <p className="mb-2 text-sm text-warn-ink">{error}</p>}
+      <div className="divide-y divide-line">
+        {list.slice(0, 6).map((s) => (
+          <QuoteRow key={s} symbol={s} quote={quotes.get(s)} to={`/mercati/${encodeURIComponent(s)}`} />
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted">Fonte Yahoo Finance, ritardo fino a 15 minuti.</p>
+    </Widget>
+  )
+}
+
+// ---------- ultimi movimenti ----------
+
+export function RecentWidget({ data }: { data: Data }) {
+  return (
+    <Widget title="Ultimi movimenti" icon={ReceiptText} action={<TextLink to="/movimenti">Tutti</TextLink>}>
+      {data.transactions.length ? (
+        <div className="-mb-2">
+          {data.transactions.slice(0, 6).map((t) => (
+            <TxRow key={t.id} data={data} tx={t} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Ancora niente. Tocca + per registrare la prima spesa: basta scrivere «pizza 12 €».</p>
+      )}
+    </Widget>
+  )
+}

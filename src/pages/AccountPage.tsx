@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router'
 import { Pencil } from 'lucide-react'
 import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { ProgressRing } from '../components/Stories'
+import { ProgressRing } from '../components/ProgressRing'
 import { TxRow } from '../components/TxRow'
 import { Button, ButtonLink, Card, MoneyField, SectionTitle, Stat } from '../components/ui'
 import { db } from '../lib/db'
@@ -20,7 +20,7 @@ export function AccountPage() {
   const [real, setReal] = useState('')
   if (!data) return <Splash />
   const a = data.accounts.find((x) => x.id === id)
-  if (!a) return <Navigate to="/profilo" replace />
+  if (!a) return <Navigate to="/risparmi" replace />
   const balance = balances(data).get(a.id) ?? 0
   const txs = data.transactions.filter((t) => t.accountId === a.id || t.toAccountId === a.id)
   const isPot = a.kind === 'salvadanaio'
@@ -37,7 +37,7 @@ export function AccountPage() {
   return (
     <Screen
       title={a.name}
-      back="/profilo"
+      back="/risparmi"
       right={
         <HeaderLink to={`/conti/${a.id}/modifica`} label="Modifica">
           <Pencil className="size-5" strokeWidth={1.8} />

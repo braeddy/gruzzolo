@@ -61,9 +61,11 @@ export function TransactionsPage() {
   }
 
   return (
-    <Screen title="Movimenti" leftTitle>
+    <Screen wide title="Movimenti">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6">
+      <div className="rounded-2xl border border-line bg-white p-3 shadow-card lg:sticky lg:top-20">
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-10 place-items-center rounded-full active:bg-fill">
+        <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-10 place-items-center rounded-full hover:bg-fill active:bg-fill">
           <ChevronLeft className="size-6" />
         </button>
         <p className="text-[17px] font-bold capitalize">{monthLabel(month)}</p>
@@ -72,7 +74,7 @@ export function TransactionsPage() {
           onClick={() => setMonth(shiftMonth(month, 1))}
           disabled={month >= current}
           aria-label="Mese successivo"
-          className="grid size-10 place-items-center rounded-full active:bg-fill disabled:opacity-30"
+          className="grid size-10 place-items-center rounded-full hover:bg-fill active:bg-fill disabled:opacity-30"
         >
           <ChevronRight className="size-6" />
         </button>
@@ -84,11 +86,11 @@ export function TransactionsPage() {
         <Stat label="Saldo" value={eur(totalsM.income - totalsM.expense, { round: true, sign: true })} />
       </div>
 
-      {/* schede con icone, come la griglia/reel del profilo Instagram */}
-      <div className="-mx-4 mt-4 flex border-b border-line" role="tablist">
+      {/* elenco o grafici: sul computer i grafici stanno sempre qui a sinistra */}
+      <div className="mt-4 flex gap-1 rounded-xl bg-fill p-1 lg:hidden" role="tablist">
         {(
           [
-            ['lista', List, 'Lista'],
+            ['lista', List, 'Elenco'],
             ['analisi', ChartColumn, 'Analisi'],
           ] as const
         ).map(([v, Icon, label]) => (
@@ -97,18 +99,30 @@ export function TransactionsPage() {
             type="button"
             role="tab"
             aria-selected={view === v}
-            aria-label={label}
             onClick={() => setView(v)}
-            className={`flex h-11 flex-1 items-center justify-center border-b-2 ${view === v ? 'border-ink text-ink' : 'border-transparent text-muted'}`}
+            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${view === v ? 'bg-white shadow-sm' : 'text-muted'}`}
           >
-            <Icon className="size-6" strokeWidth={view === v ? 2.2 : 1.6} />
+            <Icon className="size-4" aria-hidden="true" />
+            {label}
           </button>
         ))}
       </div>
+      <div className="hidden lg:block">
+        <Analysis
+          data={data}
+          month={month}
+          onCategory={(id) => {
+            setCategoryId(id)
+            setFilter('uscita')
+          }}
+        />
+      </div>
+      </div>
 
-      {view === 'lista' ? (
+      <div className={view === 'lista' ? '' : 'hidden lg:block'}>
+
         <>
-          <div className="relative mt-3">
+          <div className="relative mt-4 lg:mt-0">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input
               type="search"
@@ -116,7 +130,7 @@ export function TransactionsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cerca in tutti i mesi"
               aria-label="Cerca movimenti"
-              className="h-10 w-full rounded-xl bg-fill pr-3 pl-9 text-base outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-base outline-none focus:border-brand"
             />
           </div>
           <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
@@ -140,29 +154,35 @@ export function TransactionsPage() {
               const dayTotal = g.items.reduce((s, t) => s + (t.kind === 'uscita' ? -t.amount : t.kind === 'entrata' ? t.amount : 0), 0)
               return (
                 <section key={g.day} className="mt-4">
-                  <h2 className="flex justify-between text-[13px] font-semibold text-muted">
+                  <h2 className="flex justify-between px-1 pb-1.5 text-[13px] font-semibold text-muted">
                     <span>{dayLabel(g.day)}</span>
                     {dayTotal !== 0 && <span className="tabular-nums">{eur(dayTotal, { sign: true })}</span>}
                   </h2>
-                  {g.items.map((t) => (
-                    <TxRow key={t.id} data={data} tx={t} />
-                  ))}
+                  <div className="rounded-2xl border border-line bg-white px-4 py-1 shadow-card">
+                    {g.items.map((t) => (
+                      <TxRow key={t.id} data={data} tx={t} />
+                    ))}
+                  </div>
                 </section>
               )
             })
           )}
         </>
-      ) : (
-        <Analysis
-          data={data}
-          month={month}
-          onCategory={(id) => {
-            setCategoryId(id)
-            setFilter('uscita')
-            setView('lista')
-          }}
-        />
+      </div>
+      {view === 'analisi' && (
+        <div className="lg:hidden">
+          <Analysis
+            data={data}
+            month={month}
+            onCategory={(id) => {
+              setCategoryId(id)
+              setFilter('uscita')
+              setView('lista')
+            }}
+          />
+        </div>
       )}
+      </div>
     </Screen>
   )
 }

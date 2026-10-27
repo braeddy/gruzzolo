@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { MessageCircle } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
@@ -16,8 +16,10 @@ import { useData } from '../lib/useData'
 
 export function AffordPage() {
   const data = useData()
-  const [item, setItem] = useState('')
-  const [price, setPrice] = useState('')
+  const [params] = useSearchParams()
+  // arrivando dal riquadro della Home cosa e prezzo sono già scritti
+  const [item, setItem] = useState(params.get('cosa') ?? '')
+  const [price, setPrice] = useState(params.get('prezzo') ?? '')
   const [pay, setPay] = useState<'subito' | 'rate'>('subito')
   const [months, setMonths] = useState('12')
   const [need, setNeed] = useState<Need>('desiderio')
@@ -85,7 +87,7 @@ export function AffordPage() {
     : ''
 
   return (
-    <Screen title="Posso permettermelo?" back="/">
+    <Screen title="Posso permettermelo?" back="/consulente">
       {result ? (
         <div className="space-y-4">
           <div className="text-center">

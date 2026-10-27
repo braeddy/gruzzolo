@@ -1,11 +1,24 @@
-// Pubblicazione su Cloudflare: solo file statici (la cartella dist creata da `npm run build`)
+// Pubblicazione su Cloudflare (piano gratuito): l'app (cartella dist creata da `npm run build`)
+// più un piccolo server in worker/index.ts per sincronizzazione cifrata e prezzi degli investimenti.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gruzzolo",
   "compatibility_date": "2026-10-23",
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
-    // indirizzi come /profilo aprono comunque l'app, che poi mostra la pagina giusta
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    // indirizzi come /movimenti aprono comunque l'app, che poi mostra la pagina giusta
+    "not_found_handling": "single-page-application",
+    // solo /api/... passa dal server, il resto sono file statici
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gruzzolo",
+      "database_id": "f1ce716c-a339-4356-8c1f-9287dcb39624",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

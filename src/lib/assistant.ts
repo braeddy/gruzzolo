@@ -23,6 +23,8 @@ import {
 } from './finance'
 import { accountKinds, holdingKinds, savingMethods, verdicts } from './labels'
 import { createAccount, saveTransaction } from './ops'
+import { insights, txContext } from './insights'
+import { fetchQuotes, formatPrice, priceEur, searchSymbols, typeLabels } from './markets'
 
 // Tutto quello che l'AI sa di te e tutto quello che può fare.
 
@@ -103,8 +105,16 @@ export function snapshot(d: Data) {
     lines.push('', `INVESTIMENTI: valore ${e(port.value)}, versati ${e(port.invested)}, guadagno ${e(port.gain)}`)
     for (const x of port.list)
       lines.push(
-        `- ${x.holding.name}${x.holding.ticker ? ` (${x.holding.ticker})` : ''}, ${holdingKinds[x.holding.kind].label}: valore ${e(x.holding.currentValue)} aggiornato al ${x.holding.valueUpdatedAt}, versati ${e(x.invested)}`,
+        `- ${x.holding.name}${x.holding.symbol ? ` (${x.holding.symbol})` : x.holding.ticker ? ` (${x.holding.ticker})` : ''}, ${holdingKinds[x.holding.kind].label}: valore ${e(x.holding.currentValue)} aggiornato al ${x.holding.valueUpdatedAt}, versati ${e(x.invested)}${
+          x.holding.price ? `; ${x.holding.quantity ?? '?'} quote a ${x.holding.price.toFixed(2)} €, oggi ${((x.holding.priceChange ?? 0) * 100).toFixed(2)}%` : ''
+        }`,
       )
+  }
+
+  const signals = insights(d)
+  if (signals.length) {
+    lines.push('', 'SEGNALI CALCOLATI DALL’APP (controlli oggettivi):')
+    for (const s of signals) lines.push(`- [${s.tone === 'bad' ? 'GRAVE' : s.tone === 'warn' ? 'ATTENZIONE' : s.tone === 'good' ? 'BENE' : 'INFO'}] ${s.title}. ${s.text}`)
   }
 
   if (d.memories.length) {
@@ -125,6 +135,7 @@ const systemRules = `Sei Gruzzolo, il consulente finanziario personale dell'uten
 
 COME LAVORI
 - Usa SOLO i dati qui sotto e i risultati degli strumenti. Non inventare mai cifre: se un dato manca, dillo e chiedilo.
+- Per prezzi attuali di ETF, azioni, crypto, indici usa "quotazione" (dati Yahoo Finance, di solito 15 minuti di ritardo).
 - Per domande su spese passate usa "cerca_movimenti"; per "posso permettermi X?" usa SEMPRE "valuta_spesa" e poi commenta il verdetto; per proiezioni di investimento usa "simula".
 - Se l'utente racconta una spesa o un'entrata ("ho speso 30 € di benzina"), registrala con "aggiungi_movimento".
 - Se l'utente ti dice qualcosa di importante e duraturo su di sé (progetti, obiettivi, cambi di lavoro, preferenze, decisioni prese), salvalo con "salva_memoria" in una frase breve.
@@ -241,6 +252,14 @@ export const tools: ToolDef[] = [
         },
         required: ['nome', 'obiettivo'],
       },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'quotazione',
+      description: 'Prezzo attuale e variazione di oggi di un ETF, azione, crypto, indice o cambio. Accetta il codice (es. VWCE.DE, AAPL, BTC-EUR) o il nome.',
+      parameters: { type: 'object', properties: { cerca: { type: 'string' } }, required: ['cerca'] },
     },
   },
   {
@@ -417,6 +436,32 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<Too
       await db.budgets.put({ categoryId: c.id, monthly })
       return { result: { ok: true }, card: { type: 'info', text: `Budget ${c.emoji} ${c.name}: ${e(monthly)} al mese` } }
     }
+    case 'quotazione': {
+      const q = String(args.cerca ?? '').trim()
+      let symbol = q.toUpperCase()
+      let found = (await fetchQuotes([symbol])).get(symbol)
+      if (!found || found.error) {
+        const first = (await searchSymbols(q))[0]
+        if (!first) return { result: { errore: 'nessun titolo trovato' } }
+        symbol = first.symbol
+        found = (await fetchQuotes([symbol])).get(symbol)
+      }
+      if (!found || found.error) return { result: { errore: 'prezzo non disponibile' } }
+      const inEur = priceEur(found)
+      return {
+        result: {
+          nome: found.name,
+          codice: found.symbol,
+          tipo: typeLabels[found.type] ?? found.type,
+          borsa: found.exchange,
+          prezzo: formatPrice(found),
+          prezzo_in_euro: inEur && found.currency !== 'EUR' && found.type !== 'INDEX' ? Math.round(inEur * 100) / 100 : undefined,
+          variazione_oggi_percento: Math.round(found.changePct * 10000) / 100,
+          aggiornato: found.time,
+        },
+        card: { type: 'info', text: `${found.name}: ${formatPrice(found)} (${found.changePct >= 0 ? '+' : ''}${(found.changePct * 100).toFixed(2).replace('.', ',')}% oggi)` },
+      }
+    }
     default:
       return { result: { errore: `strumento sconosciuto ${name}` } }
   }
@@ -511,6 +556,49 @@ Rispondi come un amico esperto, franco e saggio, in massimo 120 parole:
 3) un consiglio pratico (alternativa, piano di risparmio o come farlo senza danni).`
   const reply = await chatCompletion(ai, [
     { role: 'system', content: `${systemRules}\n\n=== DATI DELL'UTENTE ===\n${snapshot(d)}` },
+    { role: 'user', content: prompt },
+  ])
+  return reply.content.trim()
+}
+
+// ---------- check-up e pareri sui movimenti ----------
+
+/** analisi complessiva dei conti: cosa va bene, cosa sistemare, azioni concrete */
+export async function checkup(ai: AiSettings) {
+  const d = await loadData()
+  const prompt = `Fammi un check-up oggettivo delle mie finanze, basato SOLO sui dati e sui SEGNALI CALCOLATI DALL'APP.
+Struttura (titoli in grassetto, frasi brevi, massimo 220 parole):
+**In una frase** – il giudizio complessivo, franco.
+**Cosa va bene** – 1-3 punti con numeri.
+**Cosa sistemare** – 1-4 punti in ordine di importanza, con numeri.
+**Da fare questo mese** – 3 azioni concrete e misurabili (es. "taglia X", "sposta 200 € nel fondo emergenza").
+Se ci sono pochi dati dillo e suggerisci cosa registrare.`
+  const reply = await chatCompletion(ai, [
+    { role: 'system', content: `${systemRules}
+
+=== DATI DELL'UTENTE ===
+${snapshot(d)}` },
+    { role: 'user', content: prompt },
+  ])
+  return reply.content.trim()
+}
+
+/** parere breve e oggettivo su un singolo movimento già registrato */
+export async function adviseOnTransaction(ai: AiSettings, txId: string) {
+  const d = await loadData()
+  const tx = d.transactions.find((t) => t.id === txId)
+  if (!tx) throw new Error('Movimento non trovato.')
+  const cat = d.categories.find((c) => c.id === tx.categoryId)
+  const facts = txContext(d, tx).map((l) => `- ${l.text}`).join('\n')
+  const prompt = `Dammi un parere oggettivo su questo movimento: ${tx.kind} di ${e(tx.amount)} il ${tx.date}, categoria ${cat?.name ?? 'nessuna'} (${cat?.group ?? ''}), nota "${tx.note}".
+Fatti calcolati dall'app:
+${facts || '- nessun confronto disponibile'}
+In massimo 80 parole: è stata una spesa sensata rispetto alla mia situazione? Se è ricorrente o si ripete spesso, quanto pesa in un anno? Un consiglio pratico per la prossima volta (alternativa più economica, budget, quando farla). Franco ma senza prediche.`
+  const reply = await chatCompletion(ai, [
+    { role: 'system', content: `${systemRules}
+
+=== DATI DELL'UTENTE ===
+${snapshot(d)}` },
     { role: 'user', content: prompt },
   ])
   return reply.content.trim()

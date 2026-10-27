@@ -13,11 +13,11 @@ type Variant = 'primary' | 'secondary' | 'brand' | 'danger'
 type Size = 'md' | 'sm'
 type Look = { variant?: Variant; size?: Size }
 
-// Pulsanti neri come quelli di Instagram/Threads; il verde è riservato ai dettagli
+// Pulsante principale verde; secondario grigio chiaro
 const variants: Record<Variant, string> = {
-  primary: 'bg-ink text-white active:bg-black',
-  secondary: 'bg-fill text-ink active:bg-fill-strong',
-  brand: 'bg-brand text-white active:bg-brand-strong',
+  primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
+  secondary: 'border border-line bg-white text-ink hover:bg-fill active:bg-fill-strong',
+  brand: 'bg-ink text-white active:bg-black',
   danger: 'bg-red-50 text-bad-ink active:bg-red-100',
 }
 
@@ -48,7 +48,7 @@ export function ButtonLink({ variant, size, className, ...props }: LinkProps & L
 // ---------- campi ----------
 
 const inputClass =
-  'h-12 w-full rounded-xl border border-line bg-field px-4 text-base outline-none transition focus:border-ink/40 focus:bg-white'
+  'h-12 w-full rounded-xl border border-line bg-field px-4 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15'
 
 function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
   return (
@@ -121,7 +121,7 @@ export function TextArea({ label, hint, className, ...props }: AreaProps) {
         id={id}
         rows={3}
         {...props}
-        className="w-full rounded-xl border border-line bg-field px-4 py-3 text-base outline-none transition focus:border-ink/40 focus:bg-white"
+        className="w-full rounded-xl border border-line bg-field px-4 py-3 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15"
       />
     </Field>
   )
@@ -143,7 +143,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
   )
 }
 
-/** scelta tra poche opzioni, come le schede di Instagram */
+/** scelta tra poche opzioni (interruttore a segmenti) */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -156,7 +156,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-fill p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-fill-strong/70 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -179,7 +179,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${active ? 'border-ink bg-ink text-white' : 'border-line bg-white active:bg-fill'}`}
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
     >
       {children}
     </button>
@@ -206,13 +206,13 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-white ${className}`}>{children}</div>
+  return <div className={`rounded-2xl border border-line bg-white shadow-card ${className}`}>{children}</div>
 }
 
 /** titolo di una sezione della pagina, con link facoltativo a destra ("Vedi tutti") */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mt-6 mb-2 flex items-baseline justify-between">
+    <div className="mt-6 mb-2 flex items-baseline justify-between px-1">
       <h2 className="text-[17px] font-bold">{children}</h2>
       {action}
     </div>
@@ -227,12 +227,12 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
   )
 }
 
-// Gruppo di righe a tutta larghezza, come nelle impostazioni di Instagram
+// Gruppo di righe dentro un riquadro bianco, con titolo piccolo sopra
 export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="-mx-4 border-b border-line py-2 last:border-b-0">
-      {title && <h2 className="px-4 pt-2 pb-1 text-[13px] font-semibold text-muted">{title}</h2>}
-      {children}
+    <section className="mb-5">
+      {title && <h2 className="px-1 pb-1.5 text-[13px] font-semibold tracking-wide text-muted uppercase">{title}</h2>}
+      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-card">{children}</div>
     </section>
   )
 }
@@ -249,7 +249,11 @@ function RowContent({ icon: Icon, children, detail, trailing }: { icon?: RowIcon
           {Icon}
         </span>
       ) : (
-        Icon && <Icon className="size-6 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+        Icon && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand" aria-hidden="true">
+            <Icon className="size-[18px]" strokeWidth={2} />
+          </span>
+        )
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{children}</span>
@@ -272,7 +276,7 @@ export function Row({ icon, children, detail, trailing }: { icon?: RowIcon; chil
 
 export function RowLink({ to, icon, children, detail, value }: { to: string; icon?: RowIcon; children: ReactNode; detail?: ReactNode; value?: ReactNode }) {
   return (
-    <Link to={to} className={`${rowClass} active:bg-black/[.04]`}>
+    <Link to={to} className={`${rowClass} hover:bg-fill/60 active:bg-fill`}>
       <RowContent
         icon={icon}
         detail={detail}
@@ -293,7 +297,7 @@ type RowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: RowIcon
 
 export function RowButton({ icon, trailing, detail, className = '', children, ...props }: RowButtonProps) {
   return (
-    <button type="button" className={`${rowClass} active:bg-black/[.04] ${className}`} {...props}>
+    <button type="button" className={`${rowClass} hover:bg-fill/60 active:bg-fill ${className}`} {...props}>
       <RowContent icon={icon} detail={detail} trailing={trailing}>
         {children}
       </RowContent>
@@ -304,7 +308,7 @@ export function RowButton({ icon, trailing, detail, className = '', children, ..
 export function Empty({ emoji, title, children }: { emoji: string; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
-      <div className="mb-3 grid size-20 place-items-center rounded-full border-2 border-ink text-4xl" aria-hidden="true">
+      <div className="mb-3 grid size-16 place-items-center rounded-2xl bg-brand-soft text-3xl" aria-hidden="true">
         {emoji}
       </div>
       <p className="text-lg font-bold">{title}</p>
@@ -328,8 +332,47 @@ export function Stat({ label, value, detail }: { label: string; value: ReactNode
   return (
     <div className="min-w-0">
       <p className="text-[12px] font-semibold tracking-wide text-muted uppercase">{label}</p>
-      <p className="truncate text-lg font-bold">{value}</p>
+      <p className="truncate text-lg font-bold tabular-nums">{value}</p>
       {detail && <p className="truncate text-[13px] text-muted">{detail}</p>}
     </div>
+  )
+}
+
+/**
+ * riquadro della Home e dei cruscotti: titolo con icona, link facoltativo a destra.
+ * break-inside-avoid: su schermi larghi i riquadri si dispongono in colonne
+ */
+export function Widget({
+  title,
+  icon: Icon,
+  action,
+  children,
+  className = '',
+}: {
+  title: ReactNode
+  icon?: LucideIcon
+  action?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-white p-4 shadow-card ${className}`}>
+      <div className="mb-3 flex items-center gap-2">
+        {Icon && <Icon className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />}
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** variazione con freccia, segno e colore (mai solo colore) */
+export function Change({ value, children, className = '' }: { value: number; children: ReactNode; className?: string }) {
+  const up = value >= 0
+  return (
+    <span className={`font-semibold tabular-nums ${up ? 'text-good-ink' : 'text-bad-ink'} ${className}`}>
+      {up ? '▲' : '▼'} {children}
+    </span>
   )
 }

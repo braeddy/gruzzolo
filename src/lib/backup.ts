@@ -1,4 +1,5 @@
 import { db, nowIso, setSetting, tableNames } from './db'
+import { getSyncState, syncNow } from './sync'
 import { today } from './dates'
 
 // Copia di sicurezza: un file .json che puoi salvare in File/iCloud e ricaricare su un altro telefono.
@@ -52,6 +53,8 @@ export async function importBackup(file: File) {
       }
     }
   })
+  // con la sincronizzazione attiva il backup diventa la versione buona anche per gli altri dispositivi
+  if (await getSyncState()) await syncNow({ replaceRemote: true })
 }
 
 export async function wipeAll() {

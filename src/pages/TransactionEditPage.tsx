@@ -4,6 +4,7 @@ import { Camera, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { Button, Chip, ErrorMessage, Segmented, SelectField, TextField } from '../components/ui'
+import { TxAdvice } from '../components/TxAdvice'
 import { providers, shrinkImage } from '../lib/ai'
 import { findCategory, mainAccount, parseWithAi } from '../lib/assistant'
 import { db, newId, nowIso, type Frequency, type Transaction, type TxKind } from '../lib/db'
@@ -28,6 +29,7 @@ export function TransactionEditPage() {
   const [categoryId, setCategoryId] = useState<string | undefined>()
   const [accountId, setAccountId] = useState(params.get('conto') ?? '')
   const [toAccountId, setToAccountId] = useState(params.get('verso') ?? '')
+  const [quantity, setQuantity] = useState('')
   const [holdingId, setHoldingId] = useState(params.get('investimento') ?? '')
   const [date, setDate] = useState(today())
   const [note, setNote] = useState('')
@@ -51,6 +53,7 @@ export function TransactionEditPage() {
       setAccountId(t.accountId)
       setToAccountId(t.toAccountId ?? '')
       setHoldingId(t.holdingId ?? '')
+      setQuantity(t.quantity ? String(t.quantity).replace('.', ',') : '')
       setDate(t.date)
       setNote(t.note)
     } else {
@@ -67,6 +70,10 @@ export function TransactionEditPage() {
   const accounts = data.accounts.filter((a) => !a.archived || a.id === accountId || a.id === toAccountId)
   const holdings = data.holdings.filter((h) => !h.archived || h.id === holdingId)
   const mode: Mode = kind === 'disinvestimento' ? 'investimento' : (kind as Mode)
+  const holding = data.holdings.find((h) => h.id === holdingId)
+  /** investimento con prezzo automatico: servono le quote */
+  const tracked = (kind === 'investimento' || kind === 'disinvestimento') && !!holding?.symbol
+  const cents = parseAmount(amount)
   const catGroup = kind === 'entrata' ? 'entrata' : 'uscita'
   const categories = data.categories.filter((c) => !c.archived && (catGroup === 'entrata' ? c.group === 'entrata' : c.group !== 'entrata'))
 
@@ -94,6 +101,9 @@ export function TransactionEditPage() {
     if (!accountId) return setError('Scegli il conto.')
     if (kind === 'trasferimento' && (!toAccountId || toAccountId === accountId)) return setError('Scegli un conto di destinazione diverso.')
     if ((kind === 'investimento' || kind === 'disinvestimento') && !holdingId) return setError('Scegli l’investimento (o crealo prima in Investimenti).')
+    const qty = quantity.trim() ? Number(quantity.trim().replace(/\./g, '').replace(',', '.')) : undefined
+    if (qty !== undefined && !(qty > 0)) return setError('Il numero di quote non è valido (es. 2 oppure 0,015).')
+    if (tracked && qty === undefined) return setError('Scrivi quante quote hai comprato o venduto: serve per calcolare il valore.')
     setBusy(true)
     const tx: Omit<Transaction, 'id' | 'createdAt'> & { id?: string } = {
       id,
@@ -102,6 +112,7 @@ export function TransactionEditPage() {
       accountId,
       toAccountId: kind === 'trasferimento' ? toAccountId : undefined,
       holdingId: kind === 'investimento' || kind === 'disinvestimento' ? holdingId : undefined,
+      quantity: tracked ? qty : undefined,
       categoryId: kind === 'uscita' || kind === 'entrata' ? (categoryId ?? findCategory(data, kind === 'entrata' ? 'Altre entrate' : 'Altro', kind)?.id) : undefined,
       date,
       note: note.trim(),
@@ -148,6 +159,7 @@ export function TransactionEditPage() {
       }
     >
       {!id && <SmartInput onParsed={applyParsed} />}
+      {id && kind === 'uscita' && <TxAdvice data={data} txId={id} />}
 
       <form onSubmit={submit} className="space-y-5">
         <Segmented<Mode>
@@ -192,7 +204,7 @@ export function TransactionEditPage() {
                   type="button"
                   onClick={() => setCategoryId(c.id)}
                   aria-pressed={categoryId === c.id}
-                  className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition ${categoryId === c.id ? 'border-ink bg-brand-soft ring-2 ring-ink' : 'border-line active:bg-fill'}`}
+                  className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition ${categoryId === c.id ? 'border-brand bg-brand-soft ring-2 ring-brand' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
                 >
                   <span className="text-2xl" aria-hidden="true">
                     {c.emoji}
@@ -223,6 +235,20 @@ export function TransactionEditPage() {
                 </option>
               ))}
             </SelectField>
+            {tracked && (
+              <TextField
+                label={kind === 'investimento' ? 'Quote comprate' : 'Quote vendute'}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                inputMode="decimal"
+                placeholder="Es. 2 oppure 0,015"
+                hint={
+                  holding?.price
+                    ? `Prezzo attuale ${holding.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €${cents ? ` → circa ${(cents / 100 / holding.price).toLocaleString('it-IT', { maximumFractionDigits: 4 })} quote` : ''}`
+                    : undefined
+                }
+              />
+            )}
           </>
         ) : null}
 

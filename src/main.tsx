@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App'
 import { ensureCategories, runRecurring } from './lib/ops'
+import { startAutoSync } from './lib/sync'
+import { startPriceUpdates } from './lib/markets'
 
 // Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
 navigator.storage?.persist?.().catch(() => {})
@@ -14,6 +16,9 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') runRecurring().catch(() => {})
   })
+  // dati uguali su telefono e PC; prezzi degli investimenti aggiornati
+  startAutoSync()
+  startPriceUpdates()
 }
 
 start()

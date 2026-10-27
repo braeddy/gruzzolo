@@ -14,8 +14,13 @@ export function AboutPage() {
       </div>
       <div className="space-y-3 text-[15px]">
         <SectionTitle>I tuoi dati</SectionTitle>
-        <p>Tutto quello che inserisci resta su questo telefono. Non ci sono account, server o collegamenti alla banca: ogni movimento lo inserisci tu (anche scrivendo una frase o fotografando lo scontrino).</p>
+        <p>Tutto quello che inserisci resta sui tuoi dispositivi. Non ci sono account né collegamenti alla banca: ogni movimento lo inserisci tu (anche scrivendo una frase o fotografando lo scontrino).</p>
+        <p>Se attivi la sincronizzazione, una copia dei dati viene salvata online già cifrata con il tuo codice di 32 caratteri: il server non può leggerla e senza codice nessuno può aprirla. Se perdi il codice lo ritrovi in Impostazioni → Sincronizzazione su un dispositivo collegato.</p>
         <p>Quando usi l’AI, i numeri che servono a risponderti (saldi, spese riassunte, obiettivi, memorie) vengono inviati al servizio che hai scelto (Google Gemini o Groq) con la tua chiave personale.</p>
+        <SectionTitle>Prezzi degli investimenti</SectionTitle>
+        <p>I prezzi di ETF, azioni, crypto e indici arrivano da Yahoo Finance attraverso il server di Gruzzolo. Sono gratuiti ma di solito hanno circa 15 minuti di ritardo sulle borse; le crypto sono quasi in tempo reale. I titoli in dollari o sterline vengono convertiti in euro al cambio del momento. Sono informazioni, non consigli di acquisto.</p>
+        <SectionTitle>Segnali e check-up</SectionTitle>
+        <p>I «Segnali sui tuoi soldi» sono controlli fissi sui tuoi numeri (ritmo di spesa, categorie fuori media, budget, fondo emergenza, soldi fermi, abbonamenti, obiettivi in ritardo, concentrazione degli investimenti). Il check-up li fa leggere all’AI, che ti dice cosa va bene, cosa sistemare e cosa fare questo mese.</p>
         <SectionTitle>Come calcolo «Puoi ancora spendere»</SectionTitle>
         <p>È quanto puoi spendere da oggi fino al giorno prima della prossima entrata (lo stipendio, se lo hai tra i ricorrenti) o fino a fine mese. Parto dai soldi su conti, carte e contanti, tolgo uscite fisse e versamenti previsti fino ad allora, una stima delle spese di tutti i giorni per i giorni che mancano e un cuscinetto del 10% delle spese mensili. Le entrate future non le conto: i soldi devono bastare finché non arrivano.</p>
         <SectionTitle>Il verdetto «Posso permettermelo?»</SectionTitle>

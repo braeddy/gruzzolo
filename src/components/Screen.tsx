@@ -1,24 +1,26 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronLeft } from 'lucide-react'
-import { Wordmark } from './Logo'
 
 type Props = {
-  /** Titolo al centro; senza titolo la barra mostra il logo scritto a sinistra */
+  /** titolo della pagina */
   title?: ReactNode
-  /** Pagina a cui tornare se questa è stata aperta direttamente (es. da un link) */
+  /** sottotitolo piccolo sotto al titolo (solo pagine principali) */
+  subtitle?: ReactNode
+  /** pagina a cui tornare: se c'è, la pagina è una "sottopagina" con freccia indietro e titolo piccolo */
   back?: string
-  /** Pulsanti a destra nella barra */
+  /** pulsanti a destra nella barra */
   right?: ReactNode
-  /** titolo a sinistra in grassetto, come il nome utente nel profilo di Instagram */
-  leftTitle?: boolean
+  /** contenuto largo (cruscotti); senza, la colonna è stretta come un modulo */
+  wide?: boolean
   children: ReactNode
 }
 
-// Struttura comune delle pagine: barra bianca in alto, stile Instagram, e contenuto
-export function Screen({ title, back, right, leftTitle, children }: Props) {
+// Struttura comune delle pagine: barra in alto (titolo grande nelle sezioni, piccolo nelle sottopagine) e contenuto
+export function Screen({ title, subtitle, back, right, wide, children }: Props) {
   const navigate = useNavigate()
   const location = useLocation()
+  const width = wide ? 'max-w-6xl' : 'max-w-2xl'
 
   function goBack() {
     // 'default' indica la prima pagina aperta: non c'è una pagina precedente dell'app
@@ -28,35 +30,34 @@ export function Screen({ title, back, right, leftTitle, children }: Props) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-black/[.06] bg-white/90 pt-safe backdrop-blur-md">
-        <div className="relative mx-auto flex h-12 max-w-xl items-center px-2">
-          {back && (
-            <button type="button" onClick={goBack} aria-label="Indietro" className={iconButtonClass}>
-              <ChevronLeft className="size-7" strokeWidth={1.8} />
-            </button>
-          )}
-          {title === undefined ? (
-            <h1 className="px-2">
-              <Wordmark className="text-[28px]" />
-            </h1>
-          ) : leftTitle ? (
-            <h1 className="truncate px-2 text-[22px] font-bold tracking-tight">{title}</h1>
+      <header className="sticky top-0 z-20 bg-canvas/90 pt-safe backdrop-blur-md">
+        <div className={`mx-auto flex min-h-14 items-center gap-1 px-2 lg:px-6 ${width}`}>
+          {back ? (
+            <>
+              <button type="button" onClick={goBack} aria-label="Indietro" className={iconButtonClass}>
+                <ChevronLeft className="size-6" strokeWidth={2} />
+              </button>
+              <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h1>
+            </>
           ) : (
-            <h1 className="pointer-events-none absolute inset-x-24 truncate text-center text-[17px] font-semibold">{title}</h1>
+            <div className="min-w-0 flex-1 px-2 pt-2 pb-1 lg:px-0 lg:pt-6">
+              <h1 className="truncate text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
+              {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
+            </div>
           )}
-          <div className="ml-auto flex items-center">{right}</div>
+          {right && <div className="flex shrink-0 items-center">{right}</div>}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 py-4">{children}</main>
+      <main className={`mx-auto w-full flex-1 px-4 pt-2 pb-6 lg:px-6 ${width}`}>{children}</main>
     </>
   )
 }
 
-export const iconButtonClass = 'relative grid size-10 place-items-center rounded-full text-ink active:bg-black/[.05]'
+export const iconButtonClass = 'relative grid size-10 place-items-center rounded-full text-ink hover:bg-black/[.05] active:bg-black/[.07]'
 
 export function HeaderLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
   return (
-    <Link to={to} aria-label={label} className={iconButtonClass}>
+    <Link to={to} aria-label={label} title={label} className={iconButtonClass}>
       {children}
     </Link>
   )
@@ -64,7 +65,7 @@ export function HeaderLink({ to, label, children }: { to: string; label: string;
 
 export function HeaderButton({ onClick, label, children }: { onClick: () => void; label: string; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className={iconButtonClass}>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={iconButtonClass}>
       {children}
     </button>
   )

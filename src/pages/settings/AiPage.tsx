@@ -118,7 +118,7 @@ export function AiPage() {
                 role="radio"
                 aria-checked={chosen === id}
                 onClick={() => setProvider(id)}
-                className={`w-full rounded-2xl border p-4 text-left ${chosen === id ? 'border-ink ring-1 ring-ink' : 'border-line'}`}
+                className={`w-full rounded-2xl border p-4 text-left ${chosen === id ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-white'}`}
               >
                 <span className="block font-bold">
                   {providers[id].label}
@@ -146,7 +146,7 @@ export function AiPage() {
             autoCapitalize="off"
             spellCheck={false}
             placeholder={chosen === 'gemini' ? 'AIza…' : 'gsk_…'}
-            hint="Resta solo su questo telefono e viene usata solo per parlare con l’AI."
+            hint="Resta sui tuoi dispositivi (con la sincronizzazione viaggia cifrata) e serve solo per parlare con l’AI."
           />
           {error && <ErrorMessage>{error}</ErrorMessage>}
           <Button onClick={connect} busy={busy} className="w-full">

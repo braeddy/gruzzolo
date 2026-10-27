@@ -23,7 +23,7 @@ export function AccountEditPage() {
   const [initial, setInitial] = useState('')
   const [target, setTarget] = useState('')
   const [deadline, setDeadline] = useState('')
-  const [isEmergency, setIsEmergency] = useState(false)
+  const [isEmergency, setIsEmergency] = useState(params.get('emergenza') === '1')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -72,11 +72,11 @@ export function AccountEditPage() {
   async function remove() {
     if (!id || !confirm('Eliminare? Se ci sono movimenti verrà solo nascosto, senza perdere lo storico.')) return
     await removeAccount(id)
-    navigate('/profilo', { replace: true })
+    navigate('/risparmi', { replace: true })
   }
 
   return (
-    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back="/profilo">
+    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back="/risparmi">
       <form onSubmit={submit} className="space-y-4">
         <SelectField
           label="Tipo"
@@ -110,7 +110,7 @@ export function AccountEditPage() {
                   type="button"
                   onClick={() => setEmoji(e)}
                   aria-pressed={emoji === e}
-                  className={`grid aspect-square place-items-center rounded-xl text-2xl ${emoji === e ? 'bg-ink/10 ring-2 ring-ink' : 'bg-fill'}`}
+                  className={`grid aspect-square place-items-center rounded-xl text-2xl ${emoji === e ? 'bg-brand-soft ring-2 ring-brand' : 'bg-fill'}`}
                 >
                   {e}
                 </button>
