@@ -5,7 +5,7 @@ import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, ButtonLink, ErrorMessage, Meter, Toggle } from '../../components/ui'
 import { proposeBudgetsWithAi } from '../../lib/assistant'
-import { proposeBudgets, type BudgetPlan, type PlanRule } from '../../lib/budgetPlan'
+import { plannedIncome, proposeBudgets, type BudgetPlan, type PlanRule } from '../../lib/budgetPlan'
 import { db, setSetting, type Category } from '../../lib/db'
 import { monthOf, today } from '../../lib/dates'
 import { categoryAverages, monthBudget, monthTotals, type Data } from '../../lib/finance'
@@ -138,6 +138,8 @@ export function BudgetsPage() {
 function GeneralBudget({ data, month }: { data: Data; month: string }) {
   const mb = monthBudget(data, month)
   const manual = data.settings.monthlyBudget
+  const income = plannedIncome(data).amount
+  const left = income - (manual ?? 0)
   return (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
       <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
@@ -145,6 +147,14 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
       <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
       {manual === null && (
         <p className="mt-2 text-sm text-muted">Finché non scrivi una cifra non c’è un budget del mese{mb.categories > 0 ? ': i limiti per categoria valgono solo per le loro voci' : ''}.</p>
+      )}
+      {manual !== null && income > 0 && (
+        // la cifra va sempre letta insieme alle entrate: è lì che si vede se è sostenibile
+        <p className={`mt-2 text-sm ${left <= 0 ? 'text-bad-ink' : left < income * 0.1 ? 'text-warn-ink' : 'text-muted'}`}>
+          {left > 0
+            ? `Con entrate di ${r(income)} ti restano ${r(left)} al mese da mettere da parte, il ${pct(left / income)}${left < income * 0.2 ? ' (il riferimento è almeno il 20%)' : ''}.`
+            : `⚠ È più di quanto entra in un mese (${r(income)}): così non resta niente da parte.`}
+        </p>
       )}
       {mb.total > 0 && (
         <div className="mt-4">

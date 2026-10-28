@@ -107,6 +107,27 @@ export function insights(d: Data): Insight[] {
       })
   }
 
+  // il budget che si è dato regge rispetto a quanto guadagna?
+  if (mb.total > 0 && typ.income > 0) {
+    const resta = typ.income - mb.total
+    if (resta <= 0)
+      out.push({
+        id: 'budget-entrate',
+        tone: 'bad',
+        title: 'Il budget del mese si mangia tutto lo stipendio',
+        text: `Hai messo un tetto di ${r(mb.total)} con entrate di ${r(typ.income)}: così non resta niente da parte. Rifai la proposta: parte dalle entrate e lascia la quota di risparmio.`,
+        to: '/impostazioni/budget',
+      })
+    else if (resta < typ.income * 0.1)
+      out.push({
+        id: 'budget-entrate',
+        tone: 'warn',
+        title: `Il budget ti lascia da parte solo il ${Math.round((resta / typ.income) * 100)}%`,
+        text: `Tetto di ${r(mb.total)} su ${r(typ.income)} di entrate: restano ${r(resta)} al mese. Il riferimento è almeno il 20%.`,
+        to: '/impostazioni/budget',
+      })
+  }
+
   // budget delle categorie
   for (const b of budgetStatus(d, month)) {
     // sforato solo se si va oltre: arrivare esattamente al limite vuol dire "finito"

@@ -12,7 +12,7 @@ import { daysBetween, today } from '../lib/dates'
 import { insights } from '../lib/insights'
 import { useData } from '../lib/useData'
 
-const ideas = ['Dove posso risparmiare questo mese?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
+const ideas = ['Quanto posso spendere al mese senza rimetterci?', 'Dove posso risparmiare questo mese?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
 
 // Il consulente: chiedi, valuta un acquisto, fai il check-up. Sotto, i segnali calcolati sui tuoi numeri.
 export function ConsultantPage() {

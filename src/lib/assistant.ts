@@ -643,6 +643,7 @@ Rispondi come un amico esperto, franco e saggio, in massimo 120 parole:
 export async function checkup(ai: AiSettings) {
   const d = await loadData()
   const prompt = `Fammi un check-up oggettivo delle mie finanze, basato SOLO sui dati e sui SEGNALI CALCOLATI DALL'APP.
+Ragiona in percentuali sulle entrate (QUOTE SULLE ENTRATE) prima che in euro: necessità max 50%, desideri max 30%, risparmio almeno 20%, casa max 30%.
 Struttura (titoli in grassetto, frasi brevi, massimo 220 parole):
 **In una frase** – il giudizio complessivo, franco.
 **Cosa va bene** – 1-3 punti con numeri.
