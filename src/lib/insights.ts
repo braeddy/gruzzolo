@@ -5,6 +5,7 @@ import {
   budgetStatus,
   emergency,
   goalStatus,
+  incomeRatios,
   monthBudget,
   monthTotals,
   monthlyEquivalent,
@@ -165,6 +166,26 @@ export function insights(d: Data): Insight[] {
       text: 'Resta poco margine per imprevisti e risparmio: valuta cosa rinegoziare (affitto, bollette, assicurazioni, telefono).',
       to: '/impostazioni/ricorrenti',
     })
+
+  // le quote delle regole classiche: necessità max 50%, casa max 30% delle entrate
+  const ratios = incomeRatios(d)
+  if (ratios.known) {
+    if (ratios.needsShare > 0.5)
+      out.push({
+        id: 'quota-necessita',
+        tone: 'warn',
+        title: `Le necessità sono il ${Math.round(ratios.needsShare * 100)}% delle entrate`,
+        text: `Casa, spesa, bollette e trasporti ti costano ${r(ratios.needs)} al mese. La regola 50/30/20 dice di stare entro metà delle entrate: sopra, il budget si rompe al primo imprevisto.`,
+        to: '/impostazioni/budget',
+      })
+    if (ratios.housingShare > 0.35)
+      out.push({
+        id: 'quota-casa',
+        tone: 'warn',
+        title: `La casa pesa il ${Math.round(ratios.housingShare * 100)}% delle entrate`,
+        text: `Tra affitto o mutuo e bollette sono ${r(ratios.housing)} al mese, sopra il 30% consigliato: è la voce che più di tutte limita quello che puoi fare.`,
+      })
+  }
 
   // fondo emergenza
   if (typ.expense > 0) {

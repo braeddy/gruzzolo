@@ -85,29 +85,40 @@ export async function chatCompletion(
   opts: { tools?: ToolDef[]; json?: boolean; signal?: AbortSignal } = {},
 ) {
   const p = providers[ai.provider]
-  let res: Response
-  try {
-    res = await fetch(`${p.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ai.apiKey}` },
-      body: JSON.stringify({
-        model: ai.model || p.defaultModel,
-        messages,
-        ...(opts.tools?.length ? { tools: opts.tools, tool_choice: 'auto' } : {}),
-        ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-        // i modelli Gemini recenti (3.6+ e 4) ignorano "temperature" e in futuro la rifiuteranno: va solo a Groq
-        ...(ai.provider === 'groq' ? { temperature: 0.4 } : {}),
-      }),
-      signal: opts.signal,
-    })
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e
-    throw new AiError('Non riesco a raggiungere l’AI: controlla la connessione a internet.')
+  const body = JSON.stringify({
+    model: ai.model || p.defaultModel,
+    messages,
+    ...(opts.tools?.length ? { tools: opts.tools, tool_choice: 'auto' } : {}),
+    ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+    // i modelli Gemini recenti (3.6+ e 4) ignorano "temperature" e in futuro la rifiuteranno: va solo a Groq
+    ...(ai.provider === 'groq' ? { temperature: 0.4 } : {}),
+  })
+  // i servizi gratuiti ogni tanto cadono o sono occupati: si riprova una volta sola, dopo un attimo
+  let res: Response | null = null
+  let lastError: AiError | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((ok) => setTimeout(ok, 1500))
+    try {
+      res = await fetch(`${p.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ai.apiKey}` },
+        body,
+        signal: opts.signal,
+      })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e
+      res = null
+      lastError = new AiError('Non riesco a raggiungere l’AI: controlla la connessione a internet.')
+      continue
+    }
+    if (res.ok) break
+    const text = await res.text().catch(() => '')
+    lastError = new AiError(friendlyError(res.status, text), res.status)
+    // ritentare ha senso solo se il problema è passeggero
+    if (res.status < 500 && res.status !== 408) throw lastError
+    res = null
   }
-  if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    throw new AiError(friendlyError(res.status, body), res.status)
-  }
+  if (!res) throw lastError ?? new AiError('L’AI non ha risposto. Riprova.')
   const data = (await res.json()) as {
     choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]
   }

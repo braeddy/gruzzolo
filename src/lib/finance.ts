@@ -451,6 +451,39 @@ export function split503020(d: Data, month: string) {
   return { income, needs, wants, saved }
 }
 
+/**
+ * Come si divide un mese tipico rispetto alle ENTRATE: sono le percentuali su cui si basano
+ * le regole classiche (necessità max 50%, desideri max 30%, risparmio almeno 20%, casa max 30%).
+ */
+export function incomeRatios(d: Data) {
+  const typ = typical(d)
+  const avg = categoryAverages(d, 3)
+  let needs = 0
+  let wants = 0
+  let housing = 0
+  for (const [id, v] of avg) {
+    const c = d.categories.find((x) => x.id === id)
+    if (!c || c.group === 'entrata') continue
+    if (c.group === 'necessita') needs += v
+    else wants += v
+    if (/casa|affitt|mutuo|bollett/i.test(c.name)) housing += v
+  }
+  const saving = typ.income - needs - wants
+  const share = (v: number) => (typ.income > 0 ? v / typ.income : 0)
+  return {
+    income: typ.income,
+    needs,
+    wants,
+    housing,
+    saving,
+    needsShare: share(needs),
+    wantsShare: share(wants),
+    housingShare: share(housing),
+    savingShare: share(saving),
+    known: typ.income > 0 && needs + wants > 0,
+  }
+}
+
 // ---------- proiezione ----------
 
 /** patrimonio mese per mese, se continui come negli ultimi mesi (investimenti a valore costante) */

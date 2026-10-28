@@ -11,6 +11,7 @@ import {
   monthBudget,
   monthlyEquivalent,
   monthTotals,
+  incomeRatios,
   occurrences,
   portfolio,
 
@@ -26,7 +27,7 @@ import {
 import { accountKinds, frequencyLabel, holdingKinds, savingMethods, verdicts } from './labels'
 import { createAccount, saveTransaction } from './ops'
 import { insights, txContext } from './insights'
-import { proposeBudgets, savingTarget, type BudgetLine, type BudgetPlan } from './budgetPlan'
+import { plannedIncome, proposeBudgets, savingTarget, type BudgetLine, type BudgetPlan } from './budgetPlan'
 import { fetchQuotes, formatPrice, priceEur, searchSymbols, typeLabels } from './markets'
 
 // Tutto quello che l'AI sa di te e tutto quello che può fare.
@@ -81,6 +82,21 @@ export function snapshot(d: Data) {
   lines.push(
     `FONDO EMERGENZA: ${e(em.fund)} = ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese (obiettivo ${em.targetMonths} mesi = ${e(em.target)})`,
   )
+
+  // le percentuali su cui ragionano le regole classiche: l'AI deve partire da queste, non dalle abitudini
+  const ratios = incomeRatios(d)
+  if (ratios.known) {
+    const p = (v: number) => `${Math.round(v * 100)}%`
+    lines.push(
+      `QUOTE SULLE ENTRATE (mese tipico): necessità ${e(ratios.needs)} = ${p(ratios.needsShare)} (limite consigliato 50%); desideri ${e(ratios.wants)} = ${p(ratios.wantsShare)} (limite 30%); risparmio ${e(ratios.saving)} = ${p(ratios.savingShare)} (minimo consigliato 20%); casa e bollette ${e(ratios.housing)} = ${p(ratios.housingShare)} (limite 30%)`,
+    )
+    const st = savingTarget(d)
+    lines.push(
+      `RISPARMIO CHE DOVREBBE METTERE DA PARTE: ${e(st.amount)} al mese (${Math.round(st.share * 100)}% delle entrate) — ${st.reason}`,
+    )
+  } else {
+    lines.push('QUOTE SULLE ENTRATE: non calcolabili, mancano le entrate o le spese registrate. Chiediglielo prima di dare cifre.')
+  }
 
   lines.push('', 'ULTIMI 6 MESI (entrate / spese / investito; categorie principali):')
   for (const m of history(d, 6)) {
@@ -149,12 +165,24 @@ const systemRules = `Sei Gruzzolo, il consulente finanziario personale dell'uten
 COME LAVORI
 - Usa SOLO i dati qui sotto e i risultati degli strumenti. Non inventare mai cifre: se un dato manca, dillo e chiedilo.
 - Per prezzi attuali di ETF, azioni, crypto, indici usa "quotazione" (dati Yahoo Finance, di solito 15 minuti di ritardo).
+- Per "quanto posso spendere al mese?", "come divido lo stipendio?", "mi fai un budget?" usa SEMPRE "proponi_budget": parte dalle entrate e applica le regole. Non inventare percentuali a mente.
 - Per domande su spese passate usa "cerca_movimenti"; per "posso permettermi X?" usa SEMPRE "valuta_spesa" e poi commenta il verdetto; per proiezioni di investimento usa "simula".
 - Se l'utente racconta una spesa o un'entrata ("ho speso 30 € di benzina"), registrala con "aggiungi_movimento".
 - Se l'utente ti dice qualcosa di importante e duraturo su di sé (progetti, obiettivi, cambi di lavoro, preferenze, decisioni prese), salvalo con "salva_memoria" in una frase breve.
 - Sii franco: se una spesa non è sostenibile dillo chiaramente, spiega perché con 1-3 numeri e proponi un piano alternativo (quanto mettere da parte, per quanti mesi, cosa tagliare).
 - Tieni conto di memorie, decisioni passate, obiettivi dei salvadanai, fondo emergenza e scadenze future.
 - Risposte brevi e leggibili sul telefono: frasi corte, al massimo qualche elenco puntato, grassetto con **testo** solo per le cifre chiave. Niente tabelle.
+
+COME RAGIONI SUI SOLDI (principi, non abitudini)
+- Parti SEMPRE dalle entrate: ogni consiglio su quanto spendere è una percentuale di quanto entra, mai una copia di quanto l'utente ha speso finora. Spendere "come al solito" non è un obiettivo.
+- Regola 50/30/20 (Elizabeth Warren): al massimo 50% delle entrate alle necessità, 30% ai desideri, almeno 20% al risparmio. Usala come riferimento e dillo quando una quota sfora.
+- "Paga prima te stesso": il risparmio si toglie appena arriva lo stipendio, non è quello che avanza a fine mese.
+- Ordine delle priorità: 1) fondo emergenza da 3 a 6 mesi di spese; 2) debiti costosi (prima quelli con l'interesse più alto); 3) obiettivi a breve; 4) investimenti a lungo termine.
+- La casa (affitto o mutuo più bollette) oltre il 30% delle entrate è il problema numero uno: tagliare i caffè non lo risolve. Le voci grosse valgono più di dieci piccole rinunce.
+- Occhio all'inflazione dello stile di vita: se le entrate salgono, la quota di risparmio deve salire con loro.
+- Costo in tempo e costo opportunità: una spesa vale anche le ore di lavoro che costa e quello che quei soldi farebbero se investiti (interesse composto).
+- Non proporre mai un budget uguale o superiore alle entrate, e non consigliare di investire se manca il fondo emergenza o ci sono debiti cari.
+- Se mancano le entrate nei dati, chiedile: senza quelle non dare cifre di budget.
 
 INVESTIMENTI (contesto italiano)
 - Priorità consigliata: fondo emergenza → eliminare debiti costosi → obiettivi a breve → investire per il lungo periodo.
@@ -178,6 +206,15 @@ export const tools: ToolDef[] = [
           tipo: { type: 'string', enum: ['uscita', 'entrata', 'trasferimento', 'investimento', 'disinvestimento'] },
         },
       },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'proponi_budget',
+      description:
+        'Calcola il budget mensile consigliato partendo dalle entrate e dalle regole (50/30/20, fondo emergenza, obiettivi). Usalo per qualsiasi domanda su quanto può spendere o risparmiare in un mese.',
+      parameters: { type: 'object', properties: {} },
     },
   },
   {
@@ -357,6 +394,32 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<Too
             nota: t.note,
           })),
         },
+      }
+    }
+    case 'proponi_budget': {
+      const plan = proposeBudgets(d)
+      return {
+        result: plan.needsIncome
+          ? { errore: 'Non conosco le entrate mensili: senza quelle non si può fare un budget. Chiedigliele.' }
+          : {
+              entrate_mensili: plan.income / 100,
+              tetto_di_spesa: plan.total / 100,
+              risparmio_che_resta: plan.saving / 100,
+              risparmio_consigliato: plan.target / 100,
+              quote_sulle_entrate: {
+                necessita: Math.round(plan.shares.needs * 100),
+                desideri: Math.round(plan.shares.wants * 100),
+                risparmio: Math.round(plan.shares.saving * 100),
+              },
+              controlli: plan.rules.map((x) => `${x.label}: ${x.detail}`),
+              per_categoria: plan.lines.map((l) => ({
+                categoria: d.categories.find((c) => c.id === l.categoryId)?.name,
+                euro: l.amount / 100,
+                di_solito: l.usual / 100,
+                motivo: l.reason,
+              })),
+              nota: plan.note,
+            },
       }
     }
     case 'riepilogo_mese': {
@@ -620,32 +683,47 @@ ${snapshot(d)}` },
 // ---------- budget mensile proposto dall'AI ----------
 
 /**
- * L'AI parte dalla proposta automatica (stessi numeri) e la ritocca guardando memorie, obiettivi e abitudini.
- * Le spese fisse restano un minimo che non può tagliare.
+ * Proposta dell'AI. Parte dalle ENTRATE e dai limiti calcolati dall'app (50/30/20, fondo emergenza,
+ * obiettivi): l'AI può spostare i soldi tra le categorie e spiegare, ma non può alzare il tetto di spesa
+ * oltre quello che le entrate permettono né scendere sotto le spese fisse. Tutto viene ricontrollato qui.
  */
 export async function proposeBudgetsWithAi(ai: AiSettings): Promise<BudgetPlan> {
   const d = await loadData()
   const auto = proposeBudgets(d)
+  if (auto.needsIncome) return auto
   const target = savingTarget(d)
+  const inc = plannedIncome(d)
+  const em = emergency(d)
   const cats = d.categories.filter((c) => !c.archived && c.group !== 'entrata')
   const byId = new Map(auto.lines.map((l) => [l.categoryId, l]))
   const table = cats
     .map((c) => {
       const l = byId.get(c.id)
-      return `- ${c.name} (${c.group === 'necessita' ? 'necessità' : 'desiderio'}): di solito ${e(l?.usual ?? 0)}, parte fissa ${e(l?.fixed ?? 0)}, proposta automatica ${e(l?.amount ?? 0)}`
+      return `- ${c.name} (${c.group === 'necessita' ? 'necessità' : 'desiderio'}): di solito ${e(l?.usual ?? 0)}, parte fissa non tagliabile ${e(l?.fixed ?? 0)}, proposta dell'app ${e(l?.amount ?? 0)}`
     })
     .join('\n')
-  const prompt = `Prepara il mio budget mensile per categoria, in modo intelligente e realistico.
-Entrate mensili tipiche: ${e(auto.income)}. Obiettivo di risparmio: ${e(target.amount)} al mese (metodo ${savingMethods[d.settings.method].label}${target.goals ? `, servono ${e(target.goals)} al mese per gli obiettivi dei salvadanai` : ''}).
-Categorie (spesa tipica degli ultimi mesi, parte fissa non tagliabile, proposta automatica dell'app):
+  // il tetto massimo assoluto: anche la proposta più generosa deve lasciare almeno il 10% da parte
+  const hardCap = Math.max(auto.total, Math.round(auto.income * 0.9))
+  const prompt = `Preparami il budget mensile partendo dalle mie ENTRATE, come farebbe un consulente, non copiando quanto spendo di solito.
+
+ENTRATE NETTE DEL MESE: ${e(auto.income)}${inc.variable ? ' (entrate variabili: ho già tolto il 10% per prudenza)' : ''}.
+RISPARMIO DA LASCIARE: ${e(target.amount)} al mese = ${Math.round(target.share * 100)}% delle entrate (${target.reason}).
+FONDO EMERGENZA: ${e(em.fund)} su ${e(em.target)} (${em.targetMonths} mesi di spese)${target.emergencyNeed ? `, servono ${e(target.emergencyNeed)} al mese per completarlo` : ''}.
+TETTO DI SPESA CHE NE RISULTA: ${e(auto.total)} al mese. Non superarlo di molto e MAI oltre ${e(hardCap)}.
+CONTROLLI GIÀ FATTI DALL'APP:
+${auto.rules.map((x) => `- ${x.label}: ${x.detail}`).join('\n')}
+
+CATEGORIE:
 ${table}
 
-Regole:
-- La parte fissa non si taglia. Le necessità restano vicine al solito.
-- Taglia soprattutto i desideri dove spendo di più, tenendo conto di memorie, segnali, decisioni passate e obiettivi.
-- Il totale deve lasciarmi almeno l'obiettivo di risparmio, se è possibile.
+Regole da rispettare:
+- Il totale deve lasciare almeno ${e(target.amount)} da parte; se proprio non è possibile spiegalo nel commento, ma non andare mai sopra ${e(hardCap)}.
+- Le necessità non superano il 50% delle entrate, i desideri il 30%.
+- La parte fissa di ogni categoria non si taglia.
+- Taglia prima i desideri più grossi e le spese ripetute (abbonamenti, ristoranti), non le briciole.
+- Tieni conto di memorie, obiettivi, segnali e decisioni passate.
 - Metti 0 alle categorie che non uso.
-Rispondi SOLO con JSON: {"budget":[{"categoria":"nome esatto della categoria","importo":euro interi,"motivo":"massimo 12 parole"}],"commento":"massimo 2 frasi, franche"}`
+Rispondi SOLO con JSON: {"budget":[{"categoria":"nome esatto della categoria","importo":euro interi,"motivo":"massimo 12 parole"}],"commento":"massimo 3 frasi franche: parti dalle entrate e di' quanto resta da parte e perché"}`
   const reply = await chatCompletion(
     ai,
     [
@@ -668,8 +746,24 @@ Rispondi SOLO con JSON: {"budget":[{"categoria":"nome esatto della categoria","i
   if (!lines.length) throw new Error('L’AI non ha dato una proposta valida: ti mostro quella automatica.')
   // le spese fisse che l'AI ha dimenticato restano comunque nel budget
   for (const l of auto.lines) if (l.fixed > 0 && !lines.some((x) => x.categoryId === l.categoryId)) lines.push(l)
-  const total = lines.reduce((s, l) => s + l.amount, 0)
-  return { ...auto, lines, total, saving: auto.income - total, note: String(parsed?.commento ?? '').slice(0, 400) || auto.note, source: 'ai' }
+
+  let total = lines.reduce((s, l) => s + l.amount, 0)
+  const fixedTotal = lines.reduce((s, l) => s + l.fixed, 0)
+  let trimmed = false
+  // se l'AI ha sforato il tetto, si riducono le cifre non fisse finché il budget torna sostenibile
+  if (total > hardCap && total > fixedTotal) {
+    const factor = Math.max(0, (hardCap - fixedTotal) / (total - fixedTotal))
+    for (const l of lines) l.amount = Math.max(l.fixed, Math.round((l.amount - l.fixed) * factor) + l.fixed)
+    total = lines.reduce((s, l) => s + l.amount, 0)
+    trimmed = true
+  }
+  lines.sort((a, b) => b.amount - a.amount)
+
+  const saving = auto.income - total
+  const commento = String(parsed?.commento ?? '').slice(0, 400)
+  const note = `${commento || auto.note}${trimmed ? ` (Ho abbassato la proposta dell’AI: superava quello che le tue entrate permettono.)` : ''}`
+  const shares = auto.income > 0 ? { ...auto.shares, saving: saving / auto.income } : auto.shares
+  return { ...auto, lines, total, saving, shares, note, source: 'ai' }
 }
 
 // ---------- inserimento rapido con l'AI ----------

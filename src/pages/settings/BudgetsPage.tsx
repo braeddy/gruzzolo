@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ChevronDown, Sparkles, Wand2 } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, ErrorMessage, Meter, Toggle } from '../../components/ui'
+import { Button, ButtonLink, ErrorMessage, Meter, Toggle } from '../../components/ui'
 import { proposeBudgetsWithAi } from '../../lib/assistant'
-import { proposeBudgets, type BudgetPlan } from '../../lib/budgetPlan'
+import { proposeBudgets, type BudgetPlan, type PlanRule } from '../../lib/budgetPlan'
 import { db, setSetting, type Category } from '../../lib/db'
 import { monthOf, today } from '../../lib/dates'
 import { categoryAverages, monthBudget, monthTotals, type Data } from '../../lib/finance'
-import { centsToInput, eur, parseAmount } from '../../lib/money'
+import { centsToInput, eur, parseAmount, pct } from '../../lib/money'
 import { useData } from '../../lib/useData'
 
 const r = (c: number) => eur(c, { round: true })
@@ -90,8 +91,9 @@ export function BudgetsPage() {
             <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-4">
               <h2 className="text-lg font-bold">Non sai quanto mettere?</h2>
               <p className="mt-1 text-base text-muted">
-                Guardo quanto spendi di solito, le spese fisse, il tuo metodo di risparmio e i tuoi obiettivi, e ti propongo una cifra. Prima di applicarla puoi
-                cambiarla.
+                Parto da quanto <strong>guadagni</strong> e applico le regole che usano i consulenti: prima il risparmio (almeno il 20%), massimo metà delle
+                entrate alle necessità e il 30% ai desideri, fondo emergenza prima di tutto. Quanto spendi di solito serve solo a dividere il resto tra le
+                categorie. Prima di applicare la proposta puoi cambiarla.
               </p>
               <div className="mt-3 grid gap-2">
                 {ai && (
@@ -105,6 +107,12 @@ export function BudgetsPage() {
                   Proposta automatica
                 </Button>
               </div>
+              {!ai && (
+                <p className="mt-2 text-sm text-muted">
+                  I conti sono gli stessi anche senza AI. Se <Link to="/impostazioni/ai" className="font-semibold text-brand-ink underline">colleghi l’AI</Link>{' '}
+                  (gratis, con una tua chiave) la proposta tiene conto anche di quello che le hai raccontato.
+                </p>
+              )}
             </section>
           </>
         )}
@@ -285,6 +293,30 @@ function BudgetInput({ categoryId, initial, label }: { categoryId: string; initi
   )
 }
 
+/** i controlli su cui si regge la proposta: entrate, risparmio, limiti 50/30/20, fondo emergenza */
+function RulesList({ rules }: { rules: PlanRule[] }) {
+  if (!rules.length) return null
+  const mark: Record<PlanRule['tone'], string> = { good: '✓', warn: '⚠', bad: '⚠', info: '•' }
+  const color: Record<PlanRule['tone'], string> = { good: 'text-good-ink', warn: 'text-warn-ink', bad: 'text-bad-ink', info: 'text-muted' }
+  return (
+    <div className="mt-4 rounded-xl bg-fill p-3">
+      <h3 className="text-base font-semibold">Su cosa mi sono basato</h3>
+      <ul className="mt-1.5 space-y-2">
+        {rules.map((x) => (
+          <li key={x.id} className="flex gap-2 text-sm">
+            <span className={`shrink-0 ${color[x.tone]}`} aria-hidden="true">
+              {mark[x.tone]}
+            </span>
+            <span>
+              <strong className="font-semibold">{x.label}.</strong> {x.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** la proposta da controllare: in grande il budget del mese, sotto come è stato calcolato */
 function PlanReview({
   data,
@@ -307,21 +339,37 @@ function PlanReview({
 }) {
   const total = plan.lines.reduce((s, l) => s + (parseAmount(draft[l.categoryId] ?? '') ?? 0), 0)
   const left = plan.income - total
+  if (plan.needsIncome)
+    return (
+      <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+        <h2 className="text-lg font-bold">Prima mi serve sapere quanto guadagni</h2>
+        <p className="mt-2 text-base">{plan.note}</p>
+        <div className="mt-4 grid gap-2">
+          <ButtonLink to="/impostazioni/profilo">Scrivi le tue entrate</ButtonLink>
+          <Button variant="secondary" onClick={onCancel}>
+            Chiudi
+          </Button>
+        </div>
+      </section>
+    )
   return (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         {plan.source === 'ai' ? <Sparkles className="size-5 text-brand" aria-hidden="true" /> : <Wand2 className="size-5 text-brand" aria-hidden="true" />}
         {plan.source === 'ai' ? 'La proposta dell’AI' : 'La proposta automatica'}
       </h2>
-      <p className="mt-2 text-base text-muted">Budget del mese</p>
+      <p className="mt-2 text-base text-muted">Entrate {r(plan.income)} al mese → budget del mese</p>
       <p className="text-[2.5rem] leading-tight font-bold tabular-nums">{r(total)}</p>
       {plan.income > 0 && (
-        <p className={`text-base ${left >= plan.target ? 'text-good-ink' : 'text-warn-ink'}`}>
-          {left >= 0 ? `Ti restano ${r(left)} da mettere da parte` : `Spenderesti ${r(-left)} più di quanto guadagni`}
-          {left >= 0 && left < plan.target ? ` (l’obiettivo era ${r(plan.target)})` : ''}
+        <p className={`text-base ${left >= plan.target * 0.95 ? 'text-good-ink' : 'text-warn-ink'}`}>
+          {left >= 0
+            ? `Ti restano ${r(left)} da mettere da parte, il ${pct(left / plan.income)} di quello che guadagni`
+            : `Spenderesti ${r(-left)} più di quanto guadagni`}
+          {left >= 0 && left < plan.target * 0.95 ? ` (l’obiettivo era ${r(plan.target)})` : ''}
         </p>
       )}
       <p className="mt-2 text-base">{plan.note}</p>
+      <RulesList rules={plan.rules} />
 
       {plan.lines.length > 0 && (
         <>
