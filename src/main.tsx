@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App'
-import { ensureCategories, runRecurring } from './lib/ops'
+import { ensureCategories, migrateMonthlyBudget, runRecurring } from './lib/ops'
+import { loadData, typical } from './lib/finance'
 import { startAutoSync } from './lib/sync'
 import { startPriceUpdates } from './lib/markets'
 import { startGroupSync } from './lib/groups'
@@ -17,6 +18,7 @@ navigator.storage?.persist?.().catch(() => {})
 async function start() {
   await ensureCategories()
   await runRecurring()
+  await migrateMonthlyBudget(typical(await loadData()).expense)
   // al ritorno nell'app (anche giorni dopo) registra stipendio, affitto, PAC... arrivati a scadenza
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') runRecurring().catch(() => {})

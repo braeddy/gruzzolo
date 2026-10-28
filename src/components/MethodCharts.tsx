@@ -3,7 +3,7 @@ import { EnvelopeBars, StackedColumns, TargetColumns, series } from './charts'
 import { ButtonLink, Meter, Segmented, Widget } from './ui'
 import { setSetting } from '../lib/db'
 import { daysInMonth, monthOf, monthShort, today } from '../lib/dates'
-import { budgetStatus, fixedByCategory, history, monthBudget, monthSaved, monthTotals, split503020, typical, type Data } from '../lib/finance'
+import { budgetStatus, envelopeTotals, fixedByCategory, history, monthBudget, monthSaved, monthTotals, split503020, typical, type Data } from '../lib/finance'
 import { eur, eurShort } from '../lib/money'
 
 // Un grafico per ogni metodo di risparmio: com'è andato questo mese e com'è andata mese per mese.
@@ -99,6 +99,7 @@ function EnvelopeCharts({ data }: { data: Data }) {
   const month = monthOf(today())
   const budgets = budgetStatus(data, month)
   const mb = monthBudget(data, month)
+  const env = envelopeTotals(data, month)
   if (!budgets.length)
     return (
       <Widget title="Le tue buste" icon={Mail}>
@@ -116,18 +117,18 @@ function EnvelopeCharts({ data }: { data: Data }) {
     const spent = budgets.reduce((s, b) => s + (t.byCategory.get(b.budget.categoryId) ?? 0), 0)
     return { label: monthShort(m.month), value: spent, detail: spent > total ? `oltre di ${r(spent - total)}` : `avanzati ${r(total - spent)}` }
   })
-  const left = Math.max(0, mb.left)
+  const left = Math.max(0, env.left)
   return (
     <>
       <Widget title="Le tue buste" icon={Mail} action={<ButtonLink to="/impostazioni/budget" size="sm" variant="secondary">Modifica</ButtonLink>}>
-        {mb.total > 0 && (
+        {env.total > 0 && (
           <p className="mb-4 rounded-xl bg-fill p-3 text-base">
-            {mb.left >= 0 ? (
+            {env.left >= 0 ? (
               <>
                 Restano <strong className="tabular-nums">{r(left)}</strong> per {mb.daysLeft} giorni: circa <strong className="tabular-nums">{r(left / mb.daysLeft)}</strong> al giorno.
               </>
             ) : (
-              <strong className="text-bad-ink">Questo mese hai speso {r(-mb.left)} più del budget.</strong>
+              <strong className="text-bad-ink">Questo mese hai speso {r(-env.left)} più di quello che c’era nelle buste.</strong>
             )}
           </p>
         )}

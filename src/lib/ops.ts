@@ -104,6 +104,17 @@ export async function runRecurring() {
   return created
 }
 
+/** passaggio al budget unico: la somma dei budget per categoria diventa il budget del mese, se copre quasi tutte le spese */
+export async function migrateMonthlyBudget(typicalExpense: number) {
+  if (await db.local.get('budget-unico')) return
+  const current = (await db.settings.get('monthlyBudget'))?.value as number | null | undefined
+  if (current == null) {
+    const sum = (await db.budgets.toArray()).reduce((s, b) => s + b.monthly, 0)
+    if (sum > 0 && typicalExpense > 0 && sum >= typicalExpense * 0.5) await db.settings.put({ key: 'monthlyBudget', value: sum })
+  }
+  await db.local.put({ key: 'budget-unico', value: true })
+}
+
 export async function ensureCategories() {
   if ((await db.categories.count()) > 0) return
   await db.categories.bulkAdd(defaultCategories.map((c) => ({ ...c, id: `cat-${c.name.toLowerCase().replace(/[^a-z]+/g, '-')}` })))

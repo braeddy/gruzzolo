@@ -4,12 +4,12 @@ import { RefreshCw, Search, TrendingUp, Wallet, X } from 'lucide-react'
 import { AllocationBar, otherColor, series } from '../components/charts'
 import { QuoteRow, todayChange } from '../components/widgets'
 import { Term } from '../components/Term'
-import { ButtonLink, Change, Empty, Notice, TextLink, Widget } from '../components/ui'
+import { Button, ButtonLink, Change, Empty, ErrorMessage, Notice, TextLink, Widget } from '../components/ui'
 import { setSetting, type HoldingKind } from '../lib/db'
 import { daysBetween, today } from '../lib/dates'
 import { portfolio, type Data } from '../lib/finance'
 import { holdingKinds } from '../lib/labels'
-import { refreshHoldingPrices, useQuotes } from '../lib/markets'
+import { refreshPrices, usePricesUpdatedAt, useQuotes } from '../lib/markets'
 import { eur, pct } from '../lib/money'
 
 /** colore fisso per tipo di investimento: il colore segue il tipo, non la posizione */
@@ -21,7 +21,9 @@ export function kindColor(kind: HoldingKind) {
 /** Patrimonio → Investimenti: i tuoi investimenti con prezzi automatici e i mercati che segui */
 export function InvestmentsView({ data }: { data: Data }) {
   const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
   const [editingList, setEditingList] = useState(false)
+  const updatedAt = usePricesUpdatedAt()
   const watch = useQuotes(data.settings.watchlist)
   const p = portfolio(data)
   const day = todayChange(data)
@@ -35,10 +37,11 @@ export function InvestmentsView({ data }: { data: Data }) {
 
   async function refresh() {
     setRefreshing(true)
+    setError('')
     try {
-      await Promise.all([refreshHoldingPrices(true), watch.refresh()])
-    } catch {
-      // l'errore dei prezzi è già mostrato nella sezione Mercati
+      await refreshPrices()
+    } catch (e) {
+      setError((e as Error).message)
     } finally {
       setRefreshing(false)
     }
@@ -52,6 +55,24 @@ export function InvestmentsView({ data }: { data: Data }) {
   }
 
   return (
+    <>
+      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-card">
+        <p className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">
+            {updatedAt ? `Prezzi aggiornati alle ${new Date(updatedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'Prezzi di oggi'}
+          </span>
+          <span className="block text-sm text-muted">Da Yahoo Finance, fino a 15 minuti di ritardo. Puoi anche tirare giù la pagina.</span>
+        </p>
+        <Button size="sm" variant="secondary" onClick={refresh} busy={refreshing} className="shrink-0">
+          {!refreshing && <RefreshCw className="size-5" aria-hidden="true" />}
+          Aggiorna
+        </Button>
+      </div>
+      {error && (
+        <div className="mb-4">
+          <ErrorMessage>{error}</ErrorMessage>
+        </div>
+      )}
       <div className="gap-4 md:columns-2">
         {p.list.length === 0 ? (
           <Widget title="I tuoi investimenti" icon={Wallet}>
@@ -65,16 +86,7 @@ export function InvestmentsView({ data }: { data: Data }) {
           </Widget>
         ) : (
           <>
-            <Widget
-              title="Valore totale"
-              icon={TrendingUp}
-              action={
-                <button type="button" onClick={refresh} className="flex min-h-11 items-center gap-1.5 text-base font-semibold text-brand">
-                  <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  Aggiorna
-                </button>
-              }
-            >
+            <Widget title="Valore totale" icon={TrendingUp}>
               <p className="text-[2.5rem] leading-none font-bold tracking-tight tabular-nums">{eur(p.value, { round: true })}</p>
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base">
                 <Change value={p.gain}>
@@ -86,7 +98,7 @@ export function InvestmentsView({ data }: { data: Data }) {
                 <AllocationBar slices={slices} />
               </div>
               <p className="mt-3 text-sm text-muted">
-                Guadagno prima delle tasse sulle <Term word="plusvalenze">plusvalenze</Term>. Prezzi da Yahoo Finance, con circa 15 minuti di ritardo.
+                Guadagno prima delle tasse sulle <Term word="plusvalenze">plusvalenze</Term>.
               </p>
             </Widget>
 
@@ -167,5 +179,6 @@ export function InvestmentsView({ data }: { data: Data }) {
           </Widget>
         </div>
       </div>
+    </>
   )
 }

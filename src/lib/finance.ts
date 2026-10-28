@@ -348,10 +348,13 @@ export function budgetStatus(d: Data, month: string) {
     .sort((a, b) => b.ratio - a.ratio)
 }
 
-/** budget totale del mese: quello scelto a mano o, se manca, la somma dei budget delle categorie */
+/**
+ * il budget del mese: una sola cifra generale per tutte le spese (0 = non impostato).
+ * I budget per categoria sono limiti a parte, solo per le loro voci: non fanno il totale.
+ */
 export function monthBudget(d: Data, month: string) {
   const categories = d.budgets.reduce((s, b) => s + b.monthly, 0)
-  const total = d.settings.monthlyBudget ?? categories
+  const total = d.settings.monthlyBudget ?? 0
   const spent = monthTotals(d, month).expense
   const days = daysInMonth(month)
   const day = month === monthOf(today()) ? Number(today().slice(8)) : days
@@ -364,8 +367,16 @@ export function monthBudget(d: Data, month: string) {
     /** quanto avresti dovuto spendere fino a oggi andando "dritto" */
     expected: Math.round((total * day) / days),
     daysLeft: days - day + 1,
-    manual: d.settings.monthlyBudget !== null,
+    manual: total > 0,
   }
+}
+
+/** metodo delle buste: quanto c'è in tutte le buste e quanto ne hai già usato (solo le categorie con una busta) */
+export function envelopeTotals(d: Data, month: string) {
+  const byCategory = monthTotals(d, month).byCategory
+  const total = d.budgets.reduce((s, b) => s + b.monthly, 0)
+  const spent = d.budgets.reduce((s, b) => s + (byCategory.get(b.categoryId) ?? 0), 0)
+  return { total, spent, left: total - spent }
 }
 
 /** spesa mensile tipica per categoria: media degli ultimi n mesi con movimenti */

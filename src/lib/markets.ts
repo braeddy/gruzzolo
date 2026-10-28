@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { db, type HoldingKind } from './db'
 import { today } from './dates'
 import { putValuation } from './ops'
@@ -32,6 +32,33 @@ export type HistoryRange = '1g' | '1m' | '6m' | '1a' | '5a'
 
 const cache = new Map<string, { quote: Quote; at: number }>()
 
+// ora dell'ultimo aggiornamento riuscito dei prezzi, per scrivere "aggiornati alle 21:49"
+let updatedAt: number | null = null
+const updateListeners = new Set<() => void>()
+function markUpdated() {
+  updatedAt = Date.now()
+  updateListeners.forEach((l) => l())
+}
+
+export function usePricesUpdatedAt() {
+  return useSyncExternalStore(
+    (l) => {
+      updateListeners.add(l)
+      return () => updateListeners.delete(l)
+    },
+    () => updatedAt,
+  )
+}
+
+const refreshEvent = 'gruzzolo-aggiorna-prezzi'
+
+/** "Aggiorna": prezzi nuovi per i tuoi investimenti e per tutti i titoli mostrati (Mercati, schede) */
+export async function refreshPrices() {
+  cache.clear()
+  await refreshHoldingPrices(true)
+  window.dispatchEvent(new Event(refreshEvent))
+}
+
 async function get<T>(path: string): Promise<T> {
   let res: Response
   try {
@@ -49,6 +76,7 @@ export async function fetchQuotes(symbols: string[], maxAgeMs = 60_000) {
   const stale = wanted.filter((s) => (cache.get(s)?.at ?? 0) < Date.now() - maxAgeMs)
   if (stale.length) {
     const { quotes } = await get<{ quotes: Quote[] }>(`/api/quote?s=${stale.map(encodeURIComponent).join(',')}`)
+    markUpdated()
     for (const q of quotes) cache.set(q.symbol, { quote: q, at: Date.now() })
     // Yahoo a volte corregge le maiuscole: teniamo anche il simbolo chiesto
     stale.forEach((s, i) => quotes[i] && cache.set(s, { quote: quotes[i], at: Date.now() }))
@@ -81,7 +109,13 @@ export function useQuotes(symbols: string[]) {
   useEffect(() => {
     load()
     const id = setInterval(() => document.visibilityState === 'visible' && load(), 60_000)
-    return () => clearInterval(id)
+    // qualcuno ha toccato "Aggiorna" (o tirato giù la pagina): ricarica subito
+    const now = () => load(true)
+    window.addEventListener(refreshEvent, now)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener(refreshEvent, now)
+    }
   }, [load])
 
   return { quotes, loading, error, refresh: () => load(true) }

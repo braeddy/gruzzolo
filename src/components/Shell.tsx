@@ -3,6 +3,8 @@ import { ArrowLeftRight, CircleAlert, Cloud, CloudOff, House, Landmark, LoaderCi
 import { Wordmark } from './Logo'
 import { useSyncState, useSyncStatus } from '../lib/sync'
 import { useGroupList } from '../lib/groups'
+import { refreshAll } from '../lib/refresh'
+import { PullToRefresh } from './PullToRefresh'
 
 // Struttura di tutte le pagine (tranne il benvenuto):
 //  - telefono: barra in basso con le 5 sezioni (icona + nome) e pulsante "Aggiungi" per un nuovo movimento
@@ -31,6 +33,8 @@ export function Shell() {
   return (
     <div className="flex min-h-dvh flex-col lg:pl-64">
       <Sidebar news={news} />
+      {/* in cima a ogni pagina: tira giù per aggiornare prezzi, sincronizzazione e gruppi */}
+      <PullToRefresh onRefresh={refreshAll} />
       <Outlet />
       {topLevel.has(pathname) && (
         <>

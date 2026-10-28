@@ -11,7 +11,7 @@ import { fullDate, shortDate } from '../lib/dates'
 import { holdingStats } from '../lib/finance'
 import { frequencyLabel, holdingKinds } from '../lib/labels'
 import { centsToInput, eur, parseAmount, pct } from '../lib/money'
-import { refreshHoldingPrices } from '../lib/markets'
+import { refreshPrices } from '../lib/markets'
 import { updateHoldingValue } from '../lib/ops'
 import { useData } from '../lib/useData'
 
@@ -72,7 +72,7 @@ export function HoldingPage() {
 
       {h.symbol ? (
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <Button size="sm" variant="secondary" onClick={() => refreshHoldingPrices(true).catch(() => {})}>
+          <Button size="sm" variant="secondary" onClick={() => refreshPrices().catch(() => {})}>
             Aggiorna
           </Button>
           <ButtonLink size="sm" to={`/nuovo?tipo=investimento&investimento=${h.id}`}>

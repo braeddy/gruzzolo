@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Bot, Brain, CalendarClock, Info, LayoutDashboard, LayoutGrid, Lock, PiggyBank, RefreshCw, SaveAll, ShieldCheck, Tags, UserRound, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { RowLink, Section, Segmented } from '../../components/ui'
+import { RowLink, Section } from '../../components/ui'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
 import { savingMethods } from '../../lib/labels'
+import { eur } from '../../lib/money'
 import { useSyncState } from '../../lib/sync'
-import { getTextSize, setTextSize, type TextSize } from '../../lib/textSize'
+import { getTextSize, setTextSize, textSizes, type TextSize } from '../../lib/textSize'
 import { useData } from '../../lib/useData'
 
 // Menu delle impostazioni: gruppi di righe con freccia, dalla più usata alla meno usata
@@ -26,19 +27,27 @@ export function SettingsPage() {
         <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-card">
           <div className="p-4">
             <p className="mb-2 text-base font-semibold">Grandezza del testo</p>
-            <Segmented<TextSize>
-              label="Grandezza del testo"
-              value={size}
-              onChange={(v) => {
-                setSize(v)
-                setTextSize(v)
-              }}
-              options={[
-                { value: 'normale', label: 'Normale' },
-                { value: 'grande', label: 'Grande' },
-                { value: 'molto-grande', label: 'Molto grande' },
-              ]}
-            />
+            {/* quattro pulsanti con una "A" sempre più grande: si capisce anche senza leggere. Misure fisse in px, così il selettore resta uguale a ogni grandezza */}
+            <div role="radiogroup" aria-label="Grandezza del testo" className="grid grid-cols-4 gap-2">
+              {textSizes.map((t, i) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={size === t.value}
+                  onClick={() => {
+                    setSize(t.value)
+                    setTextSize(t.value)
+                  }}
+                  className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center ${size === t.value ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white hover:bg-fill'}`}
+                >
+                  <span className="leading-none font-bold" style={{ fontSize: `${14 + i * 5}px` }} aria-hidden="true">
+                    A
+                  </span>
+                  <span className="text-[12px] leading-tight font-semibold">{t.label}</span>
+                </button>
+              ))}
+            </div>
             <p className="mt-2 text-sm text-muted">Vale solo su questo dispositivo.</p>
           </div>
           <RowLink to="/impostazioni/home" icon={LayoutDashboard} detail="Scegli i riquadri e il loro ordine">
@@ -61,7 +70,7 @@ export function SettingsPage() {
         <RowLink to="/impostazioni/ricorrenti" icon={CalendarClock} detail="Stipendio, affitto, abbonamenti, PAC">
           Spese e entrate fisse
         </RowLink>
-        <RowLink to="/impostazioni/budget" icon={LayoutGrid} value={data.budgets.length || undefined}>
+        <RowLink to="/impostazioni/budget" icon={LayoutGrid} value={s.monthlyBudget ? eur(s.monthlyBudget, { round: true }) : 'Da impostare'}>
           Budget del mese
         </RowLink>
         <RowLink to="/impostazioni/categorie" icon={Tags}>

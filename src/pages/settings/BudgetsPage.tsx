@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { Sparkles, Wand2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ChevronDown, Sparkles, Wand2 } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, ErrorMessage, Meter } from '../../components/ui'
+import { Button, ErrorMessage, Meter, Toggle } from '../../components/ui'
 import { proposeBudgetsWithAi } from '../../lib/assistant'
 import { proposeBudgets, type BudgetPlan } from '../../lib/budgetPlan'
 import { db, setSetting, type Category } from '../../lib/db'
@@ -13,22 +13,29 @@ import { useData } from '../../lib/useData'
 
 const r = (c: number) => eur(c, { round: true })
 
-/** budget del mese: tetto totale, budget per categoria scritti a mano o proposti (in automatico o dall'AI) */
+// Un solo budget del mese, generale: è quello che conta (barra in Home, segnali, AI).
+// I budget per categoria sono facoltativi e valgono solo per le loro voci.
+
 export function BudgetsPage() {
   const data = useData()
   const [plan, setPlan] = useState<BudgetPlan | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [withDetail, setWithDetail] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
+  const [openCategories, setOpenCategories] = useState<boolean | null>(null)
   if (!data) return <Splash />
   const month = monthOf(today())
-  const mb = monthBudget(data, month)
   const ai = data.settings.ai
+  const envelopes = data.settings.method === 'buste'
+  const showCategories = openCategories ?? (envelopes || data.budgets.length > 0)
 
   function show(p: BudgetPlan) {
     setPlan(p)
     setDraft(Object.fromEntries(p.lines.map((l) => [l.categoryId, centsToInput(l.amount)])))
+    // con il metodo delle buste il dettaglio per categoria serve (sono le buste)
+    setWithDetail(envelopes)
     setDone('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -49,32 +56,42 @@ export function BudgetsPage() {
 
   async function apply() {
     if (!plan) return
+    const lines = plan.lines.map((l) => ({ id: l.categoryId, cents: parseAmount(draft[l.categoryId] ?? '') ?? 0 }))
+    const total = lines.reduce((s, l) => s + l.cents, 0)
     await db.transaction('rw', db.budgets, db.settings, async () => {
-      for (const l of plan.lines) {
-        const cents = parseAmount(draft[l.categoryId] ?? '') ?? 0
-        if (cents > 0) await db.budgets.put({ categoryId: l.categoryId, monthly: cents })
-        else await db.budgets.delete(l.categoryId)
-      }
-      // il totale torna a essere la somma delle categorie
-      await setSetting('monthlyBudget', null)
+      await setSetting('monthlyBudget', total || null)
+      if (withDetail)
+        for (const l of lines) {
+          if (l.cents > 0) await db.budgets.put({ categoryId: l.id, monthly: l.cents })
+          else await db.budgets.delete(l.id)
+        }
     })
     setPlan(null)
-    setDone('Budget applicato: lo trovi in Home e nei segnali.')
+    setDone(`Budget del mese: ${r(total)}. Lo vedi nella barra in Home.`)
   }
 
   return (
     <Screen title="Budget del mese" back="/impostazioni">
       <div className="space-y-5">
         {plan ? (
-          <PlanReview data={data} plan={plan} draft={draft} setDraft={setDraft} onApply={apply} onCancel={() => setPlan(null)} />
+          <PlanReview
+            data={data}
+            plan={plan}
+            draft={draft}
+            setDraft={setDraft}
+            withDetail={withDetail}
+            setWithDetail={setWithDetail}
+            onApply={apply}
+            onCancel={() => setPlan(null)}
+          />
         ) : (
           <>
-            <TotalCard data={data} month={month} />
+            <GeneralBudget data={data} month={month} />
             <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-4">
-              <h2 className="text-lg font-bold">Ti preparo io il budget</h2>
+              <h2 className="text-lg font-bold">Non sai quanto mettere?</h2>
               <p className="mt-1 text-base text-muted">
-                Guardo quanto spendi di solito, le spese fisse, il tuo metodo di risparmio e i tuoi obiettivi, e ti propongo una cifra per ogni categoria. Prima di
-                applicarla puoi cambiare tutto.
+                Guardo quanto spendi di solito, le spese fisse, il tuo metodo di risparmio e i tuoi obiettivi, e ti propongo una cifra. Prima di applicarla puoi
+                cambiarla.
               </p>
               <div className="mt-3 grid gap-2">
                 {ai && (
@@ -88,7 +105,6 @@ export function BudgetsPage() {
                   Proposta automatica
                 </Button>
               </div>
-              {!ai && <p className="mt-2 text-sm text-muted">Collega l’AI in Impostazioni per una proposta che tiene conto anche di quello che le hai raccontato.</p>}
             </section>
           </>
         )}
@@ -97,57 +113,121 @@ export function BudgetsPage() {
         {done && <p className="rounded-xl bg-brand-soft p-3 text-base text-good-ink">✓ {done}</p>}
 
         {!plan && (
-          <section>
-            <h2 className="mb-1 px-1 text-lg font-bold">Per categoria</h2>
-            <p className="mb-2 px-1 text-base text-muted">Scrivi quanto vuoi spendere al massimo. Lascia vuoto per non avere limiti.</p>
-            <CategoryGroup data={data} month={month} group="necessita" title="Necessità" />
-            <CategoryGroup data={data} month={month} group="desideri" title="Desideri" />
-            {mb.categories > 0 && (
-              <p className="px-1 text-base">
-                Somma delle categorie: <strong className="tabular-nums">{r(mb.categories)}</strong> al mese
-              </p>
-            )}
-          </section>
+          <CategoryBudgets
+            data={data}
+            month={month}
+            open={showCategories}
+            onToggle={() => setOpenCategories(!showCategories)}
+            envelopes={envelopes}
+          />
         )}
       </div>
     </Screen>
   )
 }
 
-/** tetto di spesa del mese, con quanto ne hai già usato */
-function TotalCard({ data, month }: { data: Data; month: string }) {
+/** il budget generale: una sola cifra per tutte le spese del mese */
+function GeneralBudget({ data, month }: { data: Data; month: string }) {
   const mb = monthBudget(data, month)
   const manual = data.settings.monthlyBudget
   return (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
-      <h2 className="text-lg font-bold">Quanto spendere al massimo ogni mese</h2>
-      {mb.total > 0 ? (
-        <>
-          <p className="mt-1 text-[2rem] leading-tight font-bold tabular-nums">{r(mb.total)}</p>
-          <div className="mt-2">
-            <Meter ratio={mb.ratio} label="Budget del mese usato" />
-          </div>
+      <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
+      <p className="mt-1 text-base text-muted">Una sola cifra per tutte le spese del mese, comprese quelle fisse.</p>
+      <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
+      {manual === null && (
+        <p className="mt-2 text-sm text-muted">Finché non scrivi una cifra non c’è un budget del mese{mb.categories > 0 ? ': i limiti per categoria valgono solo per le loro voci' : ''}.</p>
+      )}
+      {mb.total > 0 && (
+        <div className="mt-4">
+          <Meter ratio={mb.ratio} label="Budget del mese usato" />
           <p className="mt-2 text-base">
-            Spesi <strong className="tabular-nums">{r(mb.spent)}</strong> ·{' '}
+            Spesi <strong className="tabular-nums">{r(mb.spent)}</strong> su {r(mb.total)} ·{' '}
             {mb.left >= 0 ? (
               <>
                 restano <strong className="tabular-nums">{r(mb.left)}</strong> per {mb.daysLeft} giorni
               </>
             ) : (
-              <strong className="text-bad-ink">sforato di {r(-mb.left)}</strong>
+              <strong className="text-bad-ink">⚠ oltre di {r(-mb.left)}</strong>
             )}
           </p>
-        </>
-      ) : (
-        <p className="mt-1 text-base text-muted">Nessun budget ancora: scrivi una cifra qui sotto o fatti fare una proposta.</p>
+        </div>
       )}
-      <MoneyInput
-        key={`totale-${manual ?? 'auto'}`}
-        initial={manual ?? 0}
-        label="Tetto mensile (facoltativo)"
-        hint={mb.categories > 0 ? `Se lo lasci vuoto vale la somma delle categorie (${r(mb.categories)}).` : 'Comprende spese fisse e di tutti i giorni.'}
-        onSave={(cents) => setSetting('monthlyBudget', cents || null)}
+    </section>
+  )
+}
+
+/** campo grande per il budget: si salva quando esci dal campo (o con Invio) */
+function BigMoneyInput({ initial, onSave }: { initial: number; onSave: (cents: number) => void }) {
+  const [value, setValue] = useState(initial ? centsToInput(initial) : '')
+  function save(e?: FormEvent) {
+    e?.preventDefault()
+    onSave(parseAmount(value) ?? 0)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+  return (
+    <form onSubmit={save} className="relative mt-3">
+      <input
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => onSave(parseAmount(value) ?? 0)}
+        placeholder="Es. 1.200"
+        aria-label="Budget del mese in euro"
+        className="h-16 w-full rounded-2xl border border-line bg-white pr-12 pl-4 text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
       />
+      <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
+    </form>
+  )
+}
+
+/** budget per singole categorie: facoltativi (con il metodo delle buste sono le buste) */
+function CategoryBudgets({ data, month, open, onToggle, envelopes }: { data: Data; month: string; open: boolean; onToggle: () => void; envelopes: boolean }) {
+  const mb = monthBudget(data, month)
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-4 text-left shadow-card hover:bg-fill/40"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold">Budget per categoria {data.budgets.length > 0 ? `(${data.budgets.length})` : ''}</span>
+          <span className="block text-base text-muted">
+            {envelopes
+              ? 'Con il metodo delle buste sono le tue buste.'
+              : 'Facoltativi: un limite anche per singole voci (es. ristoranti). Se non li metti conta solo il budget del mese.'}
+          </span>
+        </span>
+        <ChevronDown className={`size-6 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="mt-3">
+          <CategoryGroup data={data} month={month} group="necessita" title="Necessità" />
+          <CategoryGroup data={data} month={month} group="desideri" title="Desideri" />
+          {mb.categories > 0 && (
+            <p className="px-1 text-base">
+              Somma delle categorie: <strong className="tabular-nums">{r(mb.categories)}</strong>
+              {mb.manual && mb.categories > mb.total && (
+                <span className="block text-warn-ink">Supera il budget del mese ({r(mb.total)}): abbassa qualche categoria o alza il budget.</span>
+              )}
+            </p>
+          )}
+          {data.budgets.length > 0 && (
+            <Button
+              variant="danger"
+              size="sm"
+              className="mt-3 w-full"
+              onClick={async () => {
+                if (confirm('Togliere tutti i budget per categoria? Resta solo il budget del mese.')) await db.budgets.clear()
+              }}
+            >
+              Togli tutti i budget per categoria
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -205,33 +285,14 @@ function BudgetInput({ categoryId, initial, label }: { categoryId: string; initi
   )
 }
 
-function MoneyInput({ initial, label, hint, onSave }: { initial: number; label: string; hint: string; onSave: (cents: number) => void }) {
-  const [value, setValue] = useState(initial ? centsToInput(initial) : '')
-  return (
-    <label className="mt-4 block">
-      <span className="mb-1.5 block text-base font-semibold">{label}</span>
-      <span className="relative block">
-        <input
-          inputMode="decimal"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={() => onSave(parseAmount(value) ?? 0)}
-          placeholder="Es. 1.200"
-          className="h-12 w-full rounded-xl border border-line bg-white pr-10 pl-4 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
-        />
-        <span className="pointer-events-none absolute inset-y-0 right-4 grid place-items-center text-muted">€</span>
-      </span>
-      <span className="mt-1.5 block text-sm text-muted">{hint}</span>
-    </label>
-  )
-}
-
-/** la proposta da controllare: ogni cifra si può cambiare prima di applicarla */
+/** la proposta da controllare: in grande il budget del mese, sotto come è stato calcolato */
 function PlanReview({
   data,
   plan,
   draft,
   setDraft,
+  withDetail,
+  setWithDetail,
   onApply,
   onCancel,
 }: {
@@ -239,6 +300,8 @@ function PlanReview({
   plan: BudgetPlan
   draft: Record<string, string>
   setDraft: (d: Record<string, string>) => void
+  withDetail: boolean
+  setWithDetail: (v: boolean) => void
   onApply: () => void
   onCancel: () => void
 }) {
@@ -250,51 +313,60 @@ function PlanReview({
         {plan.source === 'ai' ? <Sparkles className="size-5 text-brand" aria-hidden="true" /> : <Wand2 className="size-5 text-brand" aria-hidden="true" />}
         {plan.source === 'ai' ? 'La proposta dell’AI' : 'La proposta automatica'}
       </h2>
-      <p className="mt-1 text-base">{plan.note}</p>
-      {plan.lines.length > 0 && (
-        <ul className="mt-3 divide-y divide-line">
-          {plan.lines.map((l) => {
-            const c = data.categories.find((x) => x.id === l.categoryId)
-            return (
-              <li key={l.categoryId} className="flex items-center gap-3 py-3">
-                <span className="text-2xl" aria-hidden="true">
-                  {c?.emoji}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-base font-semibold">{c?.name}</span>
-                  <span className="block text-sm text-muted">{l.reason}</span>
-                </span>
-                <span className="relative w-32 shrink-0">
-                  <input
-                    inputMode="decimal"
-                    value={draft[l.categoryId] ?? ''}
-                    onChange={(e) => setDraft({ ...draft, [l.categoryId]: e.target.value })}
-                    aria-label={`Budget proposto per ${c?.name}`}
-                    className="h-12 w-full rounded-xl border border-line bg-white pr-8 pl-3 text-right text-base outline-none focus:border-brand"
-                  />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-base text-muted">€</span>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <div className="mt-3 rounded-xl bg-fill p-3 text-base">
-        <p>
-          Totale: <strong className="tabular-nums">{r(total)}</strong> al mese
+      <p className="mt-2 text-base text-muted">Budget del mese</p>
+      <p className="text-[2.5rem] leading-tight font-bold tabular-nums">{r(total)}</p>
+      {plan.income > 0 && (
+        <p className={`text-base ${left >= plan.target ? 'text-good-ink' : 'text-warn-ink'}`}>
+          {left >= 0 ? `Ti restano ${r(left)} da mettere da parte` : `Spenderesti ${r(-left)} più di quanto guadagni`}
+          {left >= 0 && left < plan.target ? ` (l’obiettivo era ${r(plan.target)})` : ''}
         </p>
-        {plan.income > 0 && (
-          <p className={left >= plan.target ? 'text-good-ink' : 'text-warn-ink'}>
-            {left >= 0 ? `Ti restano ${r(left)} da mettere da parte` : `Spenderesti ${r(-left)} più di quanto guadagni`}
-            {left >= 0 && left < plan.target ? ` (l’obiettivo era ${r(plan.target)})` : ''}
-          </p>
-        )}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      )}
+      <p className="mt-2 text-base">{plan.note}</p>
+
+      {plan.lines.length > 0 && (
+        <>
+          <h3 className="mt-4 text-base font-semibold">Come l’ho calcolato (puoi cambiare le cifre)</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {plan.lines.map((l) => {
+              const c = data.categories.find((x) => x.id === l.categoryId)
+              return (
+                <li key={l.categoryId} className="flex items-center gap-3 py-3">
+                  <span className="text-2xl" aria-hidden="true">
+                    {c?.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold">{c?.name}</span>
+                    <span className="block text-sm text-muted">{l.reason}</span>
+                  </span>
+                  <span className="relative w-32 shrink-0">
+                    <input
+                      inputMode="decimal"
+                      value={draft[l.categoryId] ?? ''}
+                      onChange={(e) => setDraft({ ...draft, [l.categoryId]: e.target.value })}
+                      aria-label={`Cifra per ${c?.name}`}
+                      className="h-12 w-full rounded-xl border border-line bg-white pr-8 pl-3 text-right text-base outline-none focus:border-brand"
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-base text-muted">€</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="mt-3 rounded-xl bg-fill p-3">
+            <Toggle
+              checked={withDetail}
+              onChange={setWithDetail}
+              label="Salva anche un limite per ogni categoria"
+              hint="Facoltativo. Se lo lasci spento, conta solo il budget del mese."
+            />
+          </div>
+        </>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={onCancel}>
           Annulla
         </Button>
-        <Button onClick={onApply} disabled={!plan.lines.length}>
+        <Button onClick={onApply} disabled={!total}>
           Applica
         </Button>
       </div>
