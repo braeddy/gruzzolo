@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import { catId, data, debt, monthly, recurring, tx } from './dati'
+import { affordability, debtStatus, debtTotals, emergency, interestYear, monthTotals, simulate, totals, typical } from '../finance'
+import { monthOf, today } from '../dates'
+
+// Prove sui calcoli: se un numero cambia senza volerlo, qui si rompe subito qualcosa.
+
+describe('saldi e patrimonio', () => {
+  it('toglie le uscite e somma le entrate', () => {
+    const d = data({ transactions: [tx({ amount: 20000, date: today() }), tx({ amount: 50000, date: today(), kind: 'entrata' })] })
+    expect(totals(d).liquid).toBe(100000 - 20000 + 50000)
+  })
+
+  it('un trasferimento sposta i soldi senza cambiare il patrimonio', () => {
+    const d = data({ transactions: [tx({ amount: 30000, date: today(), kind: 'trasferimento', toAccountId: 'risparmi' })] })
+    const t = totals(d)
+    expect(t.liquid).toBe(70000)
+    expect(t.savings).toBe(30000)
+    expect(t.netWorth).toBe(100000)
+  })
+
+  it('i debiti abbassano il patrimonio netto', () => {
+    const d = data({ debts: [debt({ initialBalance: 40000 })] })
+    expect(totals(d).netWorth).toBe(60000)
+  })
+})
+
+describe('mese tipico', () => {
+  it('fa la media degli ultimi mesi chiusi, non del mese in corso', () => {
+    const d = data({
+      transactions: [
+        ...monthly(3, { amount: 120000, kind: 'entrata', categoryId: catId('Stipendio') }),
+        ...monthly(3, { amount: 60000, categoryId: catId('Spesa') }),
+        tx({ amount: 999900, date: `${monthOf(today())}-01`, categoryId: catId('Shopping') }),
+      ],
+    })
+    const t = typical(d)
+    expect(t.income).toBe(120000)
+    expect(t.expense).toBe(60000)
+    expect(t.surplus).toBe(60000)
+  })
+
+  it('senza storico usa quello che hai dichiarato nel profilo', () => {
+    const d = data({ settings: { profile: { declaredIncome: 150000, declaredExpenses: 90000 } } as never })
+    const t = typical(d)
+    expect(t.income).toBe(150000)
+    expect(t.expense).toBe(90000)
+    expect(t.source).toBe('dichiarato')
+  })
+})
+
+describe('fondo emergenza', () => {
+  it('conta i mesi di spese coperti', () => {
+    const d = data({
+      accounts: [
+        { id: 'conto', name: 'Conto', kind: 'conto', emoji: '', initialBalance: 0, order: 1, createdAt: '2020-01-01' },
+        { id: 'fondo', name: 'Fondo', kind: 'salvadanaio', emoji: '', initialBalance: 300000, order: 2, isEmergency: true, createdAt: '2020-01-01' },
+      ],
+      transactions: monthly(3, { amount: 100000, categoryId: catId('Spesa') }),
+    })
+    const em = emergency(d)
+    expect(em.fund).toBe(300000)
+    expect(em.months).toBe(3)
+    expect(em.ok).toBe(false)
+  })
+})
+
+describe('debiti', () => {
+  it('il residuo è il debito meno le rate registrate', () => {
+    const dd = debt({ id: 'd1', initialBalance: 100000, monthly: 10000 })
+    const d = data({ debts: [dd], transactions: [tx({ amount: 10000, date: today(), debtId: 'd1' }), tx({ amount: 10000, date: today(), debtId: 'd1' })] })
+    const s = debtStatus(d, dd)
+    expect(s.paid).toBe(20000)
+    expect(s.balance).toBe(80000)
+    expect(s.progress).toBeCloseTo(0.2)
+  })
+
+  it('con il tasso calcola interessi e mesi che mancano', () => {
+    const dd = debt({ id: 'd1', initialBalance: 1000000, rate: 12, monthly: 100000 })
+    const s = debtStatus(data({ debts: [dd] }), dd)
+    expect(s.monthlyInterest).toBe(10000)
+    expect(s.monthsLeft).toBe(11)
+    expect(s.stuck).toBe(false)
+  })
+
+  it('segnala la rata che non copre nemmeno gli interessi', () => {
+    const dd = debt({ id: 'd1', initialBalance: 1000000, rate: 24, monthly: 15000 })
+    const s = debtStatus(data({ debts: [dd] }), dd)
+    expect(s.stuck).toBe(true)
+    expect(s.monthsLeft).toBe(null)
+  })
+
+  it('il totale mette per primo il debito più caro', () => {
+    const caro = debt({ id: 'caro', initialBalance: 100000, rate: 15, monthly: 10000 })
+    const grosso = debt({ id: 'grosso', initialBalance: 900000, rate: 2, monthly: 20000 })
+    const t = debtTotals(data({ debts: [grosso, caro] }))
+    expect(t.balance).toBe(1000000)
+    expect(t.monthly).toBe(30000)
+    expect(t.worst?.debt.id).toBe('caro')
+  })
+})
+
+describe('interessi dei conti deposito', () => {
+  it('toglie tasse e imposta di bollo', () => {
+    const y = interestYear({
+      id: 'h',
+      name: 'Deposito',
+      kind: 'deposito',
+      initialInvested: 1000000,
+      currentValue: 1000000,
+      valueUpdatedAt: today(),
+      rate: 3,
+      createdAt: '2024-01-01',
+    })!
+    expect(y.gross).toBe(30000)
+    expect(y.tax).toBe(7800)
+    expect(y.stamp).toBe(2000)
+    expect(y.net).toBe(20200)
+  })
+
+  it('sui titoli di Stato la tassa è del 12,5%', () => {
+    const y = interestYear({
+      id: 'h',
+      name: 'BTP',
+      kind: 'titoli_stato',
+      initialInvested: 1000000,
+      currentValue: 1000000,
+      valueUpdatedAt: today(),
+      rate: 4,
+      createdAt: '2024-01-01',
+    })!
+    expect(y.tax).toBe(5000)
+  })
+})
+
+describe('posso permettermelo', () => {
+  const ricco = () =>
+    data({
+      transactions: [...monthly(3, { amount: 200000, kind: 'entrata', categoryId: catId('Stipendio') }), ...monthly(3, { amount: 80000, categoryId: catId('Spesa') })],
+      accounts: [
+        { id: 'conto', name: 'Conto', kind: 'conto', emoji: '', initialBalance: 500000, order: 1, createdAt: '2020-01-01' },
+        { id: 'fondo', name: 'Fondo', kind: 'salvadanaio', emoji: '', initialBalance: 800000, order: 2, isEmergency: true, createdAt: '2020-01-01' },
+      ],
+    })
+
+  it('dice di sì a una spesa piccola per chi ha margine', () => {
+    expect(affordability(ricco(), { item: 'Scarpe', price: 8000, need: 'desiderio' }).verdict).toBe('si')
+  })
+
+  it('dice di no a una spesa più grande di quello che hai', () => {
+    expect(affordability(ricco(), { item: 'Auto', price: 2000000, need: 'desiderio' }).verdict).toBe('no')
+  })
+
+  it('un debito caro rende più prudente il verdetto', () => {
+    const d = { ...ricco(), debts: [debt({ id: 'd1', initialBalance: 500000, rate: 12, monthly: 20000 })] }
+    expect(affordability(d, { item: 'Scarpe', price: 8000, need: 'desiderio' }).verdict).toBe('si_ma')
+  })
+})
+
+describe('spese fisse', () => {
+  it('un ricorrente annuale pesa un dodicesimo al mese', () => {
+    const d = data({ recurring: [recurring({ amount: 120000, frequency: 'annuale', categoryId: catId('Tasse e assicurazioni') })] })
+    expect(typical(d).fixed).toBe(10000)
+  })
+})
+
+describe('simulazione', () => {
+  it('calcola interesse composto, tasse e valore in euro di oggi', () => {
+    const s = simulate({ initial: 100000, monthly: 10000, years: 10, annualRate: 5 })
+    expect(s.contributed).toBe(100000 + 10000 * 120)
+    expect(s.final).toBeGreaterThan(s.contributed)
+    expect(s.net).toBeLessThan(s.final)
+    expect(s.real).toBeLessThan(s.net)
+  })
+})
+
+describe('totali del mese', () => {
+  it('non conta trasferimenti e investimenti come spesa', () => {
+    const month = monthOf(today())
+    const d = data({
+      transactions: [
+        tx({ amount: 5000, date: `${month}-02`, categoryId: catId('Spesa') }),
+        tx({ amount: 50000, date: `${month}-03`, kind: 'trasferimento', toAccountId: 'risparmi' }),
+        tx({ amount: 20000, date: `${month}-04`, kind: 'investimento' }),
+      ],
+    })
+    const m = monthTotals(d, month)
+    expect(m.expense).toBe(5000)
+    expect(m.invested).toBe(20000)
+  })
+})

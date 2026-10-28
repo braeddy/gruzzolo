@@ -8,9 +8,12 @@ import { startAutoSync } from './lib/sync'
 import { startPriceUpdates } from './lib/markets'
 import { startGroupSync } from './lib/groups'
 import { applyTextSize } from './lib/textSize'
+import { applyTheme, watchTheme } from './lib/theme'
 
-// testo grande se scelto in Impostazioni (prima di disegnare, così non "salta")
+// testo e tema scelti in Impostazioni (prima di disegnare, così non "saltano")
 applyTextSize()
+applyTheme()
+watchTheme()
 
 // Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
 navigator.storage?.persist?.().catch(() => {})

@@ -1,5 +1,5 @@
 import type { Category } from './db'
-import { categoryAverages, emergency, fixedByCategory, goalStatus, pots, typical, type Data } from './finance'
+import { categoryAverages, debtTotals, emergency, fixedByCategory, goalStatus, pots, typical, type Data } from './finance'
 import { eur, pct } from './money'
 
 // Proposta di budget mensile: si parte SEMPRE dalle entrate, non da quanto spendi di solito.
@@ -195,7 +195,7 @@ export function proposeBudgets(d: Data): BudgetPlan {
             : `Di solito ${r(usual)}: è una necessità, la lascio com'è.`,
     }
   })
-  const needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
+  let needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
 
   // 3) il risparmio prende quello che avanza fino all'obiettivo, lasciando ai desideri almeno metà del solito
   const wants = relevant.filter((c) => c.group === 'desideri')
@@ -224,10 +224,23 @@ export function proposeBudgets(d: Data): BudgetPlan {
     }
   })
 
+  // 5) ultima regola, quella che non si viola mai: il budget non può mangiarsi tutte le entrate.
+  // Se le spese di sempre non ci stanno, si taglia anche sulle necessità variabili e lo si dice.
+  const hardFloor = [...needLines, ...wantLines].reduce((s, l) => s + l.fixed, 0)
+  const maxSpend = Math.round(income * 0.95)
+  let squeezed = false
+  const sum0 = [...needLines, ...wantLines].reduce((s, l) => s + l.amount, 0)
+  if (sum0 > maxSpend && hardFloor < maxSpend) {
+    const shrink = (maxSpend - hardFloor) / (sum0 - hardFloor)
+    for (const l of [...needLines, ...wantLines]) l.amount = Math.max(l.fixed, Math.round((l.amount - l.fixed) * shrink) + l.fixed)
+    squeezed = true
+  }
+
   const lines = [...needLines.sort((a, b) => b.amount - a.amount), ...wantLines.sort((a, b) => b.amount - a.amount)]
   const total = lines.reduce((s, l) => s + l.amount, 0)
   const saving = income - total
   const wantsTotal = wantLines.reduce((s, l) => s + l.amount, 0)
+  needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
   const housing = lines
     .filter((l) => {
       const c = d.categories.find((x) => x.id === l.categoryId)
@@ -274,6 +287,14 @@ export function proposeBudgets(d: Data): BudgetPlan {
       tone: housing / income > 0.35 ? 'warn' : 'good',
       detail: `${r(housing)} tra affitto o mutuo e bollette, il ${pct(housing / income)} delle entrate${housing / income > 0.35 ? ': è il peso che più di tutti limita quello che puoi fare.' : '.'}`,
     })
+  const dt = debtTotals(d)
+  if (dt.worst && dt.worst.debt.rate > 0)
+    rules.push({
+      id: 'debiti',
+      label: 'Debiti',
+      tone: dt.worst.debt.rate >= 8 ? 'warn' : 'info',
+      detail: `Le rate (${r(dt.monthly)} al mese) sono già dentro le spese. Quello che resta da parte conviene usarlo prima per chiudere ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%: è un guadagno sicuro di quella percentuale.`,
+    })
   if (!em.ok)
     rules.push({
       id: 'emergenza',
@@ -286,6 +307,8 @@ export function proposeBudgets(d: Data): BudgetPlan {
   let note: string
   if (!lines.length)
     note = `Con ${r(income)} di entrate il budget sarebbe ${r(income - target.amount)} al mese, ma non ho ancora abbastanza spese registrate per dividerlo tra le categorie. Registra qualche settimana e torna qui.`
+  else if (squeezed)
+    note = `Le tue spese di sempre (${r(sum0)} al mese) superano quello che entra (${r(income)}). Queste cifre sono già tagliate al minimo e lasciano solo ${r(saving)}: per stare in piedi servono scelte grosse (casa, auto, abbonamenti) o entrate più alte, non piccole rinunce.`
   else if (saving <= 0)
     note = `Guadagni ${r(income)} e le spese che non si possono tagliare ne chiedono ${r(total)}: così non resta niente da parte. Prima di tagliare i piccoli sfizi guarda le voci grosse (casa, auto, abbonamenti) o le entrate.`
   else if (!metTarget)

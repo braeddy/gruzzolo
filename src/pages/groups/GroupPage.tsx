@@ -54,7 +54,7 @@ export function GroupPage() {
           to={`/gruppi/${id}/impostazioni`}
           aria-label="Persone e impostazioni del gruppo"
           title="Persone e impostazioni"
-          className="grid size-11 place-items-center rounded-full hover:bg-black/5"
+          className="grid size-11 place-items-center rounded-full hover:bg-ink/5"
         >
           <Settings className="size-6" />
         </Link>
@@ -84,7 +84,7 @@ export function GroupPage() {
         </div>
       )}
 
-      <section className="mt-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+      <section className="mt-3 rounded-2xl border border-line bg-card p-4 shadow-card">
         <BalanceText balance={state.myBalance} big />
         {state.myBalance === 0 && <p className="mt-1 text-base text-muted">Nessuno ti deve niente e non devi niente a nessuno.</p>}
       </section>
@@ -97,7 +97,7 @@ export function GroupPage() {
       {state.transfers.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-2 px-1 text-lg font-bold">Chi deve a chi</h2>
-          <div className="divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+          <div className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
             {state.transfers.map((t) => {
               const mine = t.from === me || t.to === me
               return (
@@ -123,14 +123,14 @@ export function GroupPage() {
       <section className="mt-6">
         <h2 className="mb-2 px-1 text-lg font-bold">Spese</h2>
         {days.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line bg-white p-4 text-base text-muted">
+          <p className="rounded-2xl border border-dashed border-line bg-card p-4 text-base text-muted">
             Ancora nessuna spesa. Quando qualcuno paga qualcosa per il gruppo, segnatelo qui: tutti la vedono subito.
           </p>
         ) : (
           days.map((d) => (
             <div key={d.day} className="mb-4">
               <h3 className="px-1 pb-1.5 text-sm font-semibold text-muted">{dayLabel(d.day)}</h3>
-              <div className="divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+              <div className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
                 {d.items.map((e) => {
                   const fresh = e.item.by !== me && e.item.at > seen
                   if (e.kind === 'pagamento') {

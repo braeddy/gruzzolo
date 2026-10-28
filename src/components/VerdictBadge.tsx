@@ -2,10 +2,10 @@ import type { Verdict } from '../lib/db'
 import { verdicts } from '../lib/labels'
 
 const tones = {
-  good: 'bg-green-50 text-good-ink ring-good/30',
-  info: 'bg-sky-50 text-sky-800 ring-sky/30',
-  warn: 'bg-amber-50 text-warn-ink ring-warn/40',
-  bad: 'bg-red-50 text-bad-ink ring-bad/30',
+  good: 'bg-good-soft text-good-ink ring-good/30',
+  info: 'bg-info-soft text-info-ink ring-sky/30',
+  warn: 'bg-warn-soft text-warn-ink ring-warn/40',
+  bad: 'bg-bad-soft text-bad-ink ring-bad/30',
 }
 
 /** verdetto sempre con emoji + parole, mai solo colore */

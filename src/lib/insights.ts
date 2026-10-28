@@ -1,12 +1,14 @@
 import type { Transaction } from './db'
-import { addDays, daysInMonth, monthOf, shiftMonth, today } from './dates'
+import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth, today } from './dates'
 import {
   activeAccounts,
   budgetStatus,
+  debtTotals,
   emergency,
   goalStatus,
   incomeRatios,
   monthBudget,
+  monthSaved,
   monthTotals,
   monthlyEquivalent,
   occurrences,
@@ -17,6 +19,7 @@ import {
   typical,
   type Data,
 } from './finance'
+import { savingTarget } from './budgetPlan'
 import { eur } from './money'
 import { groupAccountId } from './groups'
 
@@ -205,6 +208,51 @@ export function insights(d: Data): Insight[] {
         tone: 'warn',
         title: `La casa pesa il ${Math.round(ratios.housingShare * 100)}% delle entrate`,
         text: `Tra affitto o mutuo e bollette sono ${r(ratios.housing)} al mese, sopra il 30% consigliato: è la voce che più di tutte limita quello che puoi fare.`,
+      })
+  }
+
+  // è arrivato lo stipendio: il momento giusto per mettere da parte, prima di spendere
+  const ms = monthSaved(d, month)
+  const pot = pots(d).find((p) => p.isEmergency) ?? pots(d)[0]
+  if (ms.payday && pot && typ.income > 0 && daysBetween(ms.payday, t) <= 5 && ms.early === 0) {
+    const target = savingTarget(d).amount
+    if (target > 0)
+      out.push({
+        id: 'paga-prima-te',
+        tone: 'info',
+        title: `È arrivato lo stipendio: metti via ${r(target)}`,
+        text: `Spostarli adesso in «${pot.name}» è l'unico modo che funziona davvero: quello che resta a fine mese non resta mai.`,
+        to: `/movimenti/nuovo?tipo=trasferimento&verso=${pot.id}&importo=${(target / 100).toFixed(2).replace('.', ',')}`,
+      })
+  }
+
+  // debiti: prima quelli cari, poi il peso delle rate
+  const dt = debtTotals(d)
+  if (dt.worst && dt.worst.debt.rate >= 8)
+    out.push({
+      id: 'debito-caro',
+      tone: 'bad',
+      title: `Debito caro: ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%`,
+      text: `Ti costa ${r(dt.worst.status.monthlyInterest)} al mese di soli interessi. Nessun investimento rende con sicurezza quanto questo debito ti toglie: chiudere prima questo è il guadagno più sicuro che hai.`,
+      to: `/debiti/${dt.worst.debt.id}`,
+    })
+  if (dt.open.some((x) => x.status.stuck))
+    out.push({
+      id: 'debito-fermo',
+      tone: 'bad',
+      title: 'Una rata non copre nemmeno gli interessi',
+      text: 'Pagando così il debito non scende mai e continua a crescere. Alza la rata o parla con chi te l’ha prestato.',
+      to: '/debiti',
+    })
+  if (typ.income > 0 && dt.monthly > 0) {
+    const share = dt.monthly / typ.income
+    if (share > 0.3)
+      out.push({
+        id: 'rate-pesanti',
+        tone: 'warn',
+        title: `Le rate sono il ${Math.round(share * 100)}% delle entrate`,
+        text: `${r(dt.monthly)} al mese di rate su ${r(typ.income)}. Sopra il 30% anche le banche smettono di prestare: prima di aggiungere rate, chiudine una.`,
+        to: '/debiti',
       })
   }
 

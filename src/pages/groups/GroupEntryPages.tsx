@@ -10,7 +10,7 @@ import { groupCategories, saveRecords, splitEqually, useGroup } from '../../lib/
 import { centsToInput, eur, parseAmount } from '../../lib/money'
 
 const bigAmount =
-  'h-16 w-full rounded-2xl border border-line bg-white px-4 text-center text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15'
+  'h-16 w-full rounded-2xl border border-line bg-card px-4 text-center text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15'
 
 /** aggiungi o modifica una spesa del gruppo */
 export function GroupExpensePage() {
@@ -152,7 +152,7 @@ export function GroupExpensePage() {
                         onChange={(e) => setCustom({ ...custom, [m]: e.target.value })}
                         inputMode="decimal"
                         placeholder="0,00"
-                        className="h-12 w-full rounded-xl border border-line bg-white pr-9 pl-3 text-right text-base outline-none focus:border-brand"
+                        className="h-12 w-full rounded-xl border border-line bg-card pr-9 pl-3 text-right text-base outline-none focus:border-brand"
                       />
                       <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-muted">€</span>
                     </span>
@@ -179,7 +179,7 @@ export function GroupExpensePage() {
                 type="button"
                 onClick={() => setCategory(c)}
                 aria-pressed={category === c}
-                className={`flex h-12 items-center gap-2 rounded-xl border px-3 text-base font-semibold ${category === c ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white hover:bg-fill'}`}
+                className={`flex h-12 items-center gap-2 rounded-xl border px-3 text-base font-semibold ${category === c ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
               >
                 <span aria-hidden="true">{groupCategories[c].emoji}</span>
                 {groupCategories[c].label}

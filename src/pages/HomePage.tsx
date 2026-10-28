@@ -5,6 +5,8 @@ import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { Button } from '../components/ui'
 import {
+  DebtsWidget,
+  MonthClosedWidget,
   GroupsWidget,
   InsightsWidget,
   MarketsWidget,
@@ -25,12 +27,14 @@ import { useData } from '../lib/useData'
 
 export const widgetLabels: Record<WidgetId, string> = {
   spendibile: 'Patrimonio e budget del mese',
+  chiusura: 'Com’è andato il mese scorso',
   segnali: 'Segnali sui tuoi soldi',
   mese: 'Questo mese',
   gruppi: 'Gruppi (se ne hai)',
   movimenti: 'Ultimi movimenti',
   scadenze: 'Prossime scadenze',
   salvadanai: 'Salvadanai',
+  debiti: 'Debiti e rate (se ne hai)',
   metodo: 'Metodo di risparmio e budget',
   investimenti: 'Investimenti',
   mercati: 'Mercati',
@@ -38,12 +42,14 @@ export const widgetLabels: Record<WidgetId, string> = {
 
 const render: Record<WidgetId, (d: Data) => ReactNode> = {
   spendibile: (d) => <SummaryWidget data={d} />,
+  chiusura: (d) => <MonthClosedWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
   mese: (d) => <MonthWidget data={d} />,
   gruppi: () => <GroupsWidget />,
   movimenti: (d) => <RecentWidget data={d} />,
   scadenze: (d) => <UpcomingWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
+  debiti: (d) => <DebtsWidget data={d} />,
   metodo: (d) => <MethodWidget data={d} />,
   investimenti: (d) => <PortfolioWidget data={d} />,
   mercati: (d) => <MarketsWidget data={d} />,
@@ -117,7 +123,7 @@ function FaceIdHint({ data }: { data: Data }) {
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
       <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
         <ScanFace className="size-6" />
       </span>
@@ -144,7 +150,7 @@ function InstallHint() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (hidden || standalone || !ios) return null
   return (
-    <div className="relative mb-4 rounded-2xl border border-line bg-white p-4 pr-12 text-base shadow-card">
+    <div className="relative mb-4 rounded-2xl border border-line bg-card p-4 pr-12 text-base shadow-card">
       <p className="font-semibold">Installa Gruzzolo sull’iPhone</p>
       <p className="mt-0.5 text-muted">
         Tocca <Share className="inline size-5 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home». Così funziona come
@@ -157,7 +163,7 @@ function InstallHint() {
           writeSetting('gruzzolo-install-visto', '1')
           setHidden(true)
         }}
-        className="absolute top-2 right-2 grid size-11 place-items-center rounded-full active:bg-black/5"
+        className="absolute top-2 right-2 grid size-11 place-items-center rounded-full active:bg-ink/5"
       >
         <X className="size-5" />
       </button>

@@ -16,9 +16,9 @@ type Look = { variant?: Variant; size?: Size }
 // Pulsante principale verde; secondario grigio chiaro
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
-  secondary: 'border border-line bg-white text-ink hover:bg-fill active:bg-fill-strong',
+  secondary: 'border border-line bg-card text-ink hover:bg-fill active:bg-fill-strong',
   brand: 'bg-ink text-white active:bg-black',
-  danger: 'bg-red-50 text-bad-ink active:bg-red-100',
+  danger: 'bg-bad-soft text-bad-ink active:bg-bad-soft',
 }
 
 const sizes: Record<Size, string> = {
@@ -137,7 +137,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-fill-strong transition peer-checked:bg-brand after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink"
+        className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-fill-strong transition peer-checked:bg-brand after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-card after:shadow after:transition peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink"
       />
     </label>
   )
@@ -164,7 +164,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-11 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
+          className={`min-h-11 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
         >
           {o.label}
         </button>
@@ -179,7 +179,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-base font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-base font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-card hover:bg-fill active:bg-fill'}`}
     >
       {children}
     </button>
@@ -190,7 +190,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
 
 export function Notice({ children, className = '', tone = 'brand' }: { children: ReactNode; className?: string; tone?: 'brand' | 'warn' }) {
   return (
-    <div className={`flex gap-3 rounded-xl p-3 text-base ${tone === 'warn' ? 'bg-amber-50' : 'bg-brand-soft'} ${className}`}>
+    <div className={`flex gap-3 rounded-xl p-3 text-base ${tone === 'warn' ? 'bg-warn-soft' : 'bg-brand-soft'} ${className}`}>
       <Info className={`mt-0.5 size-5 shrink-0 ${tone === 'warn' ? 'text-warn-ink' : 'text-brand'}`} aria-hidden="true" />
       <div className="min-w-0">{children}</div>
     </div>
@@ -199,14 +199,14 @@ export function Notice({ children, className = '', tone = 'brand' }: { children:
 
 export function ErrorMessage({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-bad-ink">
+    <p role="alert" className="rounded-xl bg-bad-soft p-3 text-base text-bad-ink">
       {children}
     </p>
   )
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-white shadow-card ${className}`}>{children}</div>
+  return <div className={`rounded-2xl border border-line bg-card shadow-card ${className}`}>{children}</div>
 }
 
 /** titolo di una sezione della pagina, con link facoltativo a destra ("Vedi tutti") */
@@ -232,7 +232,7 @@ export function Section({ title, children }: { title?: string; children: ReactNo
   return (
     <section className="mb-5">
       {title && <h2 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h2>}
-      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-card">{children}</div>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">{children}</div>
     </section>
   )
 }
@@ -357,7 +357,7 @@ export function Widget({
   className?: string
 }) {
   return (
-    <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-white p-4 shadow-card ${className}`}>
+    <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-card p-4 shadow-card ${className}`}>
       <div className="mb-3 flex items-center gap-2">
         {Icon && <Icon className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />}
         <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h2>

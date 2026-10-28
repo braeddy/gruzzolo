@@ -7,8 +7,11 @@ import { eur, eurShort } from '../lib/money'
 /** colori categorici in ordine fisso (validati per daltonismo): mai ciclati */
 export const series = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'] as const
 export const otherColor = '#898781'
-const grid = '#e1e0d9'
-const axis = '#898781'
+// griglia, assi ed etichette seguono il tema chiaro/scuro (variabili in index.css)
+const grid = 'var(--color-grid)'
+const axis = 'var(--color-axis)'
+const label = 'var(--color-label)'
+const zeroLine = 'var(--color-axis)'
 
 function niceMax(v: number) {
   if (v <= 0) return 1
@@ -166,7 +169,7 @@ export function MonthBars({ months }: { months: MonthPair[] }) {
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Entrate e uscite degli ultimi mesi">
         {[0, hi / 2, hi].map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c3c2b7' : grid} strokeWidth={1} />
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? zeroLine : grid} strokeWidth={1} />
             <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
               {eurShort(t)}
             </text>
@@ -179,7 +182,7 @@ export function MonthBars({ months }: { months: MonthPair[] }) {
               <rect x={cx - band / 2} y={pad.t} width={band} height={height - pad.t} fill={i === active ? 'rgba(0,0,0,0.04)' : 'transparent'} rx={6} />
               <path d={colPath(cx - bar / 2 - 1, mm.income)} fill={colors.income} />
               <path d={colPath(cx + bar / 2 + 1, mm.expense)} fill={colors.expense} />
-              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? '#111318' : axis} fontWeight={i === active ? 700 : 400}>
+              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? label : axis} fontWeight={i === active ? 700 : 400}>
                 {mm.label}
               </text>
             </g>
@@ -280,8 +283,8 @@ function barPath(x: number, top: number, w: number, bottom: number, roundTop: bo
 function TargetLine({ y, x1, x2, label }: { y: number; x1: number; x2: number; label: string }) {
   return (
     <g>
-      <line x1={x1} x2={x2} y1={y} y2={y} stroke="#111318" strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="4 3" />
-      <text x={x2 + 4} y={y + 3.5} fontSize={10} fill="#111318" fontWeight={600}>
+      <line x1={x1} x2={x2} y1={y} y2={y} stroke={label} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="4 3" />
+      <text x={x2 + 4} y={y + 3.5} fontSize={10} fill={label} fontWeight={600}>
         {label}
       </text>
     </g>
@@ -347,7 +350,7 @@ export function StackedColumns({
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c3c2b7' : grid} strokeWidth={1} />
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? zeroLine : grid} strokeWidth={1} />
             <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
               {t}%
             </text>
@@ -369,7 +372,7 @@ export function StackedColumns({
                 const top = y(acc) + (j < lastNonZero ? 2 : 0)
                 return <path key={j} d={barPath(cx - bar / 2, top, bar, bottom, j === lastNonZero, false)} fill={stack[j].color} />
               })}
-              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? '#111318' : axis} fontWeight={i === active ? 700 : 400}>
+              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? label : axis} fontWeight={i === active ? 700 : 400}>
                 {c.label}
               </text>
             </g>
@@ -435,7 +438,7 @@ export function TargetColumns({
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`${label}. ${columns.map((c) => `${c.label}: ${format(c.value)}`).join('; ')}`}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c3c2b7' : grid} strokeWidth={1} />
+            <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? zeroLine : grid} strokeWidth={1} />
             <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize={10} fill={axis}>
               {axisFormat(t)}
             </text>
@@ -451,7 +454,7 @@ export function TargetColumns({
                 d={up ? barPath(cx - bar / 2, y(c.value), bar, y(0), true, false) : barPath(cx - bar / 2, y(0), bar, y(c.value), false, true)}
                 fill={up ? color : negative}
               />
-              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? '#111318' : axis} fontWeight={i === active ? 700 : 400}>
+              <text x={cx} y={height - 6} textAnchor="middle" fontSize={10} fill={i === active ? label : axis} fontWeight={i === active ? 700 : 400}>
                 {c.label}
               </text>
             </g>

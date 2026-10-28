@@ -4,6 +4,7 @@ import {
   type Account,
   type Budget,
   type Category,
+  type Debt,
   type Decision,
   type GroupRow,
   type Holding,
@@ -28,6 +29,7 @@ export interface Data {
   budgets: Budget[]
   recurring: Recurring[]
   holdings: Holding[]
+  debts: Debt[]
   valuations: Valuation[]
   memories: Memory[]
   decisions: Decision[]
@@ -36,7 +38,7 @@ export interface Data {
 }
 
 export async function loadData(): Promise<Data> {
-  const [accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, groups, settings] =
+  const [accounts, transactions, categories, budgets, recurring, holdings, debts, valuations, memories, decisions, groups, settings] =
     await Promise.all([
       db.accounts.orderBy('order').toArray(),
       db.transactions.orderBy('date').reverse().toArray(),
@@ -44,13 +46,14 @@ export async function loadData(): Promise<Data> {
       db.budgets.toArray(),
       db.recurring.toArray(),
       db.holdings.toArray(),
+      db.debts.toArray(),
       db.valuations.orderBy('date').toArray(),
       db.memories.orderBy('createdAt').toArray(),
       db.decisions.orderBy('createdAt').reverse().toArray(),
       db.groups.toArray(),
       getSettings(),
     ])
-  return { accounts, transactions, categories, budgets, recurring, holdings, valuations, memories, decisions, groups, settings }
+  return { accounts, transactions, categories, budgets, recurring, holdings, debts, valuations, memories, decisions, groups, settings }
 }
 
 
@@ -113,7 +116,64 @@ export function totals(d: Data) {
     else savings += bal.get(a.id) ?? 0
   }
   const investments = d.holdings.filter((h) => !h.archived).reduce((s, h) => s + h.currentValue, 0)
-  return { liquid, savings, investments, friends, netWorth: liquid + savings + investments + friends, balances: bal }
+  // i debiti sono soldi che non sono tuoi: tolti dal patrimonio netto
+  const debt = debtTotals(d).balance
+  return { liquid, savings, investments, friends, debt, netWorth: liquid + savings + investments + friends - debt, balances: bal }
+}
+
+// ---------- debiti ----------
+
+export function activeDebts(d: Data) {
+  return d.debts.filter((x) => !x.archived)
+}
+
+/**
+ * Stato di un debito. Il residuo non è un numero salvato: è quello che dovevi all'inizio
+ * meno tutte le rate registrate, così due dispositivi sincronizzati non litigano mai.
+ * Gli interessi si calcolano sul residuo con il tasso annuo diviso 12 (come fa una banca).
+ */
+export function debtStatus(d: Data, debt: Debt) {
+  const paid = d.transactions.filter((t) => t.debtId === debt.id && t.kind === 'uscita').reduce((s, t) => s + t.amount, 0)
+  const balance = Math.max(0, debt.initialBalance - paid)
+  const i = debt.rate / 100 / 12
+  const monthlyInterest = Math.round(balance * i)
+  let monthsLeft: number | null = null
+  let totalInterest = 0
+  if (balance > 0 && debt.monthly > 0) {
+    if (i === 0) monthsLeft = Math.ceil(balance / debt.monthly)
+    else if (debt.monthly > monthlyInterest) monthsLeft = Math.ceil(-Math.log(1 - (balance * i) / debt.monthly) / Math.log(1 + i))
+    // rata troppo bassa: gli interessi se la mangiano e il debito non scende mai
+    if (monthsLeft !== null) totalInterest = Math.max(0, Math.round(debt.monthly * monthsLeft - balance))
+  }
+  return {
+    paid,
+    balance,
+    progress: debt.initialBalance > 0 ? Math.min(1, paid / debt.initialBalance) : 1,
+    monthlyInterest,
+    monthsLeft,
+    totalInterest,
+    /** la rata non copre nemmeno gli interessi: il debito cresce */
+    stuck: balance > 0 && debt.monthly > 0 && debt.monthly <= monthlyInterest,
+    done: balance <= 0,
+    freeAt: monthsLeft !== null ? shiftMonth(monthOf(today()), monthsLeft) : null,
+  }
+}
+
+export function debtTotals(d: Data) {
+  const list = activeDebts(d).map((debt) => ({ debt, status: debtStatus(d, debt) }))
+  const open = list.filter((x) => !x.status.done)
+  const balance = open.reduce((s, x) => s + x.status.balance, 0)
+  const monthly = open.reduce((s, x) => s + x.debt.monthly, 0)
+  const interest = open.reduce((s, x) => s + x.status.monthlyInterest, 0)
+  const worst = open.slice().sort((a, b) => b.debt.rate - a.debt.rate)[0] ?? null
+  return { list, open, balance, monthly, interest, worst, count: open.length }
+}
+
+/** quanto pesano le rate sulle entrate: sopra il 30% le banche stesse smettono di prestare */
+export function debtRatio(d: Data) {
+  const income = typical(d).income
+  const { monthly } = debtTotals(d)
+  return income > 0 ? monthly / income : 0
 }
 
 export function holdingStats(d: Data, h: Holding) {
@@ -125,6 +185,25 @@ export function holdingStats(d: Data, h: Holding) {
   }
   const gain = h.currentValue - invested
   return { invested, gain, gainPct: invested > 0 ? gain / invested : 0 }
+}
+
+/**
+ * Quanto rende in un anno un conto deposito o un titolo con un tasso, al netto del fisco italiano:
+ * 26% sugli interessi (12,5% sui titoli di Stato) e imposta di bollo dello 0,2% annuo sul capitale.
+ */
+export function interestYear(h: Holding) {
+  if (!h.rate) return null
+  const gross = Math.round((h.currentValue * h.rate) / 100)
+  const taxRate = h.kind === 'titoli_stato' ? 0.125 : 0.26
+  const tax = Math.round(gross * taxRate)
+  const stamp = Math.round(h.currentValue * 0.002)
+  return { gross, tax, taxRate, stamp, net: gross - tax - stamp, monthly: Math.round((gross - tax - stamp) / 12) }
+}
+
+/** tutti gli interessi attesi in un anno dai conti deposito e titoli con tasso */
+export function interestTotals(d: Data) {
+  const list = d.holdings.filter((h) => !h.archived && h.rate).map((h) => ({ holding: h, year: interestYear(h)! }))
+  return { list, net: list.reduce((s, x) => s + x.year.net, 0), gross: list.reduce((s, x) => s + x.year.gross, 0) }
 }
 
 export function portfolio(d: Data) {
@@ -491,7 +570,19 @@ export function projection(d: Data, months = 12) {
   const typ = typical(d)
   const start = totals(d).netWorth
   const now = monthOf(today())
-  return Array.from({ length: months + 1 }, (_, i) => ({ month: shiftMonth(now, i), value: start + typ.surplus * i }))
+  const dt = debtTotals(d)
+  // la parte di rata che non è interesse fa scendere il debito: non sono soldi persi, tornano nel patrimonio
+  const principal = dt.open.reduce((s, x) => s + Math.max(0, x.debt.monthly - x.status.monthlyInterest), 0)
+  let debtLeft = dt.balance
+  let value = start
+  const out = [{ month: now, value }]
+  for (let i = 1; i <= months; i++) {
+    const paid = Math.min(principal, debtLeft)
+    debtLeft -= paid
+    value += typ.surplus + paid
+    out.push({ month: shiftMonth(now, i), value: Math.round(value) })
+  }
+  return out
 }
 
 // ---------- posso permettermelo? ----------
@@ -601,6 +692,16 @@ export function affordability(d: Data, input: AffordInput): AffordResult {
     }
   }
 
+  // un debito caro cambia il conto: i soldi spesi oggi sono soldi che restano a interesse
+  const dt = debtTotals(d)
+  if (dt.worst && dt.worst.debt.rate >= 8 && need !== 'necessario') {
+    reasons.push(
+      `Hai ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%: finché c'è, ogni euro speso per un desiderio è un euro che non chiude un debito che ti costa ${fmt(dt.worst.status.monthlyInterest)} al mese.`,
+    )
+    if (verdict === 'si') verdict = 'si_ma'
+    else if (verdict === 'si_ma' && need === 'desiderio') verdict = 'aspetta'
+  }
+
   // fondo emergenza: chi non ce l'ha deve stare più attento
   if (em.months < 1 && verdict !== 'no') {
     reasons.push(`Il fondo emergenza copre meno di un mese di spese: prima di spendere per ${need === 'necessario' ? 'altro' : 'desideri'}, conviene costruirlo.`)
@@ -638,7 +739,7 @@ export function affordability(d: Data, input: AffordInput): AffordResult {
 
 // ---------- simulazione investimento ----------
 
-export function simulate(opts: { initial: number; monthly: number; years: number; annualRate: number; taxRate?: number }) {
+export function simulate(opts: { initial: number; monthly: number; years: number; annualRate: number; taxRate?: number; inflation?: number }) {
   const months = Math.round(opts.years * 12)
   const r = Math.pow(1 + opts.annualRate / 100, 1 / 12) - 1
   let value = opts.initial
@@ -650,5 +751,9 @@ export function simulate(opts: { initial: number; monthly: number; years: number
   const contributed = opts.initial + opts.monthly * months
   const gain = value - contributed
   const tax = Math.max(0, gain) * ((opts.taxRate ?? 26) / 100)
-  return { final: Math.round(value), contributed, gain: Math.round(gain), tax: Math.round(tax), net: Math.round(value - tax), points }
+  const net = Math.round(value - tax)
+  // quanto varranno davvero quei soldi: con il 2% di inflazione all'anno, tra 20 anni 100 € ne comprano 67
+  const inflation = opts.inflation ?? 2
+  const real = Math.round(net / Math.pow(1 + inflation / 100, opts.years))
+  return { final: Math.round(value), contributed, gain: Math.round(gain), tax: Math.round(tax), net, inflation, real, points }
 }

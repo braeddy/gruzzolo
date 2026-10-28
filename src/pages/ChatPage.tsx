@@ -91,7 +91,7 @@ export function ChatPage() {
         }
         right={
           <>
-            <Link to="/impostazioni/memorie" aria-label="Memorie dell’AI" className="grid size-10 place-items-center rounded-full active:bg-black/5">
+            <Link to="/impostazioni/memorie" aria-label="Memorie dell’AI" className="grid size-10 place-items-center rounded-full active:bg-ink/5">
               <Brain className="size-6" strokeWidth={1.8} />
             </Link>
             {messages.length > 0 && (
@@ -122,7 +122,7 @@ export function ChatPage() {
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line bg-white px-3.5 py-2 text-sm hover:bg-fill active:bg-fill">
+                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line bg-card px-3.5 py-2 text-sm hover:bg-fill active:bg-fill">
                       {s}
                     </button>
                   ))}
@@ -135,7 +135,7 @@ export function ChatPage() {
             {busy && (
               <div className="flex items-end gap-2">
                 <AppIcon className="size-7 shrink-0" />
-                <div className="flex gap-1 rounded-2xl border border-line bg-white px-4 py-3.5" aria-label="Sto pensando">
+                <div className="flex gap-1 rounded-2xl border border-line bg-card px-4 py-3.5" aria-label="Sto pensando">
                   {[0, 1, 2].map((i) => (
                     <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
                   ))}
@@ -169,7 +169,7 @@ export function ChatPage() {
                 </button>
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-[24px] border border-line bg-white p-1.5 pl-2">
+            <div className="flex items-end gap-2 rounded-[24px] border border-line bg-card p-1.5 pl-2">
               {providers[ai.provider].vision && (
                 <>
                   <button
@@ -239,7 +239,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
       <div className="min-w-0 max-w-[85%] space-y-2">
         {m.cards?.map((c, i) => <CardView key={i} card={c} messageId={m.id} index={i} />)}
         {m.content && (
-          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-base ${m.error ? 'bg-red-50 text-bad-ink' : 'border border-line bg-white shadow-card'}`}>
+          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-base ${m.error ? 'bg-bad-soft text-bad-ink' : 'border border-line bg-card shadow-card'}`}>
             <RichText text={m.content} />
             {m.error && /chiave|modello/.test(m.content) && (
               <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">
@@ -256,7 +256,7 @@ function Bubble({ message: m }: { message: ChatMessage }) {
 function CardView({ card, messageId, index }: { card: ChatCard; messageId: string; index: number }) {
   if (card.type === 'verdetto')
     return (
-      <div className="rounded-2xl border border-line bg-white p-3">
+      <div className="rounded-2xl border border-line bg-card p-3">
         <p className="text-sm text-muted">
           {card.item} · {eur(card.price)}
         </p>
@@ -267,7 +267,7 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
     )
   if (card.type === 'memoria')
     return (
-      <div className="flex gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
+      <div className="flex gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
         <Brain className="size-4 shrink-0 text-brand" aria-hidden="true" />
         <span>
           <span className="font-semibold">Me lo ricorderò:</span> {card.text}
@@ -283,7 +283,7 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
       await db.chat.update(messageId, { cards })
     }
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-white p-3 text-sm">
+      <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{card.undone ? '↩︎ Annullato' : '✓ Registrato'}</span>
           <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
@@ -297,5 +297,5 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
       </div>
     )
   }
-  return <div className="rounded-2xl border border-line bg-white p-3 text-sm">✓ {card.text}</div>
+  return <div className="rounded-2xl border border-line bg-card p-3 text-sm">✓ {card.text}</div>
 }

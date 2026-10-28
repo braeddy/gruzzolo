@@ -56,7 +56,7 @@ export function InvestmentsView({ data }: { data: Data }) {
 
   return (
     <>
-      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-card">
+      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
         <p className="min-w-0 flex-1">
           <span className="block text-base font-semibold">
             {updatedAt ? `Prezzi aggiornati alle ${new Date(updatedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'Prezzi di oggi'}
@@ -163,7 +163,7 @@ export function InvestmentsView({ data }: { data: Data }) {
                     <div className="min-w-0 flex-1">
                       <QuoteRow symbol={s} quote={watch.quotes.get(s)} />
                     </div>
-                    <button type="button" onClick={() => unfollow(s)} aria-label={`Togli ${s}`} className="grid size-11 place-items-center rounded-full bg-red-50 text-bad-ink">
+                    <button type="button" onClick={() => unfollow(s)} aria-label={`Togli ${s}`} className="grid size-11 place-items-center rounded-full bg-bad-soft text-bad-ink">
                       <X className="size-4" />
                     </button>
                   </div>

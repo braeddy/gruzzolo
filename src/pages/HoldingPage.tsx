@@ -8,7 +8,7 @@ import { LineChart } from '../components/charts'
 import { Button, ButtonLink, Card, Change, MoneyField, SectionTitle, Stat } from '../components/ui'
 import { PriceChart } from '../components/PriceChart'
 import { fullDate, shortDate } from '../lib/dates'
-import { holdingStats } from '../lib/finance'
+import { holdingStats, interestYear } from '../lib/finance'
 import { frequencyLabel, holdingKinds } from '../lib/labels'
 import { centsToInput, eur, parseAmount, pct } from '../lib/money'
 import { refreshPrices } from '../lib/markets'
@@ -24,6 +24,7 @@ export function HoldingPage() {
   const h = data.holdings.find((x) => x.id === id)
   if (!h) return <Navigate to="/patrimonio/investimenti" replace />
   const s = holdingStats(data, h)
+  const interest = interestYear(h)
   const points = data.valuations.filter((v) => v.holdingId === h.id).map((v) => ({ label: shortDate(v.date), value: v.value }))
   const txs = data.transactions.filter((t) => t.holdingId === h.id)
   const pacs = data.recurring.filter((r) => r.active && r.holdingId === h.id)
@@ -136,6 +137,33 @@ export function HoldingPage() {
         <Stat label="Versati" value={eur(s.invested)} />
         <Stat label="Tasse se vendi oggi" value={eur(Math.max(0, s.gain) * (h.kind === 'titoli_stato' ? 0.125 : h.kind === 'previdenza' ? 0.15 : 0.26))} detail="stima" />
       </div>
+
+      {interest && (
+        <>
+          <SectionTitle>Quanto rende in un anno</SectionTitle>
+          <Card className="p-4">
+            <p className="text-2xl font-bold tabular-nums">{eur(interest.net)} netti</p>
+            <p className="mt-1 text-base text-muted">circa {eur(interest.monthly)} al mese, al {h.rate!.toLocaleString('it-IT')}% lordo su {eur(h.currentValue)}</p>
+            <ul className="mt-3 space-y-1 text-base">
+              <li className="flex justify-between gap-3">
+                <span>Interessi lordi</span>
+                <span className="tabular-nums">{eur(interest.gross)}</span>
+              </li>
+              <li className="flex justify-between gap-3 text-muted">
+                <span>Tasse ({Math.round(interest.taxRate * 100)}%)</span>
+                <span className="tabular-nums">−{eur(interest.tax)}</span>
+              </li>
+              <li className="flex justify-between gap-3 text-muted">
+                <span>Imposta di bollo (0,2%)</span>
+                <span className="tabular-nums">−{eur(interest.stamp)}</span>
+              </li>
+            </ul>
+            <p className="mt-3 text-sm text-muted">
+              Stima a tasso fermo per un anno, senza nuovi versamenti. Se il tasso cambia o ritiri i soldi prima, cambia anche il risultato.
+            </p>
+          </Card>
+        </>
+      )}
 
       <SectionTitle>Piano di accumulo (PAC)</SectionTitle>
       {pacs.length ? (

@@ -19,6 +19,8 @@
   --color-fill-strong: #e4e7ec;
   --color-field: #ffffff;
   --color-canvas: #f4f5f7;
+  /* sfondo dei riquadri: bianco di giorno, grigio scuro con il tema scuro */
+  --color-card: #ffffff;
   /* stati: sempre insieme a icona + parola, mai solo colore */
   --color-good: #0ca30c;
   --color-good-ink: #006300;
@@ -26,8 +28,51 @@
   --color-warn-ink: #8a5a00;
   --color-bad: #d03b3b;
   --color-bad-ink: #a32020;
+  /* sfondi tenui degli avvisi: cambiano con il tema, il testo sopra resta leggibile */
+  --color-good-soft: #e7f5ea;
+  --color-warn-soft: #fdf4e3;
+  --color-bad-soft: #fdeaea;
+  --color-info-soft: #e7f2fb;
+  --color-info-ink: #0b5c8a;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  /* grafici: griglia, assi ed etichette (cambiano con il tema) */
+  --color-grid: #e1e0d9;
+  --color-axis: #898781;
+  --color-label: #111318;
+}
+
+/* Tema scuro: stessi nomi di colore, valori diversi. Lo imposta src/lib/theme.ts
+   mettendo data-tema="scuro" su <html>, quindi tutte le classi (bg-card, text-muted, ...) seguono da sole. */
+[data-tema='scuro'] {
+  --color-ink: #e9ecf1;
+  --color-muted: #a9b2be;
+  --color-line: #2b323c;
+  --color-fill: #212832;
+  --color-fill-strong: #2c3440;
+  --color-field: #1a202a;
+  --color-canvas: #0f1319;
+  --color-card: #171d26;
+  --color-brand: #0f8f5b;
+  --color-brand-strong: #0c7a4d;
+  --color-brand-soft: #14322a;
+  --color-brand-deep: #0a3828;
+  --color-good: #34c759;
+  --color-good-ink: #5fd97f;
+  --color-warn: #fab219;
+  --color-warn-ink: #f5bd4a;
+  --color-bad: #e05c5c;
+  --color-bad-ink: #ff938b;
+  --color-good-soft: #15301f;
+  --color-warn-soft: #322713;
+  --color-bad-soft: #3a1e1e;
+  --color-info-soft: #112a3b;
+  --color-info-ink: #7cc7ee;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --color-grid: #2b323c;
+  --color-axis: #8a94a2;
+  --color-label: #e9ecf1;
+  color-scheme: dark;
 }
 
 /* Spazi riservati a notch e barra Home dell'iPhone */

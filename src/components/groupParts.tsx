@@ -81,7 +81,7 @@ export function MemberPicker({
             role={multiple ? 'checkbox' : 'radio'}
             aria-checked={on}
             onClick={() => onToggle(m.id)}
-            className={`flex h-12 items-center gap-2 rounded-xl border px-4 text-base font-semibold transition ${on ? 'border-brand bg-brand-soft text-ink ring-1 ring-brand' : 'border-line bg-white hover:bg-fill'}`}
+            className={`flex h-12 items-center gap-2 rounded-xl border px-4 text-base font-semibold transition ${on ? 'border-brand bg-brand-soft text-ink ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
           >
             {multiple && (
               <span className={`grid size-5 place-items-center rounded-md border ${on ? 'border-brand bg-brand text-white' : 'border-line'}`} aria-hidden="true">
@@ -101,7 +101,7 @@ export function DateChoice({ value, onChange }: { value: string; onChange: (v: s
   const t = today()
   const y = addDays(t, -1)
   const chip = (on: boolean) =>
-    `flex h-12 items-center rounded-xl border px-4 text-base font-semibold ${on ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white hover:bg-fill'}`
+    `flex h-12 items-center rounded-xl border px-4 text-base font-semibold ${on ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" className={chip(value === t)} onClick={() => onChange(t)}>
@@ -116,7 +116,7 @@ export function DateChoice({ value, onChange }: { value: string; onChange: (v: s
         max={t}
         onChange={(e) => e.target.value && onChange(e.target.value)}
         aria-label="Un altro giorno"
-        className={`${chip(value !== t && value !== y)} min-w-0 bg-white`}
+        className={`${chip(value !== t && value !== y)} min-w-0 bg-card`}
       />
     </div>
   )
@@ -154,7 +154,7 @@ export function InviteCard({ group }: { group: GroupRow }) {
     <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-4">
       <h2 className="text-lg font-bold">Invita gli altri</h2>
       <p className="mt-1 text-base text-muted">Manda l’invito su WhatsApp: chi lo riceve apre Gruzzolo, va su Gruppi → «Ho un codice» e sceglie il suo nome.</p>
-      <p className="mt-3 rounded-xl bg-white p-3 font-mono text-xl font-bold tracking-wider select-all">{formatted.replace(/-/g, ' ')}</p>
+      <p className="mt-3 rounded-xl bg-card p-3 font-mono text-xl font-bold tracking-wider select-all">{formatted.replace(/-/g, ' ')}</p>
       <div className="mt-3 grid gap-2">
         <Button onClick={share}>
           <Share2 className="size-5" aria-hidden="true" />

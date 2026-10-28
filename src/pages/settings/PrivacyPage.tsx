@@ -6,7 +6,7 @@ import { Screen } from '../../components/Screen'
 
 function Block({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
         {title}

@@ -1,12 +1,12 @@
 import { Link } from 'react-router'
-import { LineChart as LineIcon, PiggyBank, Wallet } from 'lucide-react'
+import { Landmark, LineChart as LineIcon, PiggyBank, Wallet } from 'lucide-react'
 import { LineChart } from '../components/charts'
 import { MethodWidget, PotRows } from '../components/widgets'
 import { BalanceText } from '../components/groupParts'
 import { Term } from '../components/Term'
 import { Change, Meter, TextLink, Widget } from '../components/ui'
-import { emergency, friendsBalance, history, ownAccounts, projection, totals, typical, type Data } from '../lib/finance'
-import { accountKinds } from '../lib/labels'
+import { debtTotals, emergency, friendsBalance, history, ownAccounts, projection, totals, typical, type Data } from '../lib/finance'
+import { accountKinds, debtKinds } from '../lib/labels'
 import { addMonths, fullDate, monthShort, today } from '../lib/dates'
 import { eur } from '../lib/money'
 
@@ -21,6 +21,7 @@ export function SavingsView({ data }: { data: Data }) {
   const past = history(data, 6).filter((m) => m.count > 0)
   const accounts = ownAccounts(data).filter((a) => a.kind !== 'salvadanaio')
   const friends = friendsBalance(data)
+  const debts = debtTotals(data)
   const showMethod = data.settings.method !== 'nessuno' || data.budgets.length > 0
 
   return (
@@ -49,6 +50,30 @@ export function SavingsView({ data }: { data: Data }) {
             </Link>
           )}
         </div>
+      </Widget>
+
+      <Widget title="Debiti e rate" icon={Landmark} action={<TextLink to="/debiti">{debts.count ? 'Vedi tutti' : '+ Aggiungi'}</TextLink>}>
+        {debts.count === 0 ? (
+          <p className="text-base text-muted">Nessun debito. Se hai un prestito, un finanziamento o soldi avuti da qualcuno, aggiungili: vengono tolti dal patrimonio.</p>
+        ) : (
+          <div className="divide-y divide-line">
+            {debts.open.map(({ debt, status }) => (
+              <Link key={debt.id} to={`/debiti/${debt.id}`} className="flex items-center gap-3 py-2.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-fill text-xl" aria-hidden="true">
+                  {debtKinds[debt.kind].emoji}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base font-semibold">{debt.name}</span>
+                  <span className="block text-sm text-muted">
+                    {debt.rate > 0 ? `${debt.rate.toLocaleString('it-IT')}% · ` : ''}
+                    {status.monthsLeft ? `ancora ${status.monthsLeft} ${status.monthsLeft === 1 ? 'mese' : 'mesi'}` : 'senza rata fissa'}
+                  </span>
+                </span>
+                <span className="text-base font-semibold tabular-nums text-bad-ink">−{r(status.balance)}</span>
+              </Link>
+            ))}
+          </div>
+        )}
       </Widget>
 
       <Widget title="Salvadanai" icon={PiggyBank} action={<TextLink to="/conti/nuovo?tipo=salvadanaio">+ Nuovo</TextLink>}>

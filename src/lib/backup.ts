@@ -64,6 +64,52 @@ export async function exportBackup(password = '') {
   await setSetting('lastBackup', nowIso())
 }
 
+/** manda il file al telefono o al computer: su iPhone passa dal foglio "Condividi" */
+async function saveFile(file: File, title: string) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title })
+      return
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+    }
+  }
+  const url = URL.createObjectURL(file)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+/**
+ * Tutti i movimenti in un foglio di calcolo (CSV): si apre con Excel, Numbers o Fogli Google.
+ * Punto e virgola e virgola decimale, come vuole l'italiano; il BOM fa leggere bene gli accenti a Excel.
+ */
+export async function exportCsv() {
+  const [transactions, categories, accounts] = await Promise.all([
+    db.transactions.orderBy('date').toArray(),
+    db.categories.toArray(),
+    db.accounts.toArray(),
+  ])
+  const name = (list: { id: string; name: string }[], id?: string) => (id ? (list.find((x) => x.id === id)?.name ?? '') : '')
+  const cell = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  const rows = [
+    ['Data', 'Tipo', 'Importo', 'Categoria', 'Conto', 'Verso', 'Nota'],
+    ...transactions.map((t) => [
+      t.date,
+      t.kind,
+      (t.amount / 100).toFixed(2).replace('.', ','),
+      name(categories, t.categoryId),
+      name(accounts, t.accountId),
+      name(accounts, t.toAccountId),
+      t.note,
+    ]),
+  ]
+  const csv = '\ufeff' + rows.map((r) => r.map((x) => cell(String(x))).join(';')).join('\r\n')
+  await saveFile(new File([csv], `gruzzolo-movimenti-${today()}.csv`, { type: 'text/csv' }), 'Movimenti Gruzzolo')
+}
+
 /** true se il file è un backup protetto da password */
 export async function backupNeedsPassword(file: File) {
   try {

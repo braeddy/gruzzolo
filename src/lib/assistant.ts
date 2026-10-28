@@ -11,6 +11,8 @@ import {
   monthBudget,
   monthlyEquivalent,
   monthTotals,
+  debtTotals,
+  interestTotals,
   incomeRatios,
   occurrences,
   portfolio,
@@ -79,6 +81,14 @@ export function snapshot(d: Data) {
   lines.push(
     `SPENDIBILE FINO AL ${safe.until} (${safe.untilIncome ? "giorno prima della prossima entrata" : "fine mese"}): ${e(safe.amount)} (${e(safe.perDay)} al giorno per ${safe.daysLeft} giorni; calcolato da liquidi ${e(safe.liquid)} + altre entrate previste ${e(safe.expectedIn)} − uscite fisse previste ${e(safe.expectedOut)} − spese variabili stimate ${e(safe.variableRest)} − cuscinetto ${e(safe.cushion)}${safe.owed ? ` − debiti con gli amici dei gruppi ${e(safe.owed)}` : ''})`,
   )
+  const dt = debtTotals(d)
+  if (dt.count > 0) {
+    lines.push('', `DEBITI: ${e(dt.balance)} da restituire, ${e(dt.monthly)} al mese di rate (${e(dt.interest)} al mese di soli interessi)`)
+    for (const { debt, status } of dt.open)
+      lines.push(
+        `- ${debt.name} (${debt.kind}${debt.lender ? `, ${debt.lender}` : ''}): restano ${e(status.balance)} al ${debt.rate}% annuo, rata ${e(debt.monthly)}${status.monthsLeft ? `, finisce tra ${status.monthsLeft} mesi` : ''}${status.stuck ? ' — ATTENZIONE: la rata non copre gli interessi' : ''}`,
+      )
+  }
   lines.push(
     `FONDO EMERGENZA: ${e(em.fund)} = ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese (obiettivo ${em.targetMonths} mesi = ${e(em.target)})`,
   )
@@ -130,6 +140,13 @@ export function snapshot(d: Data) {
     for (const o of next.slice(0, 15)) lines.push(`- ${o.date}: ${o.recurring.note || o.recurring.kind} ${e(o.recurring.amount)}`)
   }
 
+  const int = interestTotals(d)
+  if (int.list.length)
+    lines.push(
+      '',
+      `INTERESSI ATTESI IN UN ANNO (conti deposito e titoli a tasso): ${e(int.net)} netti su ${e(int.gross)} lordi — ${int.list.map((x) => `${x.holding.name} al ${x.holding.rate}%: ${e(x.year.net)} netti`).join('; ')}`,
+    )
+
   if (port.list.length) {
     lines.push('', `INVESTIMENTI: valore ${e(port.value)}, versati ${e(port.invested)}, guadagno ${e(port.gain)}`)
     for (const x of port.list)
@@ -179,6 +196,7 @@ COME RAGIONI SUI SOLDI (principi, non abitudini)
 - "Paga prima te stesso": il risparmio si toglie appena arriva lo stipendio, non è quello che avanza a fine mese.
 - Ordine delle priorità: 1) fondo emergenza da 3 a 6 mesi di spese; 2) debiti costosi (prima quelli con l'interesse più alto); 3) obiettivi a breve; 4) investimenti a lungo termine.
 - La casa (affitto o mutuo più bollette) oltre il 30% delle entrate è il problema numero uno: tagliare i caffè non lo risolve. Le voci grosse valgono più di dieci piccole rinunce.
+- Chiudere un debito al 9% è come un investimento che rende il 9% garantito: se ha debiti cari, dillo prima di parlare di investimenti.
 - Occhio all'inflazione dello stile di vita: se le entrate salgono, la quota di risparmio deve salire con loro.
 - Costo in tempo e costo opportunità: una spesa vale anche le ore di lavoro che costa e quello che quei soldi farebbero se investiti (interesse composto).
 - Non proporre mai un budget uguale o superiore alle entrate, e non consigliare di investire se manca il fondo emergenza o ci sono debiti cari.
@@ -483,8 +501,9 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<Too
           guadagno_lordo: s.gain / 100,
           tasse: s.tax / 100,
           valore_netto: s.net / 100,
+          valore_netto_in_euro_di_oggi: s.real / 100,
           per_anno: s.points.filter((_, i, all) => i % Math.max(1, Math.ceil(all.length / 10)) === 0).map((p) => ({ anno: p.year, valore: p.value / 100 })),
-          nota: 'rendimento costante ipotetico; i mercati reali oscillano',
+          nota: `rendimento costante ipotetico; i mercati reali oscillano. "In euro di oggi" tiene conto del ${s.inflation}% di inflazione all'anno: è quello che ci compri davvero.`,
         },
       }
     }
@@ -676,6 +695,36 @@ In massimo 80 parole: è stata una spesa sensata rispetto alla mia situazione? S
 
 === DATI DELL'UTENTE ===
 ${snapshot(d)}` },
+    { role: 'user', content: prompt },
+  ])
+  return reply.content.trim()
+}
+
+/** commento sulla chiusura di un mese: cosa è andato bene, cosa cambiare in quello nuovo */
+export async function reviewMonth(ai: AiSettings, month: string) {
+  const d = await loadData()
+  const now = monthTotals(d, month)
+  const prev = monthTotals(d, shiftMonth(month, -1))
+  const cat = (id: string) => d.categories.find((c) => c.id === id)
+  const rows = [...now.byCategory.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([id, v]) => `- ${cat(id)?.name ?? 'senza categoria'}: ${e(v)} (mese prima ${e(prev.byCategory.get(id) ?? 0)})`)
+    .join('\n')
+  const saved = now.income - now.expense
+  const prompt = `È finito ${monthLabel(month)}: commentalo in massimo 130 parole, come un amico che guarda i numeri con me.
+Entrate ${e(now.income)}, uscite ${e(now.expense)}, messo da parte ${e(saved)}${now.income > 0 ? ` (${Math.round((saved / now.income) * 100)}% delle entrate)` : ''}.
+Mese prima: entrate ${e(prev.income)}, uscite ${e(prev.expense)}.
+Spese per categoria:
+${rows || '- nessuna'}
+
+Struttura, senza titoli in grassetto:
+1) una frase su com'è andato davvero, franca;
+2) la cosa andata meglio e quella andata peggio, con una cifra ciascuna;
+3) una sola cosa concreta da fare nel mese appena iniziato, misurabile.
+Non ripetere tutti i numeri che ti ho dato.`
+  const reply = await chatCompletion(ai, [
+    { role: 'system', content: `${systemRules}\n\n=== DATI DELL'UTENTE ===\n${snapshot(d)}` },
     { role: 'user', content: prompt },
   ])
   return reply.content.trim()

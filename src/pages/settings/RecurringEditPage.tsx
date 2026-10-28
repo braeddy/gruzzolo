@@ -208,13 +208,13 @@ export function RecurringEditPage() {
                 onChange={(e) => setEvery(e.target.value)}
                 inputMode="numeric"
                 aria-label="Ogni quanti"
-                className="h-12 w-24 rounded-xl border border-line bg-white px-4 text-center text-base outline-none focus:border-brand"
+                className="h-12 w-24 rounded-xl border border-line bg-card px-4 text-center text-base outline-none focus:border-brand"
               />
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value as FrequencyUnit)}
                 aria-label="Unità"
-                className="h-12 min-w-0 flex-1 appearance-none rounded-xl border border-line bg-white px-4 text-base outline-none focus:border-brand"
+                className="h-12 min-w-0 flex-1 appearance-none rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
               >
                 {(Object.keys(frequencyUnits) as FrequencyUnit[]).map((u) => (
                   <option key={u} value={u}>

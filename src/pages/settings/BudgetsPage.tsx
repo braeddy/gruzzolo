@@ -141,7 +141,7 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
   const income = plannedIncome(data).amount
   const left = income - (manual ?? 0)
   return (
-    <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
       <p className="mt-1 text-base text-muted">Una sola cifra per tutte le spese del mese, comprese quelle fisse.</p>
       <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
@@ -192,7 +192,7 @@ function BigMoneyInput({ initial, onSave }: { initial: number; onSave: (cents: n
         onBlur={() => onSave(parseAmount(value) ?? 0)}
         placeholder="Es. 1.200"
         aria-label="Budget del mese in euro"
-        className="h-16 w-full rounded-2xl border border-line bg-white pr-12 pl-4 text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+        className="h-16 w-full rounded-2xl border border-line bg-card pr-12 pl-4 text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
       />
       <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
     </form>
@@ -208,7 +208,7 @@ function CategoryBudgets({ data, month, open, onToggle, envelopes }: { data: Dat
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-4 text-left shadow-card hover:bg-fill/40"
+        className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left shadow-card hover:bg-fill/40"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-bold">Budget per categoria {data.budgets.length > 0 ? `(${data.budgets.length})` : ''}</span>
@@ -257,7 +257,7 @@ function CategoryGroup({ data, month, group, title }: { data: Data; month: strin
   return (
     <div className="mb-4">
       <h3 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
         {cats.map((c) => {
           const budget = data.budgets.find((b) => b.categoryId === c.id)
           return (
@@ -296,7 +296,7 @@ function BudgetInput({ categoryId, initial, label }: { categoryId: string; initi
         onBlur={save}
         placeholder="—"
         aria-label={`Budget ${label}`}
-        className="h-12 w-full rounded-xl border border-line bg-white pr-8 pl-3 text-right text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+        className="h-12 w-full rounded-xl border border-line bg-card pr-8 pl-3 text-right text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
       />
       <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-base text-muted">€</span>
     </div>
@@ -351,7 +351,7 @@ function PlanReview({
   const left = plan.income - total
   if (plan.needsIncome)
     return (
-      <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
         <h2 className="text-lg font-bold">Prima mi serve sapere quanto guadagni</h2>
         <p className="mt-2 text-base">{plan.note}</p>
         <div className="mt-4 grid gap-2">
@@ -363,7 +363,7 @@ function PlanReview({
       </section>
     )
   return (
-    <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         {plan.source === 'ai' ? <Sparkles className="size-5 text-brand" aria-hidden="true" /> : <Wand2 className="size-5 text-brand" aria-hidden="true" />}
         {plan.source === 'ai' ? 'La proposta dell’AI' : 'La proposta automatica'}
@@ -402,7 +402,7 @@ function PlanReview({
                       value={draft[l.categoryId] ?? ''}
                       onChange={(e) => setDraft({ ...draft, [l.categoryId]: e.target.value })}
                       aria-label={`Cifra per ${c?.name}`}
-                      className="h-12 w-full rounded-xl border border-line bg-white pr-8 pl-3 text-right text-base outline-none focus:border-brand"
+                      className="h-12 w-full rounded-xl border border-line bg-card pr-8 pl-3 text-right text-base outline-none focus:border-brand"
                     />
                     <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-base text-muted">€</span>
                   </span>

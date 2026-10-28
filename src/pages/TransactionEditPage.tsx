@@ -60,6 +60,19 @@ export function TransactionEditPage() {
       setDate(t.date)
       setNote(t.note)
     } else {
+      // valori arrivati dall'indirizzo (scorciatoia di Siri, widget, link): ?importo=12,50&categoria=spesa&nota=...
+      const importo = params.get('importo')
+      if (importo && !amount) setAmount(importo.replace('.', ','))
+      const nota = params.get('nota')
+      if (nota && !note) setNote(nota)
+      const cat = params.get('categoria')
+      if (cat && !categoryId) {
+        const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+        const found = data.categories.find((c) => !c.archived && norm(c.name) === norm(cat)) ?? data.categories.find((c) => !c.archived && norm(c.name).includes(norm(cat)))
+        if (found) setCategoryId(found.id)
+      }
+      const giorno = params.get('data')
+      if (giorno && /^\d{4}-\d{2}-\d{2}$/.test(giorno)) setDate(giorno)
       if (!accountId) {
         // un trasferimento verso un salvadanaio parte dal conto principale
         setAccountId(mainAccount(data)?.id ?? '')
@@ -67,7 +80,7 @@ export function TransactionEditPage() {
       if (!params.get('verso') && kind === 'trasferimento') setToAccountId('')
     }
     setLoaded(true)
-  }, [data, id, loaded, navigate, accountId, kind, params])
+  }, [data, id, loaded, navigate, accountId, kind, params, amount, note, categoryId])
 
   if (!data || !loaded) return <Splash />
 
@@ -78,7 +91,7 @@ export function TransactionEditPage() {
     const d = describeTx(data, groupTx)
     return (
       <Screen title="Movimento del gruppo" back="/movimenti">
-        <div className="rounded-2xl border border-line bg-white p-4 text-center shadow-card">
+        <div className="rounded-2xl border border-line bg-card p-4 text-center shadow-card">
           <p className="text-3xl" aria-hidden="true">
             {d.emoji}
           </p>
@@ -234,7 +247,7 @@ export function TransactionEditPage() {
                   type="button"
                   onClick={() => setCategoryId(c.id)}
                   aria-pressed={categoryId === c.id}
-                  className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition ${categoryId === c.id ? 'border-brand bg-brand-soft ring-2 ring-brand' : 'border-line bg-white hover:bg-fill active:bg-fill'}`}
+                  className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition ${categoryId === c.id ? 'border-brand bg-brand-soft ring-2 ring-brand' : 'border-line bg-card hover:bg-fill active:bg-fill'}`}
                 >
                   <span className="text-2xl" aria-hidden="true">
                     {c.emoji}
@@ -325,7 +338,7 @@ export function TransactionEditPage() {
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
               aria-label="Altra data"
-              className="h-9 rounded-full border border-line bg-white px-3 text-base"
+              className="h-9 rounded-full border border-line bg-card px-3 text-base"
             />
           </div>
         </fieldset>
@@ -417,7 +430,7 @@ function SmartInput({
   }
 
   return (
-    <div className="mb-5 rounded-2xl bg-gradient-to-br from-brand-soft to-sky-50 p-3">
+    <div className="mb-5 rounded-2xl bg-gradient-to-br from-brand-soft to-info-soft p-3">
       <div className="flex items-center gap-2">
         <Sparkles className="size-4 shrink-0 text-brand" aria-hidden="true" />
         <input
@@ -439,7 +452,7 @@ function SmartInput({
               type="button"
               onClick={() => fileRef.current?.click()}
               aria-label="Fotografa lo scontrino"
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-white active:bg-fill"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-card active:bg-fill"
             >
               <Camera className="size-5" />
             </button>

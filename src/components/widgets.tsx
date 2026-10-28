@@ -8,6 +8,7 @@ import {
   CircleCheck,
   Gauge,
   Info,
+  CalendarCheck,
   Landmark,
   ListChecks,
   PiggyBank,
@@ -26,6 +27,7 @@ import { SplitRows } from './MethodCharts'
 import {
   friendsBalance,
   budgetStatus,
+  debtTotals,
   goalStatus,
   monthBudget,
   monthSaved,
@@ -37,10 +39,12 @@ import {
   typical,
   type Data,
 } from '../lib/finance'
+import { debtKinds } from '../lib/labels'
 import { insights, type Insight, type Tone } from '../lib/insights'
 import { formatPrice, typeLabels, useQuotes, type Quote } from '../lib/markets'
 import { useGroupList } from '../lib/groups'
-import { addDays, dayLabel, monthOf, today } from '../lib/dates'
+import { lastClosedMonth, monthReview } from '../pages/MonthReviewPage'
+import { addDays, dayLabel, monthLabel, monthOf, today } from '../lib/dates'
 import { eur, pct } from '../lib/money'
 
 const r = (c: number) => eur(c, { round: true })
@@ -99,6 +103,7 @@ export function SummaryWidget({ data }: { data: Data }) {
     ['Investimenti', tot.investments],
   ]
   if (tot.friends) parts.push([tot.friends > 0 ? 'Ti devono gli amici' : 'Devi agli amici', tot.friends])
+  if (tot.debt) parts.push(['Debiti da restituire', -tot.debt])
   return (
     <section className="mb-4 break-inside-avoid rounded-2xl bg-gradient-to-br from-brand-deep to-brand-night p-5 text-white shadow-card">
       <p className="flex items-center gap-2 text-base font-semibold text-white/85">
@@ -123,7 +128,7 @@ export function SummaryWidget({ data }: { data: Data }) {
           {parts.map(([label, v]) => (
             <div key={label} className="flex justify-between gap-3">
               <dt className="text-white/80">{label}</dt>
-              <dd className="font-semibold tabular-nums">{r(Math.abs(v))}</dd>
+              <dd className="font-semibold tabular-nums">{v < 0 ? `−${r(-v)}` : r(v)}</dd>
             </div>
           ))}
         </dl>
@@ -135,9 +140,9 @@ export function SummaryWidget({ data }: { data: Data }) {
 // ---------- segnali ----------
 
 const toneLook: Record<Tone, { icon: typeof Info; className: string; label: string }> = {
-  bad: { icon: CircleAlert, className: 'text-bad bg-red-50', label: 'Problema' },
-  warn: { icon: TriangleAlert, className: 'text-warn-ink bg-amber-50', label: 'Attenzione' },
-  info: { icon: Info, className: 'text-sky bg-sky-50', label: 'Da sapere' },
+  bad: { icon: CircleAlert, className: 'text-bad bg-bad-soft', label: 'Problema' },
+  warn: { icon: TriangleAlert, className: 'text-warn-ink bg-warn-soft', label: 'Attenzione' },
+  info: { icon: Info, className: 'text-sky bg-info-soft', label: 'Da sapere' },
   good: { icon: CircleCheck, className: 'text-good-ink bg-brand-soft', label: 'Bene' },
 }
 
@@ -418,6 +423,15 @@ export function NetWorthBreakdown({ data }: { data: Data }) {
           <AllocationBar slices={parts} />
         </div>
       )}
+      {tot.debt > 0 && (
+        <p className="mt-3 text-base">
+          Già tolti i <strong className="tabular-nums text-bad-ink">{r(tot.debt)}</strong> che devi restituire (
+          <Link to="/debiti" className="font-semibold text-brand">
+            Debiti
+          </Link>
+          )
+        </p>
+      )}
       {friends.net !== 0 && (
         <p className="mt-3 text-base text-muted">
           Compresi {friends.net > 0 ? `i ${r(friends.net)} che ti devono gli amici` : `i ${r(-friends.net)} che devi agli amici`} (
@@ -428,6 +442,69 @@ export function NetWorthBreakdown({ data }: { data: Data }) {
         </p>
       )}
     </>
+  )
+}
+
+/** Home: nei primi giorni del mese, com'è andato quello appena finito */
+export function MonthClosedWidget({ data }: { data: Data }) {
+  const day = Number(today().slice(8))
+  const month = lastClosedMonth()
+  const m = monthReview(data, month)
+  // si fa vedere solo quando serve: primi 12 giorni del mese e solo se il mese scorso ha movimenti
+  if (day > 12 || m.empty) return null
+  return (
+    <Link to={`/mese/${month}`} className="mb-4 block break-inside-avoid rounded-2xl border border-brand/30 bg-brand-soft p-4 hover:bg-brand-soft/70">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <CalendarCheck className="size-5 text-brand" aria-hidden="true" />
+        Com’è andato {monthLabel(month)}
+      </p>
+      <p className="mt-1 text-base">
+        {m.saved >= 0 ? (
+          <>
+            Hai messo da parte <strong className="tabular-nums">{r(m.saved)}</strong>
+            {m.income > 0 ? ` (${pct(m.rate)} delle entrate)` : ''}.
+          </>
+        ) : (
+          <>
+            Sei andato sotto di <strong className="tabular-nums text-bad-ink">{r(-m.saved)}</strong>.
+          </>
+        )}{' '}
+        {m.diff > 0 ? `Hai speso ${r(m.diff)} in più del mese prima.` : m.diff < 0 ? `Hai speso ${r(-m.diff)} in meno del mese prima.` : ''}
+      </p>
+      <p className="mt-2 text-base font-semibold text-brand">Apri la chiusura del mese →</p>
+    </Link>
+  )
+}
+
+/** Home: i debiti aperti, con il più caro in evidenza */
+export function DebtsWidget({ data }: { data: Data }) {
+  const t = debtTotals(data)
+  if (!t.count) return null
+  return (
+    <Widget title="Debiti e rate" icon={Landmark} action={<TextLink to="/debiti">Vedi tutti</TextLink>}>
+      <p className="text-2xl font-bold tabular-nums">{r(t.balance)}</p>
+      <p className="text-base text-muted">
+        da restituire · {r(t.monthly)} al mese
+        {t.interest > 0 ? ` (${r(t.interest)} di interessi)` : ''}
+      </p>
+      <div className="mt-3 divide-y divide-line">
+        {t.open.slice(0, 3).map(({ debt, status }) => (
+          <Link key={debt.id} to={`/debiti/${debt.id}`} className="flex items-center gap-3 py-2.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-fill text-xl" aria-hidden="true">
+              {debtKinds[debt.kind].emoji}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-semibold">{debt.name}</span>
+              <span className="block text-sm text-muted">
+                {debt.rate > 0 ? `${debt.rate.toLocaleString('it-IT')}%` : 'senza interessi'}
+                {status.monthsLeft ? ` · ancora ${status.monthsLeft} ${status.monthsLeft === 1 ? 'mese' : 'mesi'}` : ''}
+              </span>
+            </span>
+            <span className="text-base font-semibold tabular-nums">{r(status.balance)}</span>
+          </Link>
+        ))}
+      </div>
+    </Widget>
   )
 }
 

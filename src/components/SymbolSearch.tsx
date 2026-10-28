@@ -38,7 +38,7 @@ export function SymbolSearch({ onPick, autoFocus }: { onPick: (r: SearchResult) 
 
   return (
     <div>
-      <label className="flex h-12 items-center gap-2 rounded-xl border border-line bg-white px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+      <label className="flex h-12 items-center gap-2 rounded-xl border border-line bg-card px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
         <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
         <input
           value={q}
@@ -55,7 +55,7 @@ export function SymbolSearch({ onPick, autoFocus }: { onPick: (r: SearchResult) 
         <p className="mt-2 px-1 text-sm text-muted">Nessun risultato. Prova con la sigla (es. SWDA) o il nome dell’emittente (iShares, Vanguard…).</p>
       )}
       {results.length > 0 && (
-        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
           {results.map((r) => (
             <li key={r.symbol}>
               <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-fill/60 active:bg-fill">

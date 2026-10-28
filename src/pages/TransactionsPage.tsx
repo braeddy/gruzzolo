@@ -63,7 +63,7 @@ export function TransactionsPage() {
   return (
     <Screen wide title="Movimenti">
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6">
-      <div className="rounded-2xl border border-line bg-white p-3 shadow-card lg:sticky lg:top-20">
+      <div className="rounded-2xl border border-line bg-card p-3 shadow-card lg:sticky lg:top-20">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-10 place-items-center rounded-full hover:bg-fill active:bg-fill">
           <ChevronLeft className="size-6" />
@@ -100,7 +100,7 @@ export function TransactionsPage() {
             role="tab"
             aria-selected={view === v}
             onClick={() => setView(v)}
-            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${view === v ? 'bg-white shadow-sm' : 'text-muted'}`}
+            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${view === v ? 'bg-card shadow-sm' : 'text-muted'}`}
           >
             <Icon className="size-4" aria-hidden="true" />
             {label}
@@ -130,7 +130,7 @@ export function TransactionsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cerca in tutti i mesi"
               aria-label="Cerca movimenti"
-              className="h-11 w-full rounded-xl border border-line bg-white pr-3 pl-9 text-base outline-none focus:border-brand"
+              className="h-11 w-full rounded-xl border border-line bg-card pr-3 pl-9 text-base outline-none focus:border-brand"
             />
           </div>
           <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
@@ -158,7 +158,7 @@ export function TransactionsPage() {
                     <span>{dayLabel(g.day)}</span>
                     {dayTotal !== 0 && <span className="tabular-nums">{eur(dayTotal, { sign: true })}</span>}
                   </h2>
-                  <div className="rounded-2xl border border-line bg-white px-4 py-1 shadow-card">
+                  <div className="rounded-2xl border border-line bg-card px-4 py-1 shadow-card">
                     {g.items.map((t) => (
                       <TxRow key={t.id} data={data} tx={t} />
                     ))}

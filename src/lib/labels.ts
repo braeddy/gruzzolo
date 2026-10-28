@@ -1,4 +1,4 @@
-import type { AccountKind, Category, CategoryGroup, Frequency, FrequencyUnit, HoldingKind, Recurring, SavingMethod, TxKind, Verdict } from './db'
+import type { AccountKind, Category, CategoryGroup, DebtKind, Frequency, FrequencyUnit, HoldingKind, Recurring, SavingMethod, TxKind, Verdict } from './db'
 
 export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
   conto: { label: 'Conto corrente', emoji: '🏦', liquid: true },
@@ -109,6 +109,15 @@ export const savingMethods: Record<SavingMethod, { label: string; description: s
   },
 }
 
+export const debtKinds: Record<DebtKind, { label: string; emoji: string; hint: string }> = {
+  prestito: { label: 'Prestito', emoji: '🏦', hint: 'Soldi chiesti in banca o a una finanziaria' },
+  finanziamento: { label: 'Finanziamento', emoji: '🧾', hint: 'Un acquisto pagato a rate (telefono, elettrodomestico, auto)' },
+  mutuo: { label: 'Mutuo', emoji: '🏠', hint: 'Il prestito per la casa' },
+  carta: { label: 'Carta a rate', emoji: '💳', hint: 'Carta revolving o saldo della carta da restituire' },
+  persona: { label: 'Soldi avuti da qualcuno', emoji: '🤝', hint: 'Famiglia o amici, di solito senza interessi' },
+  altro: { label: 'Altro debito', emoji: '📄', hint: 'Qualsiasi altra cosa da restituire' },
+}
+
 export const verdicts: Record<Verdict, { label: string; emoji: string; tone: 'good' | 'warn' | 'bad' | 'info' }> = {
   si: { label: 'Sì, puoi', emoji: '✅', tone: 'good' },
   si_ma: { label: 'Sì, ma con attenzione', emoji: '🟡', tone: 'info' },
@@ -126,6 +135,7 @@ export const defaultCategories: Omit<Category, 'id'>[] = [
   { name: 'Telefono e internet', emoji: '📶', group: 'necessita', order: 7 },
   { name: 'Istruzione', emoji: '📚', group: 'necessita', order: 8 },
   { name: 'Tasse e assicurazioni', emoji: '🧾', group: 'necessita', order: 9 },
+  { name: 'Rate e debiti', emoji: '🏦', group: 'necessita', order: 10 },
   { name: 'Ristoranti', emoji: '🍕', group: 'desideri', order: 10 },
   { name: 'Bar e caffè', emoji: '☕', group: 'desideri', order: 11 },
   { name: 'Shopping', emoji: '🛍️', group: 'desideri', order: 12 },
@@ -164,6 +174,14 @@ export const glossary = {
   plusvalenze: {
     word: 'Plusvalenze',
     text: 'il guadagno quando vendi un investimento a più di quanto l’hai pagato. In Italia ci paghi di norma il 26% di tasse (12,5% sui titoli di Stato).',
+  },
+  interessi: {
+    word: 'Interessi',
+    text: 'quello che la banca o la finanziaria si tiene per averti prestato i soldi. Non riducono il debito: sono il costo di averlo.',
+  },
+  taeg: {
+    word: 'TAEG',
+    text: 'il costo vero di un prestito in un anno, interessi e spese comprese, in percentuale. Più è alto, più il debito costa. Lo trovi nel contratto.',
   },
   patrimonio: {
     word: 'Patrimonio',

@@ -32,7 +32,7 @@ export function TxAdvice({ data, txId }: { data: Data; txId: string }) {
   }
 
   return (
-    <section className="mb-5 rounded-2xl border border-line bg-white p-4 shadow-card">
+    <section className="mb-5 rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="mb-2 flex items-center gap-2 text-base font-bold">
         <Scale className="size-[18px] text-brand" aria-hidden="true" />
         Quanto pesa questa spesa

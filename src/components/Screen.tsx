@@ -53,7 +53,7 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
   )
 }
 
-export const iconButtonClass = 'relative grid size-11 place-items-center rounded-full text-ink hover:bg-black/[.05] active:bg-black/[.07]'
+export const iconButtonClass = 'relative grid size-11 place-items-center rounded-full text-ink hover:bg-ink/[.05] active:bg-ink/[.07]'
 
 export function HeaderLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
   return (

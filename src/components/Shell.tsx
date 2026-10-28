@@ -70,7 +70,7 @@ function Badge({ n }: { n: number }) {
 
 function TabBar({ news }: { news: number }) {
   return (
-    <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-safe lg:hidden">
+    <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-safe lg:hidden">
       <ul className="mx-auto flex max-w-xl">
         {sections.map(({ to, label, icon: Icon }) => (
           <li key={to} className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ const sideItem = ({ isActive }: { isActive: boolean }) =>
 
 function Sidebar({ news }: { news: number }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white px-4 py-5 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-card px-4 py-5 lg:flex">
       <Link to="/" className="px-3">
         <Wordmark className="text-[1.875rem]" />
       </Link>

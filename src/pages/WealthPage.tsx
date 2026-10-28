@@ -7,7 +7,7 @@ import { InvestmentsView } from './InvestmentsPage'
 import { useData } from '../lib/useData'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-12 items-center justify-center rounded-[10px] text-lg font-semibold transition ${isActive ? 'bg-white text-ink shadow-sm' : 'text-muted'}`
+  `flex min-h-12 items-center justify-center rounded-[10px] text-lg font-semibold transition ${isActive ? 'bg-card text-ink shadow-sm' : 'text-muted'}`
 
 /** Patrimonio: tutto quello che hai, con due viste (Risparmi e Investimenti) */
 export function WealthPage({ tab }: { tab: 'risparmi' | 'investimenti' }) {
@@ -15,7 +15,7 @@ export function WealthPage({ tab }: { tab: 'risparmi' | 'investimenti' }) {
   if (!data) return <Splash />
   return (
     <Screen wide title="Patrimonio" subtitle="Tutto quello che hai">
-      <section className="rounded-2xl border border-line bg-white p-5 shadow-card">
+      <section className="rounded-2xl border border-line bg-card p-5 shadow-card">
         <p className="mb-1 text-base font-semibold text-muted">In tutto hai</p>
         <NetWorthBreakdown data={data} />
       </section>

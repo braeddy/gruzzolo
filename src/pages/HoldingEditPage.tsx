@@ -26,6 +26,8 @@ export function HoldingEditPage() {
   const [loaded, setLoaded] = useState(!id)
   const [name, setName] = useState(params.get('nome') ?? '')
   const [kind, setKind] = useState<HoldingKind>((params.get('tipo') as HoldingKind) || 'etf')
+  const [rate, setRate] = useState('')
+  const withRate = kind === 'deposito' || kind === 'obbligazioni' || kind === 'titoli_stato'
   const [symbol, setSymbol] = useState(params.get('simbolo') ?? '')
   const [searching, setSearching] = useState(false)
   const [price, setPrice] = useState<number | null>(null)
@@ -41,6 +43,7 @@ export function HoldingEditPage() {
     if (h) {
       setName(h.name)
       setKind(h.kind)
+      setRate(h.rate ? String(h.rate).replace('.', ',') : '')
       setSymbol(h.symbol ?? '')
       setQuantity(h.quantity !== undefined ? String(h.quantity).replace('.', ',') : '')
       setInvested(centsToInput(h.initialInvested))
@@ -73,6 +76,8 @@ export function HoldingEditPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const inv = parseAmount(invested) ?? 0
+    // il tasso serve solo dove ha senso (conti deposito, obbligazioni, titoli di Stato)
+    const tasso = withRate ? Number(rate.replace(',', '.')) || undefined : undefined
     const val = autoValue ?? (value.trim() ? parseAmount(value) : inv)
     if (!name.trim()) return setError('Dai un nome all’investimento.')
     if (symbol && qty === null) return setError('Scrivi quante quote o azioni hai (anche con la virgola, es. 3,25).')
@@ -80,11 +85,11 @@ export function HoldingEditPage() {
     const priceFields = symbol ? { symbol, quantity: qty ?? undefined, price: price ?? undefined } : { symbol: undefined, quantity: undefined, price: undefined, priceChange: undefined }
     if (id) {
       const before = await db.holdings.get(id)
-      await db.holdings.update(id, { name: name.trim(), kind, initialInvested: inv, note: note.trim(), ...priceFields })
+      await db.holdings.update(id, { name: name.trim(), kind, initialInvested: inv, note: note.trim(), rate: tasso, ...priceFields })
       if (before && before.currentValue !== val) await updateHoldingValue(id, val)
       navigate(-1)
     } else {
-      const h = await createHolding({ name: name.trim(), kind, initialInvested: inv, currentValue: val, note: note.trim(), ...priceFields })
+      const h = await createHolding({ name: name.trim(), kind, initialInvested: inv, currentValue: val, note: note.trim(), rate: tasso, ...priceFields })
       navigate(`/investimenti/${h.id}`, { replace: true })
     }
   }
@@ -107,7 +112,7 @@ export function HoldingEditPage() {
                 <span className="block font-semibold">{symbol}</span>
                 <span className="block text-muted">{price ? `Prezzo attuale ${price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €` : 'Carico il prezzo…'}</span>
               </span>
-              <button type="button" onClick={() => setSymbol('')} aria-label="Scollega quotazione" className="grid size-8 place-items-center rounded-full hover:bg-white">
+              <button type="button" onClick={() => setSymbol('')} aria-label="Scollega quotazione" className="grid size-8 place-items-center rounded-full hover:bg-card">
                 <X className="size-4" />
               </button>
             </div>
@@ -125,7 +130,7 @@ export function HoldingEditPage() {
             <button
               type="button"
               onClick={() => setSearching(true)}
-              className="w-full rounded-xl border border-dashed border-line bg-white p-3 text-left text-sm text-muted hover:bg-fill"
+              className="w-full rounded-xl border border-dashed border-line bg-card p-3 text-left text-sm text-muted hover:bg-fill"
             >
               <span className="font-semibold text-brand">Collega a una quotazione</span> (ETF, azioni, crypto): il valore si aggiornerà da solo. Per conti
               deposito, BTP o fondo pensione lascialo a mano.
@@ -157,6 +162,16 @@ export function HoldingEditPage() {
           onChange={(e) => setInvested(e.target.value)}
           hint={id ? 'Solo la parte versata prima di usare Gruzzolo: gli acquisti registrati qui si sommano da soli.' : 'Il totale versato fino a oggi.'}
         />
+        {withRate && (
+          <TextField
+            label="Tasso annuo lordo"
+            inputMode="decimal"
+            placeholder="Es. 3,5"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            hint="Quello scritto nel contratto, prima delle tasse. L’app calcola da sola quanto resta in tasca."
+          />
+        )}
         {!symbol && <MoneyField label="Quanto vale oggi" value={value} onChange={(e) => setValue(e.target.value)} hint="Se lo lasci vuoto uso la cifra versata." />}
         <TextArea label="Note (facoltativo)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Broker, costi (TER), perché l’hai scelto…" />
         {error && <ErrorMessage>{error}</ErrorMessage>}

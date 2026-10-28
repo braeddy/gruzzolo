@@ -21,6 +21,9 @@ import { HomeWidgetsPage } from './pages/settings/HomeWidgetsPage'
 import { ChatPage } from './pages/ChatPage'
 import { AffordPage } from './pages/AffordPage'
 import { AccountPage } from './pages/AccountPage'
+import { DebtEditPage, DebtsPage } from './pages/DebtsPage'
+import { MonthReviewPage } from './pages/MonthReviewPage'
+import { ShortcutPage } from './pages/settings/ShortcutPage'
 import { AccountEditPage } from './pages/AccountEditPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { SettingsPage } from './pages/settings/SettingsPage'
@@ -66,6 +69,8 @@ export function App() {
             <Route path="mercati/cerca" element={<MarketSearchPage />} />
             <Route path="mercati/:symbol" element={<QuotePage />} />
             <Route path="nuovo" element={<TransactionEditPage />} />
+            {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
+            <Route path="movimenti/nuovo" element={<TransactionEditPage />} />
             <Route path="/movimento/:id" element={<TransactionEditPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/posso" element={<AffordPage />} />
@@ -76,6 +81,11 @@ export function App() {
             <Route path="/investimenti/:id" element={<HoldingPage />} />
             <Route path="/investimenti/:id/modifica" element={<HoldingEditPage />} />
             <Route path="/impostazioni" element={<SettingsPage />} />
+            <Route path="/mese" element={<MonthReviewPage />} />
+            <Route path="/mese/:month" element={<MonthReviewPage />} />
+            <Route path="/debiti" element={<DebtsPage />} />
+            <Route path="/debiti/nuovo" element={<DebtEditPage />} />
+            <Route path="/debiti/:id" element={<DebtEditPage />} />
             <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
             <Route path="/impostazioni/metodo" element={<MethodPage />} />
             <Route path="/impostazioni/conti" element={<AccountsPage />} />
@@ -88,6 +98,7 @@ export function App() {
             <Route path="/impostazioni/memorie" element={<MemoriesPage />} />
             <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
             <Route path="/impostazioni/backup" element={<BackupPage />} />
+            <Route path="/impostazioni/siri" element={<ShortcutPage />} />
             <Route path="/impostazioni/info" element={<AboutPage />} />
             <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
             <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />

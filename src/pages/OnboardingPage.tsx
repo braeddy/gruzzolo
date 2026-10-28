@@ -78,7 +78,7 @@ export function OnboardingPage() {
     <div className="flex flex-1 flex-col pt-safe pb-safe">
       <div className="mx-auto flex h-12 w-full max-w-xl items-center px-2">
         {step > 0 && (
-          <button type="button" onClick={() => setStep(step - 1)} aria-label="Indietro" className="grid size-10 place-items-center rounded-full active:bg-black/[.05]">
+          <button type="button" onClick={() => setStep(step - 1)} aria-label="Indietro" className="grid size-10 place-items-center rounded-full active:bg-ink/[.05]">
             <ChevronLeft className="size-7" strokeWidth={1.8} />
           </button>
         )}
@@ -105,11 +105,11 @@ export function OnboardingPage() {
               </div>
               <TextField label="Come ti chiami?" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Il tuo nome" />
               <Notice>I tuoi dati restano sui tuoi dispositivi. Nessun account, nessun collegamento alla banca.</Notice>
-              <Link to="/collega" className="block rounded-xl border border-line bg-white p-3 text-sm hover:bg-fill">
+              <Link to="/collega" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
                 <span className="font-semibold text-brand">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
                 tutti i dati.
               </Link>
-              <Link to="/gruppi/entra" className="block rounded-xl border border-line bg-white p-3 text-sm hover:bg-fill">
+              <Link to="/gruppi/entra" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
                 <span className="font-semibold text-brand">Ti hanno invitato in un gruppo?</span> Entra subito con il codice: il resto dell’app puoi configurarlo
                 dopo.
               </Link>
@@ -173,7 +173,7 @@ export function OnboardingPage() {
                     role="radio"
                     aria-checked={method === m}
                     onClick={() => setMethod(m)}
-                    className={`w-full rounded-2xl border p-4 text-left transition ${method === m ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-white'}`}
+                    className={`w-full rounded-2xl border p-4 text-left transition ${method === m ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-card'}`}
                   >
                     <span className="block font-bold">{savingMethods[m].label}</span>
                     <span className="mt-0.5 block text-sm text-muted">{savingMethods[m].description}</span>

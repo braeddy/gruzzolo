@@ -71,7 +71,7 @@ function RecurringRow({ data, r }: { data: Data; r: Recurring }) {
   const title = r.note || (r.kind === 'investimento' ? `PAC ${holding?.name ?? ''}` : r.kind === 'trasferimento' ? `Verso ${to?.name ?? ''}` : cat?.name)
   const plus = r.kind === 'entrata'
   return (
-    <Link to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 px-4 py-2.5 active:bg-black/[.04]">
+    <Link to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 px-4 py-2.5 active:bg-ink/[.04]">
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fill text-xl" aria-hidden="true">
         {emoji}
       </span>

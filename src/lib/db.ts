@@ -42,6 +42,8 @@ export interface Transaction {
   toAccountId?: string
   holdingId?: string
   categoryId?: string
+  /** se è la rata di un debito: quale debito sta ripagando */
+  debtId?: string
   date: string
   note: string
   recurringId?: string
@@ -88,6 +90,8 @@ export interface Recurring {
   toAccountId?: string
   holdingId?: string
   categoryId?: string
+  /** rata di un debito: ogni volta che parte, il debito scende */
+  debtId?: string
   note: string
   frequency: Frequency
   /** solo per "personalizzata": ogni quante unità (es. ogni 10 giorni) */
@@ -118,11 +122,35 @@ export interface Holding {
   symbol?: string
   /** quante quote/azioni possiedi */
   quantity?: number
+  /** tasso annuo lordo in percentuale (conti deposito, obbligazioni, titoli di Stato): 3.5 = 3,5% */
+  rate?: number
   /** ultimo prezzo di una quota, in euro */
   price?: number
   /** variazione di oggi, 0.012 = +1,2% */
   priceChange?: number
   priceAt?: string
+  note?: string
+  archived?: boolean
+  createdAt: string
+}
+
+/** un debito da restituire: prestito, finanziamento, mutuo, carta a rate o soldi avuti da una persona */
+export type DebtKind = 'prestito' | 'finanziamento' | 'mutuo' | 'carta' | 'persona' | 'altro'
+
+export interface Debt {
+  id: string
+  name: string
+  kind: DebtKind
+  /** quanto mancava da restituire il giorno in cui l'hai inserito (centesimi) */
+  initialBalance: number
+  /** tasso annuo (TAEG) in percentuale: 7.5 = 7,5% */
+  rate: number
+  /** rata mensile concordata (0 = lo restituisci quando puoi) */
+  monthly: number
+  /** a chi lo devi */
+  lender?: string
+  /** ultima rata prevista */
+  endDate?: string
   note?: string
   archived?: boolean
   createdAt: string
@@ -278,6 +306,7 @@ class GruzzoloDB extends Dexie {
   budgets!: EntityTable<Budget, 'categoryId'>
   recurring!: EntityTable<Recurring, 'id'>
   holdings!: EntityTable<Holding, 'id'>
+  debts!: EntityTable<Debt, 'id'>
   valuations!: EntityTable<Valuation, 'id'>
   memories!: EntityTable<Memory, 'id'>
   decisions!: EntityTable<Decision, 'id'>
@@ -312,6 +341,10 @@ class GruzzoloDB extends Dexie {
       groups: 'id',
       groupRecords: '[groupId+recId], groupId',
     })
+    this.version(4).stores({
+      debts: 'id, kind',
+      transactions: 'id, date, kind, accountId, toAccountId, holdingId, categoryId, recurringId, debtId',
+    })
   }
 }
 
@@ -324,6 +357,7 @@ export const tableNames = [
   'budgets',
   'recurring',
   'holdings',
+  'debts',
   'valuations',
   'memories',
   'decisions',
@@ -397,6 +431,8 @@ export interface Settings {
   watchlist: string[]
   /** ultimo check-up dei conti fatto dall'AI */
   checkup: { text: string; createdAt: string } | null
+  /** commento dell'AI sulla chiusura di un mese */
+  monthReview: { month: string; text: string; createdAt: string } | null
   /** quanto vuoi spendere al massimo ogni mese (null = somma dei budget delle categorie) */
   monthlyBudget: number | null
   /** metodo "paga prima te stesso": percentuale delle entrate da mettere da parte subito */
@@ -406,20 +442,22 @@ export interface Settings {
 /** 'spendibile' è il riquadro principale (patrimonio + budget del mese): il nome resta per chi l'ha già nella Home */
 export type WidgetId =
   | 'spendibile'
+  | 'chiusura'
   | 'mese'
   | 'segnali'
   | 'gruppi'
   | 'metodo'
   | 'salvadanai'
+  | 'debiti'
   | 'scadenze'
   | 'investimenti'
   | 'mercati'
   | 'movimenti'
 
-export const allWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'salvadanai', 'metodo', 'investimenti', 'mercati']
+export const allWidgets: WidgetId[] = ['spendibile', 'chiusura', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'debiti', 'salvadanai', 'metodo', 'investimenti', 'mercati']
 
 /** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
-export const defaultWidgets: WidgetId[] = ['spendibile', 'segnali', 'mese', 'gruppi', 'movimenti']
+export const defaultWidgets: WidgetId[] = ['spendibile', 'chiusura', 'segnali', 'mese', 'gruppi', 'debiti', 'movimenti']
 
 export const defaultWatchlist = ['FTSEMIB.MI', '^GSPC', 'SWDA.MI', 'BTC-EUR', 'GC=F', 'EURUSD=X']
 
@@ -433,6 +471,7 @@ export const defaultSettings: Settings = {
   homeWidgets: null,
   watchlist: defaultWatchlist,
   checkup: null,
+  monthReview: null,
   monthlyBudget: null,
   payFirstPct: 20,
 }

@@ -80,7 +80,7 @@ export function ConsultantPage() {
           </div>
         </Widget>
 
-        <Link to="/posso" className="mb-4 flex break-inside-avoid items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card hover:bg-fill/40">
+        <Link to="/posso" className="mb-4 flex break-inside-avoid items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
             <Scale className="size-6" />
           </span>

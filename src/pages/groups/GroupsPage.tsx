@@ -18,7 +18,7 @@ export function GroupsPage() {
   return (
     <Screen wide title="Gruppi" subtitle="Spese divise con amici e famiglia">
       {list.length === 0 ? (
-        <div className="mx-auto max-w-md rounded-2xl border border-line bg-white p-6 text-center shadow-card">
+        <div className="mx-auto max-w-md rounded-2xl border border-line bg-card p-6 text-center shadow-card">
           <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-soft text-3xl" aria-hidden="true">
             👥
           </div>
@@ -62,7 +62,7 @@ export function GroupsPage() {
 function GroupCard({ view }: { view: GroupView }) {
   const { group, state, unread, loaded } = view
   return (
-    <Link to={`/gruppi/${group.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card hover:bg-fill/40 active:bg-fill">
+    <Link to={`/gruppi/${group.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40 active:bg-fill">
       <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-fill text-2xl" aria-hidden="true">
         {loaded ? state.info.emoji : group.emoji}
       </span>
@@ -127,7 +127,7 @@ export function GroupNewPage() {
                 type="button"
                 onClick={() => setEmoji(x)}
                 aria-pressed={emoji === x}
-                className={`grid size-12 place-items-center rounded-xl border text-2xl ${emoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white'}`}
+                className={`grid size-12 place-items-center rounded-xl border text-2xl ${emoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
               >
                 {x}
               </button>
@@ -146,14 +146,14 @@ export function GroupNewPage() {
                   onChange={(e) => setOthers(others.map((x, j) => (j === i ? e.target.value : x)))}
                   placeholder={`Persona ${i + 1}`}
                   aria-label={`Nome della persona ${i + 1}`}
-                  className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-white px-4 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
                 />
                 {others.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setOthers(others.filter((_, j) => j !== i))}
                     aria-label={`Togli la persona ${i + 1}`}
-                    className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-white"
+                    className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-card"
                   >
                     <X className="size-5" />
                   </button>
@@ -237,7 +237,7 @@ export function GroupJoinPage() {
         </form>
       ) : (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-line bg-white p-4 text-center shadow-card">
+          <div className="rounded-2xl border border-line bg-card p-4 text-center shadow-card">
             <p className="text-sm text-muted">Stai entrando in</p>
             <p className="mt-1 text-2xl font-bold">
               {preview.state.info.emoji} {preview.state.info.name}
@@ -256,7 +256,7 @@ export function GroupJoinPage() {
                   role="radio"
                   aria-checked={choice === o.id}
                   onClick={() => setChoice(o.id)}
-                  className={`flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-lg font-semibold ${choice === o.id ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white'}`}
+                  className={`flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-lg font-semibold ${choice === o.id ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
                 >
                   <span className={`grid size-6 place-items-center rounded-full border-2 ${choice === o.id ? 'border-brand' : 'border-line'}`} aria-hidden="true">
                     {choice === o.id && <span className="size-3 rounded-full bg-brand" />}

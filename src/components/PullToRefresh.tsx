@@ -74,7 +74,7 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<unknown>
       style={{ top: `calc(env(safe-area-inset-top) + ${pulling ? 4 + pull * 0.6 : 60}px)` }}
     >
       <span
-        className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-base font-semibold text-ink shadow-lg ring-1 ring-line"
+        className="flex items-center gap-2 rounded-full bg-card px-4 py-2 text-base font-semibold text-ink shadow-lg ring-1 ring-line"
         style={{ opacity: pulling ? Math.min(1, pull / threshold) : 1 }}
       >
         {state.kind === 'busy' ? (

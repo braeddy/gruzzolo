@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { Download, Lock, Upload } from 'lucide-react'
+import { Download, FileSpreadsheet, Lock, Upload } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, ErrorMessage, Notice, SectionTitle, TextField } from '../../components/ui'
-import { backupNeedsPassword, exportBackup, importBackup, wipeAll } from '../../lib/backup'
+import { backupNeedsPassword, exportBackup, exportCsv, importBackup, wipeAll } from '../../lib/backup'
 import { fullDate } from '../../lib/dates'
 import { useData } from '../../lib/useData'
 
@@ -71,7 +71,7 @@ export function BackupPage() {
       <p className="mt-3 text-base text-muted">Ultimo backup: {data.settings.lastBackup ? fullDate(data.settings.lastBackup.slice(0, 10)) : 'mai'}</p>
 
       <SectionTitle>Crea un backup</SectionTitle>
-      <div className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+      <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
         <TextField
           label="Password del backup (consigliata)"
           type="password"
@@ -87,9 +87,21 @@ export function BackupPage() {
         </Button>
       </div>
 
+      <SectionTitle>Porta i movimenti in un foglio di calcolo</SectionTitle>
+      <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+        <p className="text-base text-muted">
+          Un file CSV con tutti i movimenti: lo apri con Excel, Numbers o Fogli Google, per esempio per darlo al commercialista. Non è un backup: per
+          rimettere i dati nell’app serve il file qui sopra.
+        </p>
+        <Button variant="secondary" onClick={() => exportCsv()} className="w-full">
+          <FileSpreadsheet className="size-5" aria-hidden="true" />
+          Esporta i movimenti (CSV)
+        </Button>
+      </div>
+
       <SectionTitle>Ripristina un backup</SectionTitle>
       {pending ? (
-        <div className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+        <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
           <p className="text-base">
             <strong>{pending.name}</strong> è protetto da password.
           </p>
@@ -121,7 +133,7 @@ export function BackupPage() {
         }}
       />
 
-      {message && <p className="mt-3 rounded-xl bg-green-50 p-3 text-base text-good-ink">{message}</p>}
+      {message && <p className="mt-3 rounded-xl bg-good-soft p-3 text-base text-good-ink">{message}</p>}
       {error && (
         <div className="mt-3">
           <ErrorMessage>{error}</ErrorMessage>

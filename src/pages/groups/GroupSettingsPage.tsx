@@ -66,7 +66,7 @@ export function GroupSettingsPage() {
       <div className="space-y-8">
         <section>
           <h2 className="mb-2 text-lg font-bold">Persone nel gruppo</h2>
-          <div className="divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+          <div className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
             {state.members.map((m) =>
               renaming?.id === m.id ? (
                 <div key={m.id} className="flex gap-2 p-3">
@@ -103,7 +103,7 @@ export function GroupSettingsPage() {
               onChange={(e) => setNewPerson(e.target.value)}
               placeholder="Nome di una persona da aggiungere"
               aria-label="Nome della persona da aggiungere"
-              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-white px-4 text-base outline-none focus:border-brand"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
             />
             <Button onClick={addPerson} disabled={!newPerson.trim()}>
               <Plus className="size-5" aria-hidden="true" />
@@ -119,7 +119,7 @@ export function GroupSettingsPage() {
         {accounts.length > 0 && (
           <section>
             <h2 className="mb-2 text-lg font-bold">I tuoi conti</h2>
-            <div className="space-y-4 rounded-2xl border border-line bg-white p-4 shadow-card">
+            <div className="space-y-4 rounded-2xl border border-line bg-card p-4 shadow-card">
               <Toggle
                 checked={group.mirror}
                 onChange={(v) => updateGroupPrefs(id, { mirror: v, accountId: group.accountId ?? accounts[0]?.id })}
@@ -141,7 +141,7 @@ export function GroupSettingsPage() {
 
         <section>
           <h2 className="mb-2 text-lg font-bold">Nome e simbolo</h2>
-          <div className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
             <TextField label="Nome del gruppo" value={currentName} onChange={(e) => setName(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               {groupEmojis.map((x) => (
@@ -150,7 +150,7 @@ export function GroupSettingsPage() {
                   type="button"
                   onClick={() => setEmoji(x)}
                   aria-pressed={currentEmoji === x}
-                  className={`grid size-12 place-items-center rounded-xl border text-2xl ${currentEmoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-white'}`}
+                  className={`grid size-12 place-items-center rounded-xl border text-2xl ${currentEmoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
                 >
                   {x}
                 </button>

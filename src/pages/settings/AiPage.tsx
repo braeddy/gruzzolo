@@ -25,7 +25,7 @@ const steps: Record<AiProviderId, string[]> = {
 function GoogleHelp({ onGroq }: { onGroq: () => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-2xl border border-line bg-white">
+    <div className="rounded-2xl border border-line bg-card">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-2 text-left text-base font-semibold">
         Google dice «403» o ti chiede l’età?
         <ChevronDown className={`size-5 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -157,7 +157,7 @@ export function AiPage() {
                 role="radio"
                 aria-checked={chosen === id}
                 onClick={() => setProvider(id)}
-                className={`w-full rounded-2xl border p-4 text-left ${chosen === id ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-white'}`}
+                className={`w-full rounded-2xl border p-4 text-left ${chosen === id ? 'border-brand bg-brand-soft/40 ring-1 ring-brand' : 'border-line bg-card'}`}
               >
                 <span className="block font-bold">
                   {providers[id].label}
@@ -168,7 +168,7 @@ export function AiPage() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-4 text-base">
+          <div className="rounded-2xl border border-line bg-card p-4 text-base">
             <p className="font-bold">Cosa riceve l’AI quando la usi</p>
             <p className="mt-1">
               Un riassunto dei tuoi numeri: saldi, spese per categoria, obiettivi, scadenze, investimenti, la tua età e le cose che le chiedi di ricordare.
