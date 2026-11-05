@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowUp, Brain, Camera, RefreshCw, Square, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowUp, Camera, Check, RefreshCw, Square, Trash2, Undo2, X } from 'lucide-react'
 import { HeaderButton, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
 import { VerdictBadge } from '../components/VerdictBadge'
-import { AppIcon } from '../components/Logo'
 import { ButtonLink } from '../components/ui'
 import { providers, shrinkImage } from '../lib/ai'
 import { askAssistant } from '../lib/assistant'
@@ -16,14 +15,7 @@ import { eur } from '../lib/money'
 import { deleteTransaction } from '../lib/ops'
 import { useData } from '../lib/useData'
 
-const suggestions = [
-  'Come sta andando questo mese?',
-  'Quanto posso ancora spendere?',
-  'Dove spendo di più rispetto a quanto guadagno?',
-  'Posso permettermi un iPhone da 1.000 €?',
-  'Come posso risparmiare 200 € al mese?',
-  'Chi mi deve dei soldi nei gruppi?',
-]
+const suggestions = ['Come sta andando questo mese?', 'Quanto posso ancora spendere?', 'Posso permettermi un iPhone da 1.000 €?', 'Chi mi deve dei soldi?']
 
 // Chat con il consulente: le risposte possono contenere schede (movimento registrato, verdetto, memoria)
 export function ChatPage() {
@@ -100,32 +92,18 @@ export function ChatPage() {
     <div className="flex flex-1 flex-col">
       <Screen
         back="/consulente"
-        title={
-          <span className="flex items-center justify-center gap-2">
-            <AppIcon className="size-7" />
-            <span>
-              <span className="block text-base leading-tight">Gruzzolo AI</span>
-              <span className="block text-xs leading-tight font-normal text-muted">{ai ? providers[ai.provider].label : 'non collegata'}</span>
-            </span>
-          </span>
-        }
+        title="Consulente"
         right={
-          <>
-            <Link to="/impostazioni/memorie" aria-label="Memorie dell’AI" className="grid size-10 place-items-center rounded-full active:bg-ink/5">
-              <Brain className="size-6" strokeWidth={1.8} />
-            </Link>
-            {messages.length > 0 && (
-              <HeaderButton onClick={clear} label="Cancella conversazione">
-                <Trash2 className="size-5" strokeWidth={1.8} />
-              </HeaderButton>
-            )}
-          </>
+          messages.length > 0 ? (
+            <HeaderButton onClick={clear} label="Cancella conversazione">
+              <Trash2 className="size-5" strokeWidth={1.9} />
+            </HeaderButton>
+          ) : undefined
         }
       >
         {!ai ? (
           <div className="flex flex-col items-center py-10 text-center">
-            <AppIcon className="size-20" />
-            <h2 className="mt-4 text-xl font-bold">Collega l’AI per iniziare</h2>
+            <h2 className="text-xl font-bold">Collega l’AI per iniziare</h2>
             <p className="mt-1 max-w-xs text-muted">È gratis: ti serve solo una chiave di Google Gemini o Groq. Ti guido passo passo.</p>
             <ButtonLink to="/impostazioni/ai" className="mt-5">
               Collega ora
@@ -134,15 +112,11 @@ export function ChatPage() {
         ) : (
           <div className="space-y-3 pb-28">
             {messages.length === 0 && (
-              <div className="flex flex-col items-center pt-6 pb-2 text-center">
-                <AppIcon className="size-20" />
-                <h2 className="mt-3 text-xl font-bold">Ciao{data.settings.profile.name ? ` ${data.settings.profile.name}` : ''}! 👋</h2>
-                <p className="mt-1 max-w-xs text-sm text-muted">
-                  Conosco le tue entrate, le spese del mese, gli obiettivi e i conti con gli amici. Chiedimi quello che vuoi, oppure raccontami una spesa e la registro io, anche se è da dividere con un gruppo.
-                </p>
+              <div className="flex flex-col items-center pt-8 pb-2 text-center">
+                <p className="max-w-xs text-lg text-muted">Chiedimi quello che vuoi, oppure raccontami una spesa e la registro io.</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-line bg-card px-3.5 py-2 text-sm hover:bg-fill active:bg-fill">
+                    <button key={s} type="button" onClick={() => send(s)} className="min-h-11 rounded-full bg-card px-4 py-2 text-base">
                       {s}
                     </button>
                   ))}
@@ -153,18 +127,17 @@ export function ChatPage() {
               <Bubble key={m.id} message={m} onRetry={!busy && i === messages.length - 1 && (m.error || m.offline) ? () => retry(m.id) : undefined} />
             ))}
             {!busy && messages.at(-1)?.role === 'assistant' && !messages.at(-1)?.error && (messages.at(-1)?.followUps?.length ?? 0) > 0 && (
-              <div className="flex flex-wrap gap-2 pl-9">
+              <div className="flex flex-wrap gap-2">
                 {messages.at(-1)!.followUps!.map((s) => (
-                  <button key={s} type="button" onClick={() => send(s)} className="min-h-11 rounded-full border border-line bg-card px-3.5 py-2 text-left text-sm hover:bg-fill active:bg-fill">
+                  <button key={s} type="button" onClick={() => send(s)} className="min-h-11 rounded-full bg-ink/[.07] px-4 py-2 text-left text-base">
                     {s}
                   </button>
                 ))}
               </div>
             )}
             {busy && (
-              <div className="flex items-end gap-2">
-                <AppIcon className="size-7 shrink-0" />
-                <div className="min-w-0 rounded-2xl border border-line bg-card px-4 py-3" role="status">
+              <div className="flex">
+                <div className="min-w-0 rounded-2xl bg-card px-4 py-3" role="status">
                   <span className="flex h-5 items-center gap-1" aria-hidden="true">
                     {[0, 1, 2].map((i) => (
                       <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
@@ -185,7 +158,7 @@ export function ChatPage() {
             e.preventDefault()
             send(text)
           }}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur lg:left-64"
+          className="fixed inset-x-0 bottom-0 z-30 bg-canvas/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur lg:left-64"
         >
           <div className="mx-auto max-w-2xl">
             {image && (
@@ -201,7 +174,7 @@ export function ChatPage() {
                 </button>
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-[24px] border border-line bg-card p-1.5 pl-2">
+            <div className="flex items-end gap-2 rounded-[24px] bg-card p-1.5 pl-3">
               {providers[ai.provider].vision && (
                 <>
                   <button
@@ -272,12 +245,11 @@ function Bubble({ message: m, onRetry }: { message: ChatMessage; onRetry?: () =>
       </div>
     )
   return (
-    <div className="flex items-end gap-2">
-      <AppIcon className="size-7 shrink-0" />
-      <div className="min-w-0 max-w-[85%] space-y-2">
+    <div className="flex">
+      <div className="min-w-0 max-w-[90%] space-y-2">
         {m.cards?.map((c, i) => <CardView key={i} card={c} messageId={m.id} index={i} />)}
         {m.content && (
-          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-base ${m.error ? 'bg-bad-soft text-bad-ink' : 'border border-line bg-card shadow-card'}`}>
+          <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-base ${m.error ? 'bg-bad-soft text-bad-ink' : 'bg-card'}`}>
             <RichText text={m.content} />
             {m.error && /chiave|modello/.test(m.content) && (
               <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">
@@ -300,7 +272,7 @@ function Bubble({ message: m, onRetry }: { message: ChatMessage; onRetry?: () =>
 function CardView({ card, messageId, index }: { card: ChatCard; messageId: string; index: number }) {
   if (card.type === 'verdetto')
     return (
-      <div className="rounded-2xl border border-line bg-card p-3">
+      <div className="rounded-2xl bg-card p-3">
         <p className="text-sm text-muted">
           {card.item} · {eur(card.price)}
         </p>
@@ -311,8 +283,8 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
     )
   if (card.type === 'memoria')
     return (
-      <div className="flex gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
-        <Brain className="size-4 shrink-0 text-brand-ink" aria-hidden="true" />
+      <div className="flex gap-2 rounded-2xl bg-card p-3 text-sm">
+        <Check className="size-4 shrink-0 text-brand-ink" aria-hidden="true" />
         <span>
           <span className="font-semibold">Me lo ricorderò:</span> {card.text}
         </span>
@@ -332,7 +304,7 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
       await db.chat.update(messageId, { cards: msg.cards.map((x, i) => (i === index && x.type === 'gruppo' ? { ...x, undone: true } : x)) })
     }
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-friends-soft p-3 text-sm">
+      <div className="flex items-center gap-2 rounded-2xl bg-friends-soft p-3 text-sm">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{card.undone ? '↩︎ Annullato' : '✓ Segnato nel gruppo'}</span>
           <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
@@ -355,7 +327,7 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
       await db.chat.update(messageId, { cards })
     }
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
+      <div className="flex items-center gap-2 rounded-2xl bg-card p-3 text-sm">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{card.undone ? '↩︎ Annullato' : '✓ Registrato'}</span>
           <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
@@ -369,5 +341,5 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
       </div>
     )
   }
-  return <div className="rounded-2xl border border-line bg-card p-3 text-sm">✓ {card.text}</div>
+  return <div className="rounded-2xl bg-card p-3 text-sm">✓ {card.text}</div>
 }

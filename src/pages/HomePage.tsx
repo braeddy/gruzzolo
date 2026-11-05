@@ -1,12 +1,9 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import { LayoutDashboard, ScanFace, Share, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Share, X } from 'lucide-react'
 import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { icons } from '../components/icons'
-import { Button, IconTile } from '../components/ui'
 import {
-  AffordRow,
   CategoriesWidget,
   DebtsWidget,
   GroupsWidget,
@@ -22,7 +19,7 @@ import {
   UpcomingWidget,
 } from '../components/widgets'
 import { allWidgets, defaultWidgets, setSetting, type WidgetId } from '../lib/db'
-import { fullDate, monthOf, today } from '../lib/dates'
+import { monthLabel, monthOf, shiftMonth, today } from '../lib/dates'
 import type { Data } from '../lib/finance'
 import { createLock, lockSupported } from '../lib/lock'
 import { readSetting, writeSetting } from '../lib/storage'
@@ -32,10 +29,10 @@ export const widgetLabels: Record<WidgetId, string> = {
   chiusura: 'Com’è andato il mese scorso',
   movimenti: 'Movimenti del mese',
   categorie: 'Dove vanno i soldi',
-  gruppi: 'Con gli amici',
-  segnali: 'Da tenere d’occhio',
+  gruppi: 'Amici',
+  gestisci: 'Budget, fisse, salvadanai, debiti',
   scadenze: 'In arrivo',
-  gestisci: 'Gestisci il mese',
+  segnali: 'Da tenere d’occhio',
   andamento: 'Ultimi 6 mesi',
   mossa: 'La tua prossima mossa',
   salvadanai: 'Salvadanai',
@@ -47,10 +44,10 @@ const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
   chiusura: (d) => <MonthClosedWidget data={d} />,
   movimenti: (d, m) => <RecentWidget data={d} month={m} />,
   categorie: (d, m) => <CategoriesWidget data={d} month={m} />,
-  gruppi: (d) => <GroupsWidget data={d} />,
-  segnali: (d) => <InsightsWidget data={d} />,
+  gruppi: () => <GroupsWidget />,
+  gestisci: () => <ManageWidget />,
   scadenze: (d) => <UpcomingWidget data={d} />,
-  gestisci: (d) => <ManageWidget data={d} />,
+  segnali: (d) => <InsightsWidget data={d} />,
   andamento: (d) => <TrendWidget data={d} />,
   mossa: (d) => <NextMoveWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
@@ -63,43 +60,58 @@ export function homeWidgets(d: Data) {
   return (d.settings.homeWidgets ?? defaultWidgets).filter((w) => allWidgets.includes(w))
 }
 
-// Tutto ruota attorno al mese: in cima sempre il riquadro con quanto hai speso rispetto a quanto è entrato,
-// sotto i movimenti e il resto. Le frecce del riquadro portano indietro nei mesi passati e tutta la pagina li segue.
+/** "Novembre": l'anno si scrive solo se non è quello in corso */
+function MonthTitle({ month }: { month: string }) {
+  const [name, year] = monthLabel(month).split(' ')
+  return (
+    <span className="capitalize">
+      {name}
+      {year !== today().slice(0, 4) && <span className="ml-2 text-xl font-semibold text-muted">{year}</span>}
+    </span>
+  )
+}
+
+// Il titolo della pagina è il mese: tutto ruota attorno a lui, e le frecce portano ai mesi passati con tutta la pagina.
 export function HomePage() {
   const data = useData()
-  const [month, setMonth] = useState(() => monthOf(today()))
+  const now = monthOf(today())
+  const [month, setMonth] = useState(now)
   if (!data) return <Splash />
-  const name = data.settings.profile.name
 
   return (
     <Screen
       wide
-      title={name ? `Ciao ${name}` : 'Ciao!'}
-      subtitle={fullDate(today())}
+      title={<MonthTitle month={month} />}
       right={
-        <span className="lg:hidden">
-          <HeaderLink to="/impostazioni" label="Impostazioni">
-            <icons.impostazioni className="size-6" strokeWidth={2} />
-          </HeaderLink>
-        </span>
+        <>
+          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-11 place-items-center rounded-full hover:bg-ink/5 active:bg-ink/5">
+            <ChevronLeft className="size-6" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMonth(shiftMonth(month, 1))}
+            disabled={month >= now}
+            aria-label="Mese successivo"
+            className="grid size-11 place-items-center rounded-full hover:bg-ink/5 active:bg-ink/5 disabled:opacity-25"
+          >
+            <ChevronRight className="size-6" aria-hidden="true" />
+          </button>
+          <span className="lg:hidden">
+            <HeaderLink to="/impostazioni" label="Impostazioni">
+              <icons.impostazioni className="size-6" strokeWidth={1.9} />
+            </HeaderLink>
+          </span>
+        </>
       }
     >
-      <InstallHint />
-      <FaceIdHint data={data} />
       <div className="gap-4 md:columns-2 xl:columns-3">
-        <MonthHero data={data} month={month} onMonth={setMonth} />
-        <AffordRow />
+        <MonthHero data={data} month={month} />
+        <InstallHint />
+        <FaceIdHint data={data} />
         {homeWidgets(data).map((id) => (
           <Fragment key={id}>{render[id](data, month)}</Fragment>
         ))}
       </div>
-      <Link
-        to="/impostazioni/home"
-        className="mx-auto mt-2 flex h-12 w-fit items-center gap-2 rounded-xl px-4 text-base font-semibold text-brand-ink hover:bg-brand-soft"
-      >
-        <LayoutDashboard className="size-5" aria-hidden="true" />
-        Scegli cosa vedere qui
-      </Link>
     </Screen>
   )
 }
@@ -130,20 +142,14 @@ function FaceIdHint({ data }: { data: Data }) {
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
-      <IconTile icon={ScanFace} tone="brand" />
-      <span className="min-w-0 flex-1 basis-48">
-        <span className="block text-base font-semibold">Proteggi i tuoi conti con Face ID</span>
-        <span className="block text-sm text-muted">Chi prende il telefono sbloccato non vedrà i tuoi soldi.</span>
-      </span>
-      <span className="flex w-full gap-2 sm:w-auto">
-        <Button size="sm" variant="secondary" onClick={close} className="flex-1 sm:flex-none">
-          Non ora
-        </Button>
-        <Button size="sm" onClick={enable} busy={busy} className="flex-1 sm:flex-none">
-          Attiva
-        </Button>
-      </span>
+    <div className="mb-6 flex min-h-14 break-inside-avoid items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-4">
+      <span className="min-w-0 flex-1 text-base font-medium">Proteggi l’app con Face ID</span>
+      <button type="button" onClick={enable} disabled={busy} className="min-h-11 shrink-0 px-2 text-base font-semibold text-brand-ink disabled:opacity-50">
+        Attiva
+      </button>
+      <button type="button" aria-label="Non ora" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full text-muted active:bg-fill">
+        <X className="size-5" aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -155,11 +161,10 @@ function InstallHint() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   if (hidden || standalone || !ios) return null
   return (
-    <div className="relative mb-4 rounded-2xl border border-line bg-card p-4 pr-12 text-base shadow-card">
-      <p className="font-semibold">Installa Gruzzolo sull’iPhone</p>
+    <div className="relative mb-6 break-inside-avoid rounded-2xl bg-card p-4 pr-12 text-base">
+      <p className="font-medium">Installa Gruzzolo sull’iPhone</p>
       <p className="mt-0.5 text-muted">
-        Tocca <Share className="inline size-5 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home». Così funziona come
-        un’app e i dati restano al sicuro.
+        Tocca <Share className="inline size-5 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home».
       </p>
       <button
         type="button"
@@ -168,9 +173,9 @@ function InstallHint() {
           writeSetting('gruzzolo-install-visto', '1')
           setHidden(true)
         }}
-        className="absolute top-2 right-2 grid size-11 place-items-center rounded-full active:bg-ink/5"
+        className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full text-muted active:bg-fill"
       >
-        <X className="size-5" />
+        <X className="size-5" aria-hidden="true" />
       </button>
     </div>
   )

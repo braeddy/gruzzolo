@@ -4,7 +4,8 @@
    Linguaggio dei colori, uguale ovunque:
      azzurro = entrate · arancione = uscite · verde acqua = da parte · viola = amici e gruppi
      verde brand = azioni principali (pulsanti, selezioni, pagina attiva).
-   Il riquadro del mese è l'unica superficie scura: è il pezzo più importante di ogni schermata. */
+   Il riquadro del mese è l'unica superficie scura: è il pezzo più importante di ogni schermata.
+   Stile: pulito e piatto. Riquadri senza bordi né ombre sullo sfondo, un solo colore forte per volta. */
 @theme {
   /* un carattere solo: su iPhone è il San Francisco arrotondato, altrove il sans del sistema */
   --font-sans: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -19,13 +20,13 @@
   --color-brand-light: #3ad6a0;
   --color-brand-soft: #e2f3eb;
 
-  --color-canvas: #f5f5f0;
+  --color-canvas: #f1f1ed;
   --color-card: #ffffff;
   --color-field: #ffffff;
   --color-ink: #14201b;
   /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */
   --color-muted: #4d5a54;
-  --color-line: #e5e5de;
+  --color-line: #eaeae4;
   --color-fill: #f0f0ea;
   --color-fill-strong: #e3e3db;
 
@@ -62,7 +63,6 @@
   --color-info-soft: #e7f2fb;
   --color-info-ink: #0b5c8a;
 
-  --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px -16px rgba(20, 32, 27, 0.14);
   --shadow-add: 0 10px 22px -8px rgba(11, 122, 83, 0.65);
 
   /* grafici: griglia, assi ed etichette (cambiano con il tema) */
@@ -84,7 +84,7 @@
   --color-fill-strong: #2b3430;
   --color-field: #181e1b;
   --color-canvas: #0e1210;
-  --color-card: #161c19;
+  --color-card: #181e1b;
 
   --color-brand: #0e8a5f;
   --color-brand-strong: #0b7450;
@@ -118,7 +118,6 @@
   --color-info-soft: #112a3b;
   --color-info-ink: #7cc7ee;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-add: 0 10px 22px -8px rgba(0, 0, 0, 0.8);
 
   --color-grid: #2a322e;

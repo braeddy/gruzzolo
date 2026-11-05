@@ -37,10 +37,10 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
               <button type="button" onClick={goBack} aria-label="Indietro" className={iconButtonClass}>
                 <ChevronLeft className="size-6" strokeWidth={2} />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
             </>
           ) : (
-            <div className="min-w-0 flex-1 px-2 pt-2 pb-1 lg:px-0 lg:pt-6">
+            <div className="min-w-0 flex-1 px-2 pt-2 pb-1 lg:px-0 lg:pt-5">
               <h1 className="truncate text-[1.875rem] leading-tight font-extrabold tracking-tight">{title}</h1>
               {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
             </div>

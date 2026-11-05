@@ -150,7 +150,7 @@ export function AccountPage() {
 
       <SectionTitle>Movimenti</SectionTitle>
       {txs.length ? (
-        <div className="rounded-2xl border border-line bg-card px-4 py-1 shadow-card">
+        <div className="rounded-2xl bg-card px-4 py-1">
           {txs.slice(0, 100).map((t) => (
             <TxRow key={t.id} data={data} tx={t} withDay />
           ))}

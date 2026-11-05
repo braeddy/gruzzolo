@@ -5,7 +5,7 @@ Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese div
 ## Cosa fa
 
 - **Il mese**: quanto hai speso rispetto a quanto è entrato, quanto resta, cosa deve ancora uscire e come finisci il mese a questo ritmo. Si può tornare ai mesi passati
-- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, ricorrenti automatici, grafici per categoria rispetto alle entrate
+- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, si trascinano a sinistra per eliminarli (con Annulla), ricorrenti automatici, grafici per categoria rispetto alle entrate
 - **Gruppi**: spese divise con amici e famiglia in parti uguali, a cifre, in percentuale o a quote, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi», invito con un link e promemoria
 - **Consulente**: chat (registra anche le spese e quelle dei gruppi), «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), la prossima mossa, dove risparmiare, check-up, parere su ogni spesa
 - **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, debiti con gli interessi veri

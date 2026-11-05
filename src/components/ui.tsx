@@ -1,5 +1,6 @@
 import {
   useId,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -7,7 +8,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link, type LinkProps } from 'react-router'
-import { ChevronLeft, ChevronRight, Info, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Info, LoaderCircle, type LucideIcon } from 'lucide-react'
 
 type Variant = 'primary' | 'secondary' | 'brand' | 'danger'
 type Size = 'md' | 'sm'
@@ -16,7 +17,7 @@ type Look = { variant?: Variant; size?: Size }
 // Pulsante principale verde; secondario grigio chiaro
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
-  secondary: 'bg-fill text-ink hover:bg-fill-strong active:bg-fill-strong',
+  secondary: 'bg-ink/[.07] text-ink hover:bg-ink/10 active:bg-ink/10',
   brand: 'bg-ink text-canvas active:opacity-90',
   danger: 'bg-bad-soft text-bad-ink active:bg-bad-soft',
 }
@@ -156,7 +157,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-xl bg-fill-strong/80 p-1">
+    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-xl bg-ink/[.07] p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -164,7 +165,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-11 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-card text-ink shadow-sm' : 'text-muted'}`}
+          className={`min-h-10 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-card text-ink' : 'text-muted'}`}
         >
           {o.label}
         </button>
@@ -179,7 +180,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-semibold transition ${active ? 'bg-brand text-white' : 'bg-fill hover:bg-fill-strong active:bg-fill-strong'}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-medium transition ${active ? 'bg-brand text-white' : 'bg-ink/[.07] hover:bg-ink/10 active:bg-ink/10'}`}
     >
       {children}
     </button>
@@ -189,7 +190,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
 // ---------- piastrine ----------
 
 /** di cosa parla un riquadro: il colore è sempre lo stesso per la stessa cosa (vedi index.css) */
-export type Tone = 'brand' | 'in' | 'out' | 'saved' | 'friends' | 'warn' | 'bad' | 'neutral'
+export type Tone = 'brand' | 'in' | 'out' | 'saved' | 'friends' | 'warn' | 'bad' | 'neutral' | 'plain'
 
 const tileTones: Record<Tone, string> = {
   brand: 'bg-brand-soft text-brand-ink',
@@ -200,6 +201,8 @@ const tileTones: Record<Tone, string> = {
   warn: 'bg-warn-soft text-warn-ink',
   bad: 'bg-bad-soft text-bad-ink',
   neutral: 'bg-fill text-ink',
+  // senza piastrina: nelle righe degli elenchi basta l'icona
+  plain: 'text-ink',
 }
 
 const tileSizes = {
@@ -240,7 +243,7 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-line bg-card shadow-card ${className}`}>{children}</div>
+  return <div className={`rounded-2xl bg-card p-4 ${className}`}>{children}</div>
 }
 
 /** titolo di una sezione della pagina, con link facoltativo a destra ("Vedi tutti") */
@@ -266,7 +269,7 @@ export function Section({ title, children }: { title?: string; children: ReactNo
   return (
     <section className="mb-5">
       {title && <h2 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">{title}</h2>}
-      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">{children}</div>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">{children}</div>
     </section>
   )
 }
@@ -278,7 +281,7 @@ type RowIcon = TileIcon
 function RowContent({ icon, tone, children, detail, trailing }: { icon?: RowIcon; tone?: Tone; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
   return (
     <>
-      {icon && <IconTile icon={icon} tone={tone ?? 'neutral'} size="sm" />}
+      {icon && <IconTile icon={icon} tone={tone ?? 'plain'} size="sm" />}
       {/* niente testo tagliato: con il testo grande le righe vanno a capo */}
       <span className="min-w-0 flex-1">
         <span className="block break-words">{children}</span>
@@ -363,39 +366,70 @@ export function Stat({ label, value, detail }: { label: string; value: ReactNode
 }
 
 /**
- * riquadro della Home e dei cruscotti: titolo con piastrina colorata, link facoltativo a destra.
- * break-inside-avoid: su schermi larghi i riquadri si dispongono in colonne
+ * una sezione della pagina: il titolo sta fuori, sullo sfondo, il contenuto in un riquadro piatto.
+ * flush: niente margine interno, per gli elenchi che arrivano fino al bordo.
+ * break-inside-avoid: su schermi larghi le sezioni si dispongono in colonne
  */
-export function Widget({
-  title,
-  icon,
-  tone = 'neutral',
-  action,
-  children,
-  className = '',
-}: {
-  title: ReactNode
-  icon?: LucideIcon
-  tone?: Tone
-  action?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
+export function Widget({ title, action, flush = false, children, className = '' }: { title: ReactNode; action?: ReactNode; flush?: boolean; children: ReactNode; className?: string }) {
   return (
-    <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-card p-4 shadow-card ${className}`}>
-      <div className="mb-3 flex items-center gap-2.5">
-        {icon && <IconTile icon={icon} tone={tone} size="sm" />}
-        <h2 className="min-w-0 flex-1 text-lg leading-tight font-bold">{title}</h2>
+    <section className={`mb-6 break-inside-avoid ${className}`}>
+      <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+        <h2 className="min-w-0 text-lg leading-tight font-bold">{title}</h2>
         {action}
       </div>
-      {children}
+      <div className={`rounded-2xl bg-card ${flush ? 'overflow-hidden' : 'p-4'}`}>{children}</div>
     </section>
+  )
+}
+
+/** una riga che si apre: i dettagli stanno lì, senza riempire la pagina */
+export function Disclosure({
+  summary,
+  detail,
+  icon,
+  defaultOpen = false,
+  children,
+}: {
+  summary: ReactNode
+  detail?: ReactNode
+  icon?: TileIcon
+  defaultOpen?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`${rowClass} hover:bg-fill/60 active:bg-fill`}>
+        {icon && <IconTile icon={icon} tone="plain" size="sm" />}
+        <span className="min-w-0 flex-1">
+          <span className="block break-words">{summary}</span>
+          {detail && <span className="block text-sm text-muted">{detail}</span>}
+        </span>
+        <ChevronDown className={`size-5 shrink-0 text-muted transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && <div className="px-4 pb-4">{children}</div>}
+    </div>
+  )
+}
+
+/** l'unico «Salva» di un modulo: in alto a destra, sempre raggiungibile anche con la tastiera aperta */
+export function SaveButton({ form, onClick, busy, children = 'Salva' }: { form?: string; onClick?: () => void; busy?: boolean; children?: ReactNode }) {
+  return (
+    <button
+      type={form ? 'submit' : 'button'}
+      form={form}
+      onClick={onClick}
+      disabled={busy}
+      className="mr-1 grid min-h-10 place-items-center rounded-full bg-brand px-4 text-base font-semibold text-white active:bg-brand-strong disabled:opacity-50"
+    >
+      {children}
+    </button>
   )
 }
 
 /** il mese da guardare, con le frecce per andare avanti e indietro (mai oltre il mese in corso) */
 export function MonthSwitch({ label, canGoForward, onBack, onForward, light = false }: { label: string; canGoForward: boolean; onBack: () => void; onForward: () => void; light?: boolean }) {
-  const button = `grid size-11 place-items-center rounded-full disabled:opacity-25 ${light ? 'text-white hover:bg-white/10 active:bg-white/15' : 'hover:bg-fill active:bg-fill'}`
+  const button = `grid size-11 place-items-center rounded-full disabled:opacity-25 ${light ? 'text-white hover:bg-white/10 active:bg-white/15' : 'hover:bg-ink/5 active:bg-ink/5'}`
   return (
     <div className="flex items-center justify-between">
       <button type="button" onClick={onBack} aria-label="Mese precedente" className={button}>

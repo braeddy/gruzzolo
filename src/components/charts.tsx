@@ -115,10 +115,10 @@ export function CategoryBars({ items, total, base = 0, onSelect }: { items: BarI
             <span className="mb-1 flex items-center gap-2 text-base">
               <span aria-hidden="true">{it.emoji}</span>
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
-              {whole > 0 && <span className="text-sm text-muted tabular-nums">{Math.round((it.value / whole) * 100)}%</span>}
-              <span className="w-[5.5rem] text-right font-semibold tabular-nums">{eur(it.value, { round: true })}</span>
+              <span className="font-semibold tabular-nums">{eur(it.value, { round: true })}</span>
+              {base > 0 && <span className="w-10 text-right text-sm text-muted tabular-nums">{Math.round((it.value / whole) * 100)}%</span>}
             </span>
-            <span className="block h-2 rounded-full bg-fill">
+            <span className="block h-1.5 rounded-full bg-fill">
               <span className="block h-full rounded-full bg-out" style={{ width: `${Math.max(2, (it.value / max) * 100)}%` }} />
             </span>
           </button>

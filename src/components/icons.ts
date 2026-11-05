@@ -31,9 +31,9 @@ import {
 // Gerarchia, dalla più importante:
 //  1. Aggiungi: il cerchio verde al centro della barra in basso, l'unico pulsante sempre a portata di pollice.
 //  2. Le quattro sezioni nella barra: Mese, Movimenti, Gruppi, Consulente. Icona + nome, mai solo icona.
-//  3. I titoli dei riquadri: icona in una piastrina colorata (IconTile, misura piccola). Il colore dice di cosa si parla.
-//  4. Le righe degli elenchi: emoji della categoria o icona su piastrina neutra.
-//  5. Le azioni secondarie (impostazioni, correggi, elimina): icona semplice senza piastrina, in grigio.
+//  3. Le righe degli elenchi: emoji della categoria o icona semplice, senza piastrina.
+//  4. Le azioni secondarie (impostazioni, correggi): icona semplice in grigio.
+// I titoli delle sezioni non hanno icona: bastano le parole.
 
 export const icons = {
   // sezioni

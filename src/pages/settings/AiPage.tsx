@@ -26,7 +26,7 @@ const steps: Record<AiProviderId, string[]> = {
 function GoogleHelp({ onGroq }: { onGroq: () => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-2xl border border-line bg-card">
+    <div className="rounded-2xl bg-card">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-2 text-left text-base font-semibold">
         Google dice «403» o ti chiede l’età?
         <ChevronDown className={`size-5 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -173,7 +173,7 @@ export function AiPage() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-line bg-card p-4 text-base">
+          <div className="rounded-2xl bg-card p-4 text-base">
             <p className="font-bold">Cosa riceve l’AI quando la usi</p>
             <p className="mt-1">
               Solo quello che serve alla domanda: entrate e spese del mese, categorie, obiettivi, debiti, scadenze, la tua età e le cose che le chiedi di ricordare. Se chiedi dei gruppi, anche i nomi degli amici e le spese del gruppo.

@@ -60,7 +60,7 @@ export function ShortcutPage() {
         <SectionTitle>Passo per passo</SectionTitle>
         <ol className="space-y-3">
           {steps.map((s, i) => (
-            <li key={i} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+            <li key={i} className="flex gap-3 rounded-2xl bg-card p-4">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-base font-bold text-brand-ink">{i + 1}</span>
               <span className="min-w-0 flex-1 text-base">{s}</span>
             </li>

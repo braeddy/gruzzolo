@@ -467,10 +467,10 @@ export type WidgetId =
   | 'debiti'
   | 'metodo'
 
-export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'segnali', 'scadenze', 'gestisci', 'andamento', 'mossa', 'salvadanai', 'debiti', 'metodo']
+export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'debiti', 'metodo']
 
-/** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
-export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'segnali', 'scadenze', 'gestisci']
+/** Home essenziale: il resto si accende in Impostazioni → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
+export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci']
 
 export const defaultSettings: Settings = {
   onboarded: false,

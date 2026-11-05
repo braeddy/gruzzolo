@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const background = '#f5f5f0'
+const background = '#f1f1ed'
 
 export default defineConfig({
   // in sviluppo le chiamate /api vanno al server già pubblicato su Cloudflare

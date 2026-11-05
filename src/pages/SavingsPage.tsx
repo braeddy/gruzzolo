@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { Plus } from 'lucide-react'
 import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { icons } from '../components/icons'
 import { MethodWidget, PotRows } from '../components/widgets'
 import { Term } from '../components/Term'
 import { Meter, Widget } from '../components/ui'
@@ -28,7 +27,7 @@ export function GoalsPage() {
       }
     >
       <EmergencyCard data={data} />
-      <Widget title="I tuoi obiettivi" icon={icons.salvadanai} tone="saved">
+      <Widget title="I tuoi obiettivi">
         <PotRows data={data} />
       </Widget>
       {showMethod && <MethodWidget data={data} />}
@@ -40,7 +39,7 @@ function EmergencyCard({ data }: { data: Data }) {
   const em = emergency(data)
   if (typical(data).expense <= 0) return null
   return (
-    <section className="mb-4 rounded-2xl border border-line bg-card p-4 shadow-card">
+    <section className="mb-6 rounded-2xl bg-card p-4">
       <p className="text-base">
         <Term word="emergenza" />:{' '}
         <strong>{em.ok ? 'completo' : `${Number.isFinite(em.months) ? em.months.toFixed(1).replace('.', ',') : 'molti'} mesi su ${em.targetMonths}`}</strong>

@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, Empty, Notice, TextArea } from '../../components/ui'
+import { SwipeRow } from '../../components/SwipeRow'
 import { db, newId, nowIso } from '../../lib/db'
 import { shortDate } from '../../lib/dates'
+import { removeMemory } from '../../lib/ops'
 import { useData } from '../../lib/useData'
 
+/** le cose importanti che l'AI ricorda di te: si aggiungono qui sotto e si cancellano trascinando a sinistra */
 export function MemoriesPage() {
   const data = useData()
   const [text, setText] = useState('')
@@ -20,35 +22,39 @@ export function MemoriesPage() {
 
   return (
     <Screen title="Cosa ricorda di te" back="/impostazioni">
-      <Notice>
-        L’AI salva qui le cose importanti che le racconti (progetti, decisioni, preferenze) e le usa in ogni consiglio. Puoi aggiungerne o cancellarne quando vuoi.
-      </Notice>
-      <div className="mt-4 space-y-2">
-        <TextArea label="Aggiungi un ricordo" value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Es. A giugno mi sposo, voglio spendere al massimo 8.000 €" />
-        <Button size="sm" onClick={add} disabled={!text.trim()}>
-          Aggiungi
-        </Button>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+        className="flex items-center gap-2 rounded-2xl bg-card p-1.5 pl-4 focus-within:ring-2 focus-within:ring-brand/30"
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Es. a giugno mi sposo"
+          aria-label="Aggiungi un ricordo"
+          className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+        />
+        <button type="submit" disabled={!text.trim()} aria-label="Aggiungi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white disabled:opacity-30">
+          <ArrowUp className="size-5" aria-hidden="true" />
+        </button>
+      </form>
       {data.memories.length === 0 ? (
-        <Empty emoji="🧠" title="Ancora nessun ricordo">
-          Parla con l’AI in chat: imparerà a conoscerti.
-        </Empty>
+        <p className="mt-4 px-1 text-base text-muted">Ancora niente. Parla con l’AI in chat: si segna qui le cose importanti, e le usa in ogni consiglio.</p>
       ) : (
-        <ul className="-mx-4 mt-4 divide-y divide-line">
+        <div className="mt-4 overflow-hidden rounded-2xl bg-card">
           {[...data.memories].reverse().map((m) => (
-            <li key={m.id} className="flex items-start gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block text-base">{m.text}</span>
-                <span className="block text-sm text-muted">
+            <SwipeRow key={m.id} label="questo ricordo" onDelete={() => removeMemory(m)}>
+              <div className="px-4 py-3">
+                <p className="text-base">{m.text}</p>
+                <p className="text-sm text-muted">
                   {shortDate(m.createdAt.slice(0, 10))} · {m.source === 'ai' ? 'salvato dall’AI' : 'aggiunto da te'}
-                </span>
-              </span>
-              <button type="button" onClick={() => db.memories.delete(m.id)} aria-label="Cancella ricordo" className="grid size-9 shrink-0 place-items-center rounded-full text-muted active:bg-fill">
-                <Trash2 className="size-4" />
-              </button>
-            </li>
+                </p>
+              </div>
+            </SwipeRow>
           ))}
-        </ul>
+        </div>
       )}
     </Screen>
   )

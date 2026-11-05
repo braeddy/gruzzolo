@@ -71,7 +71,7 @@ export function BackupPage() {
       <p className="mt-3 text-base text-muted">Ultimo backup: {data.settings.lastBackup ? fullDate(data.settings.lastBackup.slice(0, 10)) : 'mai'}</p>
 
       <SectionTitle>Crea un backup</SectionTitle>
-      <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+      <div className="space-y-3 rounded-2xl bg-card p-4">
         <TextField
           label="Password del backup (consigliata)"
           type="password"
@@ -88,7 +88,7 @@ export function BackupPage() {
       </div>
 
       <SectionTitle>Porta i movimenti in un foglio di calcolo</SectionTitle>
-      <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+      <div className="space-y-3 rounded-2xl bg-card p-4">
         <p className="text-base text-muted">
           Un file CSV con tutti i movimenti: lo apri con Excel, Numbers o Fogli Google, per esempio per darlo al commercialista. Non è un backup: per
           rimettere i dati nell’app serve il file qui sopra.
@@ -101,7 +101,7 @@ export function BackupPage() {
 
       <SectionTitle>Ripristina un backup</SectionTitle>
       {pending ? (
-        <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+        <div className="space-y-3 rounded-2xl bg-card p-4">
           <p className="text-base">
             <strong>{pending.name}</strong> è protetto da password.
           </p>

@@ -3,14 +3,14 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { DateChoice, MemberPicker } from '../../components/groupParts'
-import { Button, ErrorMessage, Notice, Segmented, TextField } from '../../components/ui'
+import { Button, Disclosure, ErrorMessage, SaveButton, Segmented, TextField } from '../../components/ui'
 import { newId, type GroupCategory, type SplitMode } from '../../lib/db'
-import { today } from '../../lib/dates'
+import { dayLabel, today } from '../../lib/dates'
 import { computeSplit, groupCategories, guessGroupCategory, saveRecords, splitEqually, useGroup } from '../../lib/groups'
 import { centsToInput, eur, parseAmount } from '../../lib/money'
 
 const bigAmount =
-  'h-16 w-full rounded-2xl border border-line bg-field px-4 text-center text-[2rem] font-extrabold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/20'
+  'h-16 w-full rounded-2xl bg-card px-4 text-center text-[2rem] font-extrabold tabular-nums outline-none focus:ring-2 focus:ring-brand/30'
 
 const modes: { value: SplitMode; label: string }[] = [
   { value: 'uguale', label: 'Uguale' },
@@ -95,7 +95,6 @@ export function GroupExpensePage() {
   const chosen = people.map((m) => m.id).filter((m) => among.includes(m))
   const typed = Object.fromEntries(chosen.map((m) => [m, mode === 'cifre' ? (parseAmount(custom[m] ?? '') ?? 0) : parseNumber(custom[m] ?? '')]))
   const { shares, problem } = computeSplit(cents, mode, chosen, typed)
-  const allChosen = chosen.length === people.length
 
   function toggleAmong(m: string) {
     setAmong(among.includes(m) ? among.filter((x) => x !== m) : [...among, m])
@@ -150,20 +149,12 @@ export function GroupExpensePage() {
     navigate(-1)
   }
 
-  // quello che cambia per gli altri: si legge prima di salvare, così un errore si vede subito
-  const owedLines = cents > 0 && !problem ? chosen.filter((m) => m !== paidBy && (shares[m] ?? 0) > 0) : []
-
   return (
-    <Screen title={editing ? 'Modifica spesa' : 'Nuova spesa'} back={`/gruppi/${id}`}>
-      <form onSubmit={submit} className="space-y-6">
-        <div>
-          <label htmlFor="importo" className="mb-1.5 block text-base font-semibold">
-            Quanto?
-          </label>
-          <div className="relative">
-            <input id="importo" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off" autoFocus={!editing && !amount} className={bigAmount} />
-            <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
-          </div>
+    <Screen title={editing ? 'Modifica spesa' : 'Nuova spesa'} back={`/gruppi/${id}`} right={<SaveButton form="spesa" busy={busy} />}>
+      <form id="spesa" onSubmit={submit} className="space-y-5">
+        <div className="relative">
+          <input aria-label="Quanto, in euro" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off" autoFocus={!editing && !amount} className={bigAmount} />
+          <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
         </div>
 
         <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" />
@@ -176,28 +167,19 @@ export function GroupExpensePage() {
         <fieldset>
           <legend className="mb-2 flex w-full items-center justify-between gap-2 text-base font-semibold">
             Per chi?
-            <button type="button" onClick={() => setAmong(allChosen ? [] : people.map((m) => m.id))} className="min-h-11 px-1 font-semibold text-brand-ink">
-              {allChosen ? 'Togli tutti' : 'Tutti'}
-            </button>
+            {cents > 0 && mode === 'uguale' && chosen.length > 1 && <span className="font-normal text-muted tabular-nums">{eur(shares[chosen[0]] ?? 0)} a testa</span>}
           </legend>
           <MemberPicker label="Per chi" members={people} me={me} selected={among} onToggle={toggleAmong} multiple />
         </fieldset>
 
         {chosen.length > 1 && (
-          <fieldset>
-            <legend className="mb-2 text-base font-semibold">Come dividerla?</legend>
+          <div>
             <Segmented<SplitMode> label="Come dividerla" value={mode} onChange={changeMode} options={modes} />
-            {mode === 'uguale' ? (
-              cents > 0 && (
-                <p className="mt-2 px-1 text-base">
-                  A testa: <strong className="tabular-nums">{eur(shares[chosen[0]] ?? 0)}</strong>
-                </p>
-              )
-            ) : (
+            {mode !== 'uguale' && (
               <div className="mt-3 space-y-2">
                 {chosen.map((m) => (
                   <label key={m} className="flex items-center gap-3">
-                    <span className="min-w-0 flex-1 truncate text-base font-semibold">{m === me ? 'Tu' : state.name(m)}</span>
+                    <span className="min-w-0 flex-1 truncate text-base">{m === me ? 'Tu' : state.name(m)}</span>
                     {mode !== 'cifre' && <span className="shrink-0 text-base text-muted tabular-nums">{eur(shares[m] ?? 0)}</span>}
                     <span className="relative w-28 shrink-0">
                       <input
@@ -206,77 +188,50 @@ export function GroupExpensePage() {
                         inputMode="decimal"
                         placeholder={mode === 'quote' ? '1' : '0'}
                         aria-label={`${mode === 'cifre' ? 'Euro' : mode === 'percentuali' ? 'Percentuale' : 'Quote'} di ${state.name(m)}`}
-                        className="h-12 w-full rounded-xl border border-line bg-field pr-9 pl-3 text-right text-base outline-none focus:border-brand"
+                        className="h-11 w-full rounded-xl bg-card pr-9 pl-3 text-right text-base outline-none focus:ring-2 focus:ring-brand/30"
                       />
                       <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-muted">{mode === 'cifre' ? '€' : mode === 'percentuali' ? '%' : '×'}</span>
                     </span>
                   </label>
                 ))}
-                {mode === 'quote' && <p className="px-1 text-sm text-muted">Le quote servono per esempio per una coppia che conta doppio: chi ha 2 paga il doppio di chi ha 1.</p>}
-                {cents > 0 && <p className={`px-1 text-base font-semibold ${problem ? 'text-warn-ink' : 'text-good-ink'}`}>{problem ?? '✓ Il totale torna'}</p>}
+                {cents > 0 && problem && <p className="px-1 text-base font-medium text-warn-ink">{problem}</p>}
               </div>
             )}
-          </fieldset>
+          </div>
         )}
 
-        {owedLines.length > 0 && (
-          <div className="rounded-xl bg-friends-soft p-3 text-base">
-            <p className="font-semibold">Dopo questa spesa</p>
-            <ul className="mt-1 space-y-0.5">
-              {owedLines.map((m) => (
-                <li key={m}>
-                  {m === me ? (
-                    <>
-                      Devi <strong className="tabular-nums">{eur(shares[m])}</strong> a {state.name(paidBy)}
-                    </>
-                  ) : (
-                    <>
-                      {state.name(m)} deve <strong className="tabular-nums">{eur(shares[m])}</strong> a {paidBy === me ? 'te' : state.name(paidBy)}
-                    </>
-                  )}
-                </li>
+        {/* il tipo si indovina dal titolo e il giorno quasi sempre è oggi: si aprono solo se serve cambiarli */}
+        <div className="overflow-hidden rounded-2xl bg-card">
+          <Disclosure summary={`${groupCategories[category].emoji} ${groupCategories[category].label} · ${dayLabel(date)}`}>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(groupCategories) as GroupCategory[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setCategory(c)
+                    setCategoryTouched(true)
+                  }}
+                  aria-pressed={category === c}
+                  className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-base font-medium ${category === c ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
+                >
+                  <span aria-hidden="true">{groupCategories[c].emoji}</span>
+                  {groupCategories[c].label}
+                </button>
               ))}
-            </ul>
-          </div>
-        )}
+            </div>
+            <div className="mt-3">
+              <DateChoice value={date} onChange={setDate} />
+            </div>
+          </Disclosure>
+        </div>
 
-        <fieldset>
-          <legend className="mb-2 text-base font-semibold">Che tipo di spesa?</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(Object.keys(groupCategories) as GroupCategory[]).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  setCategory(c)
-                  setCategoryTouched(true)
-                }}
-                aria-pressed={category === c}
-                className={`flex h-12 items-center gap-2 rounded-xl border px-3 text-base font-semibold ${category === c ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
-              >
-                <span aria-hidden="true">{groupCategories[c].emoji}</span>
-                {groupCategories[c].label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="mb-2 text-base font-semibold">Quando?</legend>
-          <DateChoice value={date} onChange={setDate} />
-        </fieldset>
-
-        {group.mirror && <Notice>La tua parte entra da sola tra i tuoi movimenti: non serve registrarla di nuovo.</Notice>}
         {error && <ErrorMessage>{error}</ErrorMessage>}
-        <Button type="submit" busy={busy} className="w-full">
-          Salva
-        </Button>
         {editing && (
           <Button variant="danger" onClick={remove} className="w-full">
             Elimina spesa
           </Button>
         )}
-        {editing && <p className="text-center text-sm text-muted">Aggiunta da {editing.by === me ? 'te' : state.name(editing.by)}</p>}
       </form>
     </Screen>
   )
@@ -337,9 +292,8 @@ export function GroupPaymentPage() {
   }
 
   return (
-    <Screen title={editing ? 'Modifica pagamento' : 'Segna un pagamento'} back={`/gruppi/${id}`}>
-      <form onSubmit={submit} className="space-y-6">
-        <p className="text-base text-muted">Quando qualcuno restituisce dei soldi (in contanti, con bonifico, Satispay…), segnalo qui: i conti del gruppo si aggiornano per tutti.</p>
+    <Screen title={editing ? 'Modifica pagamento' : 'Soldi restituiti'} back={`/gruppi/${id}`} right={<SaveButton form="pagamento" busy={busy} />}>
+      <form id="pagamento" onSubmit={submit} className="space-y-5">
         <fieldset>
           <legend className="mb-2 text-base font-semibold">Chi ha dato i soldi?</legend>
           <MemberPicker label="Chi ha dato i soldi" members={state.members} me={me} selected={[from]} onToggle={setFrom} />
@@ -348,23 +302,15 @@ export function GroupPaymentPage() {
           <legend className="mb-2 text-base font-semibold">A chi?</legend>
           <MemberPicker label="A chi" members={state.members.filter((m) => m.id !== from)} me={me} selected={[to]} onToggle={setTo} />
         </fieldset>
-        <div>
-          <label htmlFor="pagato" className="mb-1.5 block text-base font-semibold">
-            Quanto?
-          </label>
-          <div className="relative">
-            <input id="pagato" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off" className={bigAmount} />
-            <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
-          </div>
+        <div className="relative">
+          <input aria-label="Quanto, in euro" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off" className={bigAmount} />
+          <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
         </div>
         <fieldset>
           <legend className="mb-2 text-base font-semibold">Quando?</legend>
           <DateChoice value={date} onChange={setDate} />
         </fieldset>
         {error && <ErrorMessage>{error}</ErrorMessage>}
-        <Button type="submit" busy={busy} className="w-full">
-          Salva
-        </Button>
         {editing && (
           <Button variant="danger" onClick={remove} className="w-full">
             Elimina pagamento

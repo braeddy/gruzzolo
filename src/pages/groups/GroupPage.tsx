@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowRight, ChevronDown, Pencil, Plus, Settings, Share2, UserPlus } from 'lucide-react'
+import { ArrowRight, ChevronRight, Pencil, Plus, Settings, Share2 } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
+import { SwipeRow } from '../../components/SwipeRow'
 import { Avatar, BalanceText, InviteCard, LiveBadge, shareText } from '../../components/groupParts'
-import { Button, ButtonLink, IconTile, Notice, Segmented } from '../../components/ui'
+import { Button, ButtonLink, Notice, Segmented } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
-import { dayLabel, monthLabel, monthOf, shortDate, today } from '../../lib/dates'
-import { groupCategories, leaveGroup, markSeen, reminderText, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
+import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
+import { groupCategories, leaveGroup, markSeen, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
 import { eur } from '../../lib/money'
+import { offerUndo } from '../../lib/undo'
 
 type Entry = { kind: 'spesa'; item: GroupExpense } | { kind: 'pagamento'; item: GroupPayment }
 type Tab = 'spese' | 'saldi'
 
-/** pagina di un gruppo: a che punto sei, chi deve a chi e tutte le spese, aggiornate in tempo reale */
+/** pagina di un gruppo: a che punto sei e, sotto, le spese o i saldi. Le modifiche degli altri arrivano da sole */
 export function GroupPage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
@@ -22,9 +24,6 @@ export function GroupPage() {
   const status = useGroupStatus(id)
   useGroupLive(id)
   const [tab, setTab] = useState<Tab>('spese')
-  // dopo "Ho pagato": si può tornare indietro per qualche secondo
-  const [undo, setUndo] = useState<{ payment: GroupPayment; text: string } | null>(null)
-  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // le novità restano evidenziate finché sei nella pagina
   const seenAtOpen = useRef<number | null>(null)
@@ -33,7 +32,6 @@ export function GroupPage() {
   useEffect(() => {
     if (id && last) markSeen(id)
   }, [id, last])
-  useEffect(() => () => clearTimeout(undoTimer.current), [])
 
   if (view === undefined) return <Splash />
   if (view === null) return <Navigate to="/gruppi" replace />
@@ -42,20 +40,11 @@ export function GroupPage() {
   const seen = seenAtOpen.current ?? 0
   const mine = state.transfers.filter((t) => t.from === me || t.to === me)
 
-  /** un tocco solo: la cifra è già quella giusta. Se era diversa si può annullare o scrivere a mano */
+  /** un tocco solo: la cifra è già quella giusta. Se era diversa si annulla, o si tocca la riga per scriverla */
   async function settle(t: Transfer) {
-    const payment: GroupPayment = { type: 'payment', id: newId(), from: t.from, to: t.to, amount: t.amount, date: today(), at: 0, by: me }
-    await saveRecords(id, [{ type: 'payment', id: payment.id, from: t.from, to: t.to, amount: t.amount, date: today() }])
-    clearTimeout(undoTimer.current)
-    setUndo({ payment, text: `Segnato: ${state.name(t.from)} ${t.from === me ? 'hai dato' : 'ha dato'} ${eur(t.amount)} a ${t.to === me ? 'te' : state.name(t.to)}` })
-    undoTimer.current = setTimeout(() => setUndo(null), 8000)
-  }
-
-  async function undoSettle() {
-    if (!undo) return
-    const { at: _at, by: _by, ...draft } = undo.payment
-    await saveRecords(id, [{ ...draft, deleted: true }])
-    setUndo(null)
+    const draft = { type: 'payment' as const, id: newId(), from: t.from, to: t.to, amount: t.amount, date: today() }
+    await saveRecords(id, [draft])
+    offerUndo(`${state.name(t.from)} → ${state.name(t.to)}: ${eur(t.amount)} segnati`, () => saveRecords(id, [{ ...draft, deleted: true }]))
   }
 
   return (
@@ -64,14 +53,14 @@ export function GroupPage() {
       back="/gruppi"
       right={
         <Link to={`/gruppi/${id}/impostazioni`} aria-label="Persone e impostazioni del gruppo" title="Persone e impostazioni" className="grid size-11 place-items-center rounded-full hover:bg-ink/5">
-          <Settings className="size-6" />
+          <Settings className="size-6" strokeWidth={1.9} />
         </Link>
       }
     >
       <LiveBadge status={status} pending={view.pending} />
 
       {status === 'eliminato' && (
-        <Notice tone="warn" className="mt-3">
+        <Notice tone="warn" className="mb-3">
           Questo gruppo è stato eliminato da uno dei membri.{' '}
           <button
             type="button"
@@ -87,25 +76,21 @@ export function GroupPage() {
       )}
 
       {(params.get('invita') || state.members.length <= 1) && (
-        <div className="mt-3">
+        <div className="mb-3">
           <InviteCard group={group} />
         </div>
       )}
 
-      {/* a che punto sei: è la prima cosa che si vuole sapere aprendo un gruppo */}
-      <section className="mt-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+      {/* a che punto sei e, se c'è da sistemare qualcosa, il modo di farlo: è la prima cosa che si cerca aprendo un gruppo */}
+      <section className="rounded-2xl bg-card p-4">
         <BalanceText balance={state.myBalance} big />
-        {state.myBalance === 0 && <p className="mt-1 text-base text-muted">Nessuno ti deve niente e non devi niente a nessuno.</p>}
-        {state.total > 0 && (
-          <p className="mt-2 border-t border-line pt-2 text-base text-muted">
-            Il gruppo ha speso <strong className="text-ink tabular-nums">{eur(state.total, { round: true })}</strong>, la tua parte è{' '}
-            <strong className="text-ink tabular-nums">{eur(state.myShare, { round: true })}</strong>
-          </p>
+        {mine.length > 0 && (
+          <div className="mt-2 divide-y divide-line">
+            {mine.map((t) => (
+              <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={settle} short showAmount={mine.length > 1} />
+            ))}
+          </div>
         )}
-        <ButtonLink to={`/gruppi/${id}/spesa`} className="mt-3 w-full">
-          <Plus className="size-6" aria-hidden="true" />
-          Aggiungi una spesa
-        </ButtonLink>
       </section>
 
       <div className="mt-4">
@@ -115,50 +100,29 @@ export function GroupPage() {
           onChange={setTab}
           options={[
             { value: 'spese', label: 'Spese' },
-            { value: 'saldi', label: 'Chi deve a chi' },
+            { value: 'saldi', label: 'Saldi' },
           ]}
         />
       </div>
 
-      {tab === 'spese' ? (
-        <>
-          {/* i tuoi conti da sistemare stanno sopra le spese: non serve cambiare scheda per pagare */}
-          {mine.length > 0 && (
-            <section className="mt-4">
-              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-                {mine.map((t) => (
-                  <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={settle} />
-                ))}
-              </div>
-            </section>
-          )}
-          <ExpenseList id={id} me={me} state={state} seen={seen} />
-        </>
-      ) : (
-        <Balances view={view} onSettle={settle} />
-      )}
+      {tab === 'spese' ? <ExpenseList id={id} me={me} state={state} seen={seen} /> : <Balances view={view} onSettle={settle} />}
 
-      {state.members.length > 1 && !params.get('invita') && (
-        <Button variant="secondary" className="mt-4 w-full" onClick={() => navigate(`/gruppi/${id}/impostazioni#invita`)}>
-          <UserPlus className="size-5" aria-hidden="true" />
-          Invita qualcun altro
-        </Button>
-      )}
-
-      {undo && (
-        <div role="status" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-base text-canvas shadow-card lg:left-64">
-          <span className="min-w-0 flex-1">{undo.text}</span>
-          <button type="button" onClick={undoSettle} className="min-h-11 shrink-0 px-2 font-bold underline">
-            Annulla
-          </button>
+      {/* spazio per il pulsante fisso qui sotto */}
+      <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
+      <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:left-64">
+        <div className="mx-auto max-w-2xl">
+          <ButtonLink to={`/gruppi/${id}/spesa`} className="w-full">
+            <Plus className="size-6" aria-hidden="true" />
+            Aggiungi una spesa
+          </ButtonLink>
         </div>
-      )}
+      </div>
     </Screen>
   )
 }
 
-/** un passaggio di soldi da fare: chi deve a chi, e il modo più veloce per sistemarlo */
-function TransferRow({ t, view, onSettle }: { t: Transfer; view: GroupView; onSettle: (t: Transfer) => void }) {
+/** un passaggio di soldi da fare: il tocco sul pulsante lo segna, il tocco sulla frase permette di scrivere un'altra cifra */
+function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { t: Transfer; view: GroupView; onSettle: (t: Transfer) => void; short?: boolean; showAmount?: boolean }) {
   const { group, state } = view
   const me = group.memberId
   const [note, setNote] = useState('')
@@ -172,22 +136,30 @@ function TransferRow({ t, view, onSettle }: { t: Transfer; view: GroupView; onSe
   }
 
   return (
-    <div className={`p-4 ${iOwe ? 'bg-out-soft/40' : owesMe ? 'bg-saved-soft/40' : ''}`}>
-      <div className="flex items-center gap-3">
-        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} />
-        <p className="min-w-0 flex-1 text-base">
-          {iOwe ? (
+    <div className="py-3 last:pb-0">
+      <Link to={`/gruppi/${group.id}/pagamento?${new URLSearchParams({ da: t.from, a: t.to, importo: String(t.amount) })}`} className="flex min-h-11 items-center gap-3">
+        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} size="sm" />
+        <span className="min-w-0 flex-1 text-base">
+          {short ? (
             <>
-              Devi <strong className="tabular-nums">{eur(t.amount)}</strong> a <strong>{state.name(t.to)}</strong>
+              {iOwe ? 'a ' : 'da '}
+              <strong className="font-semibold">{state.fullName(iOwe ? t.to : t.from)}</strong>
+              {showAmount && <span className="ml-1.5 tabular-nums">{eur(t.amount)}</span>}
+            </>
+          ) : iOwe ? (
+            <>
+              Devi <strong className="font-semibold tabular-nums">{eur(t.amount)}</strong> a <strong className="font-semibold">{state.name(t.to)}</strong>
             </>
           ) : (
             <>
-              <strong>{state.name(t.from)}</strong> deve <strong className="tabular-nums">{eur(t.amount)}</strong> a <strong>{owesMe ? 'te' : state.name(t.to)}</strong>
+              <strong className="font-semibold">{state.name(t.from)}</strong> deve <strong className="font-semibold tabular-nums">{eur(t.amount)}</strong> a{' '}
+              <strong className="font-semibold">{owesMe ? 'te' : state.name(t.to)}</strong>
             </>
           )}
-        </p>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+      </Link>
+      <div className="mt-1 flex gap-2">
         <Button size="sm" variant={iOwe ? 'primary' : 'secondary'} onClick={() => onSettle(t)} className="flex-1">
           {iOwe ? 'Ho pagato' : owesMe ? 'Mi ha pagato' : 'Segna pagato'}
         </Button>
@@ -197,117 +169,102 @@ function TransferRow({ t, view, onSettle }: { t: Transfer; view: GroupView; onSe
             Ricordaglielo
           </Button>
         )}
-        <Link to={`/gruppi/${group.id}/pagamento?${new URLSearchParams({ da: t.from, a: t.to, importo: String(t.amount) })}`} className="flex min-h-11 items-center px-2 text-base font-semibold text-brand-ink">
-          Altra cifra
-        </Link>
       </div>
       {note && <p className="mt-2 text-sm text-muted">{note}</p>}
     </div>
   )
 }
 
-/** chi deve a chi, il numero minimo di passaggi, e persona per persona quanto ha pagato e quanto le toccava */
+/** i saldi di tutti: chi deve a chi con il numero minimo di passaggi, e quanto ha pagato ognuno */
 function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer) => void }) {
   const { group, state } = view
   const me = group.memberId
+  const others = state.transfers.filter((t) => t.from !== me && t.to !== me)
   return (
     <>
-      <section className="mt-4">
-        {state.transfers.length === 0 ? (
-          <p className="rounded-2xl border border-line bg-card p-4 text-base text-muted shadow-card">Tutti in pari: nessuno deve niente a nessuno.</p>
-        ) : (
-          <>
-            <p className="mb-2 px-1 text-base text-muted">Il numero minimo di passaggi per mettere tutti in pari.</p>
-            <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-              {state.transfers.map((t) => (
-                <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={onSettle} />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-      <section className="mt-6">
-        <h2 className="mb-2 px-1 text-lg font-bold">Persona per persona</h2>
-        <div className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
-          {state.stats.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 p-4">
-              <Avatar name={m.name} me={m.id === me} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-semibold">{m.id === me ? `${m.name} (tu)` : m.name}</p>
-                <p className="text-sm text-muted tabular-nums">
-                  {m.id === me ? 'hai pagato' : 'ha pagato'} {eur(m.paid, { round: true })} · {m.id === me ? 'la tua parte' : 'la sua parte'} {eur(m.share, { round: true })}
-                </p>
-              </div>
-              <p className={`shrink-0 text-right text-base font-bold tabular-nums ${m.balance > 0 ? 'text-saved-ink' : m.balance < 0 ? 'text-out-ink' : 'text-muted'}`}>
-                {m.balance === 0 ? 'in pari' : eur(m.balance, { sign: true })}
+      {others.length > 0 && (
+        <section className="mt-4 divide-y divide-line rounded-2xl bg-card px-4 pb-3">
+          {others.map((t) => (
+            <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={onSettle} />
+          ))}
+        </section>
+      )}
+      <section className="mt-4 overflow-hidden rounded-2xl bg-card">
+        {state.stats.map((m) => (
+          <div key={m.id} className="flex items-center gap-3 px-4 py-3">
+            <Avatar name={m.name} me={m.id === me} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base font-medium">{m.id === me ? 'Tu' : m.name}</p>
+              <p className="text-sm text-muted tabular-nums">
+                ha pagato {eur(m.paid, { round: true })} su {eur(m.share, { round: true })}
               </p>
             </div>
-          ))}
-        </div>
+            <p className={`shrink-0 text-right text-base font-semibold tabular-nums ${m.balance > 0 ? 'text-saved-ink' : m.balance < 0 ? 'text-out-ink' : 'text-muted'}`}>
+              {m.balance === 0 ? 'in pari' : eur(m.balance, { sign: true })}
+            </p>
+          </div>
+        ))}
       </section>
+      {state.total > 0 && (
+        <p className="mt-3 px-1 text-base text-muted">
+          In tutto il gruppo ha speso <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>.
+        </p>
+      )}
     </>
   )
 }
 
-/** le spese divise per mese, con quanto ha speso il gruppo e quanto tocca a te */
+/** le spese divise per mese. Si trascinano a sinistra per eliminarle, si toccano per vedere chi paga quanto */
 function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: GroupState; seen: number }) {
   const [open, setOpen] = useState<string | null>(null)
   const entries: Entry[] = [...state.expenses.map((item) => ({ kind: 'spesa' as const, item })), ...state.payments.map((item) => ({ kind: 'pagamento' as const, item }))].sort(
     (a, b) => b.item.date.localeCompare(a.item.date) || b.item.at - a.item.at,
   )
-  const months: { month: string; items: Entry[]; total: number; share: number }[] = []
+  const months: { month: string; items: Entry[]; total: number }[] = []
   for (const e of entries) {
     const month = monthOf(e.item.date)
     let row = months[months.length - 1]
     if (row?.month !== month) {
-      row = { month, items: [], total: 0, share: 0 }
+      row = { month, items: [], total: 0 }
       months.push(row)
     }
     row.items.push(e)
-    if (e.kind === 'spesa') {
-      row.total += e.item.amount
-      row.share += e.item.shares[me] ?? 0
-    }
+    if (e.kind === 'spesa') row.total += e.item.amount
   }
 
-  if (!months.length)
-    return (
-      <p className="mt-4 rounded-2xl border border-dashed border-line bg-card p-4 text-base text-muted">
-        Ancora nessuna spesa. Quando qualcuno paga qualcosa per il gruppo, segnatelo qui: tutti la vedono subito.
-      </p>
-    )
+  if (!months.length) return <p className="mt-4 px-1 text-base text-muted">Ancora nessuna spesa. Quando qualcuno paga qualcosa per il gruppo, segnatelo qui: tutti la vedono subito.</p>
 
   return (
     <>
       {months.map((m) => (
-        <section key={m.month} className="mt-5">
-          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
-            <span className="text-lg font-bold capitalize">{monthLabel(m.month)}</span>
-            {m.total > 0 && (
-              <span className="text-sm text-muted tabular-nums">
-                {eur(m.total, { round: true })} · tua parte {eur(m.share, { round: true })}
-              </span>
-            )}
+        <section key={m.month} className="mt-4">
+          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1 text-[0.9375rem] font-medium text-muted">
+            <span className="capitalize">{monthLabel(m.month)}</span>
+            {m.total > 0 && <span className="tabular-nums">{eur(m.total, { round: true })}</span>}
           </h2>
-          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+          <div className="overflow-hidden rounded-2xl bg-card">
             {m.items.map((e) => {
               const fresh = e.item.by !== me && e.item.at > seen
               if (e.kind === 'pagamento') {
                 const p = e.item
                 return (
-                  <Link key={p.id} to={`/gruppi/${id}/pagamento/${p.id}`} className="flex items-center gap-3 p-3.5 hover:bg-fill/50">
-                    <IconTile icon="🤝" tone="saved" />
-                    <span className="min-w-0 flex-1 text-base">
-                      <span className="flex flex-wrap items-center gap-1">
-                        <strong>{state.name(p.from)}</strong>
-                        <ArrowRight className="size-4 text-muted" aria-label="ha dato a" />
-                        <strong>{state.name(p.to)}</strong>
-                        {fresh && <New />}
+                  <SwipeRow key={p.id} label={`pagamento di ${state.name(p.from)}`} onDelete={() => removeGroupEntry(id, p)}>
+                    <Link to={`/gruppi/${id}/pagamento/${p.id}`} draggable={false} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-fill/50">
+                      <span className="w-7 shrink-0 text-center text-[1.375rem] leading-none" aria-hidden="true">
+                        🤝
                       </span>
-                      <span className="block text-sm text-muted">{dayLabel(p.date)} · soldi restituiti</span>
-                    </span>
-                    <span className="text-base font-bold tabular-nums">{eur(p.amount)}</span>
-                  </Link>
+                      <span className="min-w-0 flex-1 text-base font-medium">
+                        <span className="flex flex-wrap items-center gap-1">
+                          {fresh && <New />}
+                          {state.name(p.from)}
+                          <ArrowRight className="size-4 text-muted" aria-label="ha dato a" />
+                          {state.name(p.to)}
+                        </span>
+                        <span className="block text-sm font-normal text-muted">{shortDate(p.date)} · soldi restituiti</span>
+                      </span>
+                      <span className="text-base font-semibold text-muted tabular-nums">{eur(p.amount)}</span>
+                    </Link>
+                  </SwipeRow>
                 )
               }
               return <ExpenseRow key={e.item.id} id={id} me={me} x={e.item} state={state} fresh={fresh} open={open === e.item.id} onToggle={() => setOpen(open === e.item.id ? null : e.item.id)} />
@@ -326,49 +283,45 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
   const lent = paidByMe ? x.amount - share : 0
   const shares = Object.entries(x.shares).filter(([, v]) => v > 0)
   return (
-    <div>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-fill/50">
-        <IconTile icon={groupCategories[x.category]?.emoji ?? '📦'} tone="friends" />
+    <SwipeRow label={x.title} onDelete={() => removeGroupEntry(id, x)}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fill/50">
+        <span className="w-7 shrink-0 text-center text-[1.375rem] leading-none" aria-hidden="true">
+          {groupCategories[x.category]?.emoji ?? '📦'}
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 text-base font-semibold">
-              {x.title} {fresh && <New />}
-            </span>
-            <span className="shrink-0 text-base font-bold tabular-nums">{eur(x.amount)}</span>
+          <span className="block text-base font-medium">
+            {fresh && <New />}
+            {x.title}
           </span>
-          <span className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-sm text-muted">
-            <span>
-              {shortDate(x.date)} · {paidByMe ? 'hai pagato tu' : `ha pagato ${state.name(x.paidBy)}`}
-            </span>
-            <span className={`tabular-nums ${lent > 0 ? 'font-semibold text-saved-ink' : ''}`}>{lent > 0 ? `ti devono ${eur(lent)}` : share ? `tua parte ${eur(share)}` : 'non ti riguarda'}</span>
+          <span className="block text-sm text-muted">
+            {shortDate(x.date)} · {paidByMe ? 'hai pagato tu' : `ha pagato ${state.name(x.paidBy)}`}
           </span>
         </span>
-        <ChevronDown className={`size-4 shrink-0 text-muted transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <span className="shrink-0 text-right">
+          <span className="block text-base font-semibold tabular-nums">{eur(x.amount)}</span>
+          <span className={`block text-sm tabular-nums ${lent > 0 ? 'text-saved-ink' : 'text-muted'}`}>{lent > 0 ? `+${eur(lent)}` : share ? `tua parte ${eur(share)}` : 'non ti tocca'}</span>
+        </span>
       </button>
       {open && (
-        <div className="border-t border-line bg-fill/50 px-4 py-3">
-          <ul className="space-y-1.5 text-base">
+        <div className="px-4 pb-3 pl-14">
+          <ul className="space-y-1 text-base">
             {shares.map(([who, v]) => (
-              <li key={who} className="flex items-center gap-2">
-                <Avatar name={state.fullName(who)} me={who === me} size="sm" />
-                <span className="min-w-0 flex-1 truncate">{state.name(who)}</span>
-                <span className="font-semibold tabular-nums">{eur(v)}</span>
+              <li key={who} className="flex items-baseline justify-between gap-2">
+                <span className="min-w-0 truncate text-muted">{state.name(who)}</span>
+                <span className="font-medium tabular-nums">{eur(v)}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <p className="text-sm text-muted">Aggiunta da {x.by === me ? 'te' : state.name(x.by)}</p>
-            <Link to={`/gruppi/${id}/spesa/${x.id}`} className="flex min-h-11 items-center gap-1.5 text-base font-semibold text-brand-ink">
-              <Pencil className="size-4" aria-hidden="true" />
-              Modifica
-            </Link>
-          </div>
+          <Link to={`/gruppi/${id}/spesa/${x.id}`} className="mt-1 flex min-h-11 w-fit items-center gap-1.5 text-base font-semibold text-brand-ink">
+            <Pencil className="size-4" aria-hidden="true" />
+            Modifica
+          </Link>
         </div>
       )}
-    </div>
+    </SwipeRow>
   )
 }
 
 function New() {
-  return <span className="ml-1 inline-block rounded-full bg-friends px-2 py-0.5 align-middle text-xs font-bold text-white">nuova</span>
+  return <span className="mr-1.5 inline-block size-2 rounded-full bg-friends align-middle" aria-label="nuova" />
 }

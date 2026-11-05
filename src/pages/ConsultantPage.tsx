@@ -1,21 +1,24 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowUp, ChevronRight, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowUp, Bot, RefreshCw, Sparkles } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
 import { icons } from '../components/icons'
-import { InsightRow, NextMoveWidget, SavingTipsWidget } from '../components/widgets'
-import { Button, ButtonLink, ErrorMessage, IconTile, TextLink, Widget } from '../components/ui'
+import { InsightRow, NextMoveWidget } from '../components/widgets'
+import { Button, Chip, Disclosure, ErrorMessage, RowLink } from '../components/ui'
+import { savingOpportunities } from '../lib/advisor'
 import { checkup } from '../lib/assistant'
 import { nowIso, setSetting } from '../lib/db'
 import { daysBetween, today } from '../lib/dates'
 import { insights } from '../lib/insights'
+import { eur } from '../lib/money'
 import { useData } from '../lib/useData'
 
-const ideas = ['Come sta andando questo mese?', 'Quanto posso ancora spendere?', 'Dove sto spendendo più del solito?']
+const ideas = ['Come sta andando questo mese?', 'Quanto posso ancora spendere?', 'Dove spendo più del solito?']
+const r = (c: number) => eur(c, { round: true })
 
-// Il consulente, dall'alto: chiedi, valuta un acquisto, la prossima mossa, dove risparmiare, il check-up e i segnali.
+// Il consulente: in cima si chiede, sotto la prossima mossa. Tutto il resto è una riga che si apre, così la pagina resta corta.
 export function ConsultantPage() {
   const data = useData()
   const navigate = useNavigate()
@@ -25,6 +28,7 @@ export function ConsultantPage() {
   if (!data) return <Splash />
   const ai = data.settings.ai
   const list = insights(data)
+  const tips = savingOpportunities(data).slice(0, 4)
   const saved = data.settings.checkup
   const age = saved ? daysBetween(saved.createdAt.slice(0, 10), today()) : null
 
@@ -47,113 +51,86 @@ export function ConsultantPage() {
   }
 
   return (
-    <Screen wide title="Consulente" subtitle="Consigli calcolati sui tuoi numeri">
-      {!ai && (
-        <div className="mb-4 rounded-2xl border border-line bg-brand-soft p-4">
-          <p className="text-lg font-semibold">Collega l’AI per la chat e il check-up</p>
-          <p className="mt-1 text-base">È gratis e ci vogliono 2 minuti. La prossima mossa, i segnali e «Posso permettermelo?» funzionano già anche senza.</p>
-          <ButtonLink to="/impostazioni/ai" size="sm" className="mt-3">
-            Collega l’AI
-          </ButtonLink>
-        </div>
-      )}
+    <Screen title="Consulente">
+      <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl bg-card p-1.5 pl-4 focus-within:ring-2 focus-within:ring-brand/30">
+        <input
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Chiedi quello che vuoi…"
+          aria-label="Domanda al consulente"
+          className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+        />
+        <button type="submit" aria-label="Chiedi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white">
+          <ArrowUp className="size-5" aria-hidden="true" />
+        </button>
+      </form>
+      <div className="no-scrollbar -mx-4 mt-3 mb-6 flex gap-2 overflow-x-auto px-4">
+        {ideas.map((x) => (
+          <Chip key={x} onClick={() => ask(undefined, x)}>
+            {x}
+          </Chip>
+        ))}
+      </div>
 
-      <div className="gap-4 md:columns-2">
-        <Widget title="Fai una domanda" icon={icons.chiedi} tone="brand" action={<TextLink to="/chat">La chat</TextLink>}>
-          <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl border border-line bg-field p-1.5 pl-3 focus-within:border-brand">
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Scrivi una domanda…"
-              aria-label="Domanda al consulente"
-              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
-            />
-            <button type="submit" aria-label="Chiedi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white">
-              <ArrowUp className="size-5" />
-            </button>
-          </form>
-          <div className="mt-3 flex flex-col gap-2">
-            {ideas.map((x) => (
-              <button key={x} type="button" onClick={() => ask(undefined, x)} className="min-h-11 rounded-xl bg-fill px-3 py-2 text-left text-base hover:bg-fill-strong">
-                {x}
-              </button>
+      <NextMoveWidget data={data} roadmap />
+
+      <div className="mb-5 divide-y divide-line overflow-hidden rounded-2xl bg-card">
+        {!ai && (
+          <RowLink to="/impostazioni/ai" icon={Bot} detail="Gratis, ci vogliono 2 minuti">
+            Collega l’AI per la chat
+          </RowLink>
+        )}
+        <RowLink to="/posso" icon={icons.posso}>
+          Posso permettermelo?
+        </RowLink>
+        {tips.length > 0 && (
+          <Disclosure icon={icons.risparmiare} summary="Dove puoi risparmiare" detail={tips[0].title}>
+            {tips.map((o) => (
+              <div key={o.id} className="flex gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-medium">{o.title}</p>
+                  <p className="text-sm text-muted">{o.detail}</p>
+                </div>
+                <p className="shrink-0 text-right text-base font-semibold tabular-nums">
+                  {r(o.monthly)}
+                  <span className="block text-sm font-normal text-muted">al mese</span>
+                </p>
+              </div>
             ))}
-          </div>
-        </Widget>
-
-        <Link to="/posso" className="mb-4 flex break-inside-avoid items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40">
-          <IconTile icon={icons.posso} tone="brand" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-bold">Posso permettermelo?</span>
-            <span className="block text-base text-muted">Scrivi cosa vuoi comprare e il prezzo: ti dico sì o no, e perché.</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
-        </Link>
-
-        <NextMoveWidget data={data} roadmap />
-
-        <SavingTipsWidget data={data} />
-
-        <Widget
-          title="Check-up dei conti"
-          icon={icons.checkup}
-          tone="brand"
-          action={
-            saved && ai ? (
-              <button type="button" onClick={runCheckup} disabled={busy} className="flex min-h-11 items-center gap-1 text-base font-semibold text-brand-ink disabled:opacity-50">
-                <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Rifai
-              </button>
-            ) : undefined
-          }
-        >
-          {saved ? (
-            <>
-              <p className="mb-2 text-sm text-muted">
-                Fatto {age === 0 ? 'oggi' : age === 1 ? 'ieri' : `${age} giorni fa`}
-                {age !== null && age > 14 ? ' · rifallo per avere dati aggiornati' : ''}
-              </p>
+          </Disclosure>
+        )}
+        {list.length > 0 && (
+          <Disclosure icon={icons.segnali} summary="Da tenere d’occhio" detail={list[0].title}>
+            {list.map((x) => (
+              <InsightRow key={x.id} insight={x} />
+            ))}
+          </Disclosure>
+        )}
+        {ai && (
+          <Disclosure icon={icons.checkup} summary="Check-up dei conti" detail={saved ? (age === 0 ? 'Fatto oggi' : age === 1 ? 'Fatto ieri' : `Fatto ${age} giorni fa`) : 'Cosa va bene, cosa sistemare, cosa fare'}>
+            {saved && (
               <div className="text-base">
                 <RichText text={saved.text} />
               </div>
-            </>
-          ) : (
-            <>
-              <p className="text-base text-muted">L’AI legge entrate e uscite e ti dice, senza giri di parole, cosa va bene, cosa sistemare e 3 cose da fare questo mese.</p>
-              <Button onClick={runCheckup} busy={busy} disabled={!ai} className="mt-3 w-full">
-                <Sparkles className="size-5" aria-hidden="true" />
-                Fai il check-up
-              </Button>
-            </>
-          )}
-          {busy && saved && <p className="mt-2 text-sm text-muted">Sto rifacendo il check-up…</p>}
-          {error && (
-            <div className="mt-3">
-              <ErrorMessage>{error}</ErrorMessage>
-            </div>
-          )}
-        </Widget>
-
-        <Widget title="Da tenere d’occhio" icon={icons.segnali} tone="warn">
-          {list.length ? (
-            <div className="divide-y divide-line">
-              {list.map((x) => (
-                <InsightRow key={x.id} insight={x} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-base text-muted">Nessun segnale per ora: registra qualche settimana di movimenti e i ricorrenti (stipendio, affitto…).</p>
-          )}
-          <p className="mt-3 text-sm text-muted">Controlli automatici sui tuoi numeri, sempre uguali per tutti.</p>
-        </Widget>
+            )}
+            <Button variant={saved ? 'secondary' : 'primary'} size="sm" onClick={runCheckup} busy={busy} className="mt-3 w-full">
+              {!busy && (saved ? <RefreshCw className="size-4" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />)}
+              {saved ? 'Rifallo' : 'Fai il check-up'}
+            </Button>
+            {error && (
+              <div className="mt-3">
+                <ErrorMessage>{error}</ErrorMessage>
+              </div>
+            )}
+          </Disclosure>
+        )}
+        <RowLink to="/impostazioni/memorie" icon={icons.memorie} value={data.memories.length || undefined}>
+          Cosa ricorda di te
+        </RowLink>
       </div>
 
-      <Link to="/impostazioni/memorie" className="mt-2 flex min-h-12 w-fit items-center gap-2 rounded-xl px-1 text-base font-semibold text-brand-ink">
-        <icons.memorie className="size-5" aria-hidden="true" />
-        Cosa ricorda di te
-      </Link>
-      <p className="mt-2 px-1 text-sm text-muted">
-        Gruzzolo ti aiuta a ragionare ma non è un consulente finanziario abilitato: le decisioni restano tue.{' '}
+      <p className="px-1 text-sm text-muted">
+        Ti aiuta a ragionare, ma non è un consulente abilitato: le decisioni restano tue.{' '}
         <Link to="/impostazioni/info" className="underline">
           Come funziona
         </Link>

@@ -1,6 +1,7 @@
-import { db, newId, nowIso, type Account, type Debt, type Recurring, type Transaction } from './db'
+import { db, newId, nowIso, type Account, type Debt, type Memory, type Recurring, type Transaction } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
+import { offerUndo } from './undo'
 
 // Tutte le scritture che toccano più tabelle passano da qui, così i conti tornano sempre.
 
@@ -15,6 +16,22 @@ export async function saveTransaction(input: TxInput) {
 
 export async function deleteTransaction(id: string) {
   await db.transactions.delete(id)
+}
+
+/** elimina subito e lascia qualche secondo per tornare indietro. Rimetterlo è una modifica più recente dell'eliminazione: la sincronizzazione lo tiene */
+export async function removeTransaction(tx: Transaction) {
+  await deleteTransaction(tx.id)
+  offerUndo('Movimento eliminato', () => db.transactions.put(tx))
+}
+
+export async function removeRecurring(r: Recurring) {
+  await db.recurring.delete(r.id)
+  offerUndo('Eliminato. I movimenti già registrati restano', () => db.recurring.put(r))
+}
+
+export async function removeMemory(m: Memory) {
+  await db.memories.delete(m.id)
+  offerUndo('Ricordo cancellato', () => db.memories.put(m))
 }
 
 export function nextOccurrence(r: Pick<Recurring, 'frequency' | 'every' | 'unit' | 'anchorDay'>, day: string) {
@@ -72,11 +89,11 @@ export async function migrateMonthlyBudget(typicalExpense: number) {
   await db.local.put({ key: 'budget-unico', value: true })
 }
 
-/** con la versione 2 la Home è cambiata del tutto: si riparte da quella essenziale (una volta sola) */
+/** quando la Home cambia del tutto si riparte da quella essenziale (una volta sola) */
 export async function migrateHome() {
-  if (await db.local.get('home-2')) return
+  if (await db.local.get('home-3')) return
   await db.settings.delete('homeWidgets')
-  await db.local.put({ key: 'home-2', value: true })
+  await db.local.put({ key: 'home-3', value: true })
 }
 
 export async function ensureCategories() {

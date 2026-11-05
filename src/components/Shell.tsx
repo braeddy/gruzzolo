@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { CircleAlert, Cloud, CloudOff, LoaderCircle } from 'lucide-react'
 import { Wordmark } from './Logo'
@@ -5,6 +6,7 @@ import { icons } from './icons'
 import { useSyncState, useSyncStatus } from '../lib/sync'
 import { useGroupList } from '../lib/groups'
 import { refreshAll } from '../lib/refresh'
+import { dismissUndo, runUndo, useUndoOffer } from '../lib/undo'
 import { PullToRefresh } from './PullToRefresh'
 
 // Struttura di tutte le pagine (tranne il benvenuto):
@@ -46,10 +48,35 @@ export function Shell() {
       {topLevel.has(pathname) && (
         <>
           {/* spazio vuoto alto quanto la barra, così l'ultimo contenuto non finisce sotto */}
-          <div aria-hidden="true" className="h-[calc(5.75rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden" />
+          <div aria-hidden="true" className="h-[calc(5.5rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden" />
           <TabBar news={news} />
         </>
       )}
+      <UndoToast />
+    </div>
+  )
+}
+
+/** dopo un'eliminazione: si può tornare indietro per qualche secondo */
+function UndoToast() {
+  const offer = useUndoOffer()
+  const { pathname } = useLocation()
+  // cambiando pagina l'occasione è passata: non deve restare appesa sopra un'altra cosa
+  const [shownOn, setShownOn] = useState(pathname)
+  useEffect(() => {
+    if (offer) setShownOn(pathname)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offer])
+  useEffect(() => {
+    if (shownOn !== pathname) dismissUndo()
+  }, [pathname, shownOn])
+  if (!offer) return null
+  return (
+    <div role="status" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-1.5 pr-1.5 pl-4 text-base text-canvas lg:bottom-6">
+      <span className="min-w-0 flex-1">{offer.text}</span>
+      <button type="button" onClick={() => runUndo()} className="min-h-11 shrink-0 rounded-xl px-3 font-bold active:bg-canvas/10">
+        Annulla
+      </button>
     </div>
   )
 }
@@ -71,13 +98,13 @@ function TabItem({ to, label, icon: Icon, news }: { to: string; label: string; i
         end={to === '/'}
         className={({ isActive }) =>
           // misure in px: la barra resta uguale anche con il testo grande, così i nomi non escono
-          `flex h-[66px] flex-col items-center justify-center gap-1 text-[12px] font-bold ${isActive ? 'text-brand-ink' : 'text-muted'}`
+          `flex h-[62px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-brand-ink' : 'text-muted'}`
         }
       >
         {({ isActive }) => (
           <>
-            <span className={`relative grid h-8 w-12 place-items-center rounded-full transition ${isActive ? 'bg-brand-soft' : ''}`}>
-              <Icon className="size-6" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+            <span className="relative grid h-7 w-10 place-items-center">
+              <Icon className="size-6" strokeWidth={isActive ? 2.5 : 1.9} aria-hidden="true" />
               {to === '/gruppi' && <Badge n={news} />}
             </span>
             <span className="max-w-full truncate px-0.5">{label}</span>
@@ -91,17 +118,14 @@ function TabItem({ to, label, icon: Icon, news }: { to: string; label: string; i
 function TabBar({ news }: { news: number }) {
   const [a, b, c, d] = sections
   return (
-    <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-safe backdrop-blur-md lg:hidden">
-      <ul className="mx-auto flex max-w-xl items-end">
+    <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-0 z-30 bg-card/95 pb-safe backdrop-blur-md lg:hidden">
+      <ul className="mx-auto flex max-w-xl items-center">
         <TabItem {...a} news={news} />
         <TabItem {...b} news={news} />
         {/* la cosa che si fa più spesso: sempre al centro, sempre sotto il pollice */}
-        <li className="relative min-w-0 flex-1">
-          <Link to="/nuovo" className="flex h-[66px] flex-col items-center justify-end gap-1 pb-[9px] text-[12px] font-bold text-ink">
-            <span className="absolute -top-5 left-1/2 grid size-[3.75rem] -translate-x-1/2 place-items-center rounded-full bg-brand text-white shadow-add ring-4 ring-canvas active:scale-95">
-              <icons.aggiungi className="size-8" strokeWidth={2.8} aria-hidden="true" />
-            </span>
-            Aggiungi
+        <li className="flex min-w-0 flex-1 justify-center">
+          <Link to="/nuovo" aria-label="Aggiungi un movimento" title="Aggiungi" className="grid size-14 place-items-center rounded-full bg-brand text-white active:scale-95">
+            <icons.aggiungi className="size-7" strokeWidth={2.6} aria-hidden="true" />
           </Link>
         </li>
         <TabItem {...c} news={news} />
@@ -116,7 +140,7 @@ const sideItem = ({ isActive }: { isActive: boolean }) =>
 
 function Sidebar({ news }: { news: number }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-line bg-card px-4 py-5 lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto bg-card px-4 py-5 lg:flex">
       <Link to="/" className="px-3">
         <Wordmark className="text-[1.875rem]" />
       </Link>

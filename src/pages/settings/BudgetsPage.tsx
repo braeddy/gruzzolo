@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { ChevronDown, Sparkles, Wand2 } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
@@ -88,13 +87,9 @@ export function BudgetsPage() {
         ) : (
           <>
             <GeneralBudget data={data} month={month} />
-            <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-4">
+            <section className="rounded-2xl bg-card p-4">
               <h2 className="text-lg font-bold">Non sai quanto mettere?</h2>
-              <p className="mt-1 text-base text-muted">
-                Parto da quanto <strong>guadagni</strong> e applico le regole che usano i consulenti: prima il risparmio (almeno il 20%), massimo metà delle
-                entrate alle necessità e il 30% ai desideri, fondo emergenza prima di tutto. Quanto spendi di solito serve solo a dividere il resto tra le
-                categorie. Prima di applicare la proposta puoi cambiarla.
-              </p>
+              <p className="mt-1 text-base text-muted">Parto da quanto guadagni: prima il risparmio, poi il resto. Puoi cambiare la proposta prima di applicarla.</p>
               <div className="mt-3 grid gap-2">
                 {ai && (
                   <Button onClick={proposeWithAi} busy={busy}>
@@ -107,12 +102,6 @@ export function BudgetsPage() {
                   Proposta automatica
                 </Button>
               </div>
-              {!ai && (
-                <p className="mt-2 text-sm text-muted">
-                  I conti sono gli stessi anche senza AI. Se <Link to="/impostazioni/ai" className="font-semibold text-brand-ink underline">colleghi l’AI</Link>{' '}
-                  (gratis, con una tua chiave) la proposta tiene conto anche di quello che le hai raccontato.
-                </p>
-              )}
             </section>
           </>
         )}
@@ -141,9 +130,8 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
   const income = plannedIncome(data).amount
   const left = income - (manual ?? 0)
   return (
-    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+    <section className="rounded-2xl bg-card p-4">
       <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
-      <p className="mt-1 text-base text-muted">Una sola cifra per tutte le spese del mese, comprese quelle fisse.</p>
       <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
       {manual === null && (
         <p className="mt-2 text-sm text-muted">Finché non scrivi una cifra non c’è un budget del mese{mb.categories > 0 ? ': i limiti per categoria valgono solo per le loro voci' : ''}.</p>
@@ -192,7 +180,7 @@ function BigMoneyInput({ initial, onSave }: { initial: number; onSave: (cents: n
         onBlur={() => onSave(parseAmount(value) ?? 0)}
         placeholder="Es. 1.200"
         aria-label="Budget del mese in euro"
-        className="h-16 w-full rounded-2xl border border-line bg-card pr-12 pl-4 text-[2rem] font-bold tabular-nums outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+        className="h-16 w-full rounded-2xl bg-fill pr-12 pl-4 text-[2rem] font-extrabold tabular-nums outline-none focus:ring-2 focus:ring-brand/30"
       />
       <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
     </form>
@@ -208,14 +196,12 @@ function CategoryBudgets({ data, month, open, onToggle, envelopes }: { data: Dat
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left shadow-card hover:bg-fill/40"
+        className="flex w-full items-center gap-3 rounded-2xl bg-card p-4 text-left hover:bg-fill/40"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-bold">Budget per categoria {data.budgets.length > 0 ? `(${data.budgets.length})` : ''}</span>
           <span className="block text-base text-muted">
-            {envelopes
-              ? 'Con il metodo delle buste sono le tue buste.'
-              : 'Facoltativi: un limite anche per singole voci (es. ristoranti). Se non li metti conta solo il budget del mese.'}
+            {envelopes ? 'Con il metodo delle buste sono le tue buste.' : 'Facoltativi: un limite per singole voci.'}
           </span>
         </span>
         <ChevronDown className={`size-6 shrink-0 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -256,8 +242,8 @@ function CategoryGroup({ data, month, group, title }: { data: Data; month: strin
   const cats = data.categories.filter((c) => c.group === group && !c.archived)
   return (
     <div className="mb-4">
-      <h3 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
-      <ul className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
+      <h3 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">{title}</h3>
+      <ul className="divide-y divide-line rounded-2xl bg-card">
         {cats.map((c) => {
           const budget = data.budgets.find((b) => b.categoryId === c.id)
           return (
@@ -351,7 +337,7 @@ function PlanReview({
   const left = plan.income - total
   if (plan.needsIncome)
     return (
-      <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+      <section className="rounded-2xl bg-card p-4">
         <h2 className="text-lg font-bold">Prima mi serve sapere quanto guadagni</h2>
         <p className="mt-2 text-base">{plan.note}</p>
         <div className="mt-4 grid gap-2">
@@ -363,7 +349,7 @@ function PlanReview({
       </section>
     )
   return (
-    <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+    <section className="rounded-2xl bg-card p-4">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         {plan.source === 'ai' ? <Sparkles className="size-5 text-brand-ink" aria-hidden="true" /> : <Wand2 className="size-5 text-brand-ink" aria-hidden="true" />}
         {plan.source === 'ai' ? 'La proposta dell’AI' : 'La proposta automatica'}

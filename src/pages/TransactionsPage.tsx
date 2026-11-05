@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ChartColumn, List, Search } from 'lucide-react'
-import { Screen } from '../components/Screen'
+import { ChartColumn, List, Search, X } from 'lucide-react'
+import { HeaderButton, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { TxRow } from '../components/TxRow'
 import { icons } from '../components/icons'
@@ -27,9 +27,10 @@ export function TransactionsPage() {
   const data = useData()
   const [params] = useSearchParams()
   const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(params.get('mese') ?? '') ? params.get('mese')! : monthOf(today())))
-  const [view, setView] = useState<'lista' | 'grafici'>(params.get('vista') === 'grafici' ? 'grafici' : 'lista')
+  const [charts, setCharts] = useState(params.get('vista') === 'grafici')
   const [filter, setFilter] = useState<Filter>('tutti')
   const [categoryId, setCategoryId] = useState<string | null>(params.get('categoria'))
+  const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
 
   const list = useMemo(() => {
@@ -52,8 +53,6 @@ export function TransactionsPage() {
 
   if (!data) return <Splash />
   const f = monthFlow(data, month)
-  const received = f.received
-  const left = received - f.expense
   const current = monthOf(today())
   const category = data.categories.find((c) => c.id === categoryId)
 
@@ -64,115 +63,95 @@ export function TransactionsPage() {
     else groups.push({ day: t.date, items: [t] })
   }
 
+  function pickCategory(id: string) {
+    setCategoryId(id)
+    setFilter('uscita')
+    setCharts(false)
+  }
+
   return (
-    <Screen wide title="Movimenti">
+    <Screen
+      wide
+      title="Movimenti"
+      right={
+        <>
+          <HeaderButton
+            label="Cerca"
+            onClick={() => {
+              setSearching(!searching)
+              setQuery('')
+            }}
+          >
+            {searching ? <X className="size-6" strokeWidth={1.9} /> : <Search className="size-6" strokeWidth={1.9} />}
+          </HeaderButton>
+          <span className="lg:hidden">
+            <HeaderButton label={charts ? 'Elenco' : 'Grafici'} onClick={() => setCharts(!charts)}>
+              {charts ? <List className="size-6" strokeWidth={1.9} /> : <ChartColumn className="size-6" strokeWidth={1.9} />}
+            </HeaderButton>
+          </span>
+        </>
+      }
+    >
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6">
-        <div className="rounded-2xl border border-line bg-card p-3 shadow-card lg:sticky lg:top-20">
+        <div className="lg:sticky lg:top-20">
           <MonthSwitch label={monthLabel(month)} canGoForward={month < current} onBack={() => setMonth(shiftMonth(month, -1))} onForward={() => setMonth(shiftMonth(month, 1))} />
-
-          {/* qui solo quello che è successo davvero, senza stime: è la lista dei movimenti */}
-          <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-in-soft px-1 py-2">
-              <dt className="flex items-center justify-center gap-1 text-sm font-semibold text-in-ink">
-                <icons.entrate className="size-4" aria-hidden="true" />
-                Entrate
-              </dt>
-              <dd className="text-lg font-bold">{r(received)}</dd>
-            </div>
-            <div className="rounded-xl bg-out-soft px-1 py-2">
-              <dt className="flex items-center justify-center gap-1 text-sm font-semibold text-out-ink">
-                <icons.uscite className="size-4" aria-hidden="true" />
-                Uscite
-              </dt>
-              <dd className="text-lg font-bold">{r(f.expense)}</dd>
-            </div>
-            {/* con lo stipendio ancora in arrivo un "meno" rosso spaventerebbe per niente */}
-            {f.current && f.expectedIncome > 0 ? (
-              <div className="rounded-xl bg-fill px-1 py-2">
-                <dt className="text-sm font-semibold text-muted">In arrivo</dt>
-                <dd className="text-lg font-bold">{r(f.expectedIncome)}</dd>
-              </div>
-            ) : (
-              <div className="rounded-xl bg-fill px-1 py-2">
-                <dt className="text-sm font-semibold text-muted">Differenza</dt>
-                <dd className={`text-lg font-bold ${left < 0 ? 'text-bad-ink' : ''}`}>{eur(left, { round: true, sign: true })}</dd>
-              </div>
-            )}
-          </dl>
-
-          {/* elenco o grafici: sul computer i grafici stanno sempre qui a sinistra */}
-          <div className="mt-3 flex gap-1 rounded-xl bg-fill p-1 lg:hidden" role="tablist">
-            {(
-              [
-                ['lista', List, 'Elenco'],
-                ['grafici', ChartColumn, 'Grafici'],
-              ] as const
-            ).map(([v, Icon, label]) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-base font-semibold ${view === v ? 'bg-card shadow-sm' : 'text-muted'}`}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* solo quello che è successo davvero: è la lista dei movimenti, qui le stime non servono */}
+          <p className="flex justify-center gap-5 text-base text-muted">
+            <span>
+              Entrate <strong className="font-semibold text-ink tabular-nums">{r(f.received)}</strong>
+            </span>
+            <span>
+              Uscite <strong className="font-semibold text-ink tabular-nums">{r(f.expense)}</strong>
+            </span>
+          </p>
           <div className="hidden lg:block">
-            <Analysis
-              data={data}
-              month={month}
-              onCategory={(id) => {
-                setCategoryId(id)
-                setFilter('uscita')
-              }}
-            />
+            <Analysis data={data} month={month} onCategory={pickCategory} />
           </div>
         </div>
 
-        <div className={view === 'lista' ? '' : 'hidden lg:block'}>
-          <div className="relative mt-4 lg:mt-0">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cerca in tutti i mesi"
-              aria-label="Cerca movimenti"
-              className="h-11 w-full rounded-xl border border-line bg-card pr-3 pl-9 text-base outline-none focus:border-brand"
-            />
-          </div>
-          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+        <div className={charts ? 'hidden lg:block' : ''}>
+          {searching && (
+            <div className="relative mt-3 lg:mt-0">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoFocus
+                placeholder="Cerca in tutti i mesi"
+                aria-label="Cerca movimenti"
+                className="h-11 w-full rounded-xl bg-card pr-3 pl-9 text-base outline-none focus:ring-2 focus:ring-brand/30"
+              />
+            </div>
+          )}
+          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 lg:mt-0">
             {category && (
               <Chip active onClick={() => setCategoryId(null)}>
                 {category.emoji} {category.name} ✕
               </Chip>
             )}
             {filters.map((x) => (
-              <Chip key={x.value} active={filter === x.value} onClick={() => setFilter(x.value)}>
+              <Chip key={x.value} active={filter === x.value && !category} onClick={() => setFilter(x.value)}>
                 {x.label}
               </Chip>
             ))}
           </div>
           {groups.length === 0 ? (
-            <Empty emoji={icons.movimenti} title="Nessun movimento">
-              {query ? 'Prova con un’altra parola.' : 'Tocca «Aggiungi» per registrarne uno.'}
+            <Empty emoji={icons.movimenti} tone="neutral" title="Nessun movimento">
+              {query ? 'Prova con un’altra parola.' : 'Tocca + per registrarne uno.'}
             </Empty>
           ) : (
-            groups.map((g) => {
+            groups.map((g, i) => {
               const dayTotal = g.items.reduce((s, t) => s + (t.kind === 'uscita' ? -t.amount : t.kind === 'entrata' ? t.amount : 0), 0)
               return (
                 <section key={g.day} className="mt-4">
-                  <h2 className="flex justify-between px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">
+                  <h2 className="flex justify-between px-1 pb-1 text-[0.9375rem] font-medium text-muted">
                     <span>{dayLabel(g.day)}</span>
                     {dayTotal !== 0 && <span className="tabular-nums">{eur(dayTotal, { sign: true })}</span>}
                   </h2>
-                  <div className="rounded-2xl border border-line bg-card px-4 py-1 shadow-card">
-                    {g.items.map((t) => (
-                      <TxRow key={t.id} data={data} tx={t} />
+                  <div className="overflow-hidden rounded-2xl bg-card">
+                    {g.items.map((t, j) => (
+                      <TxRow key={t.id} data={data} tx={t} peek={i === 0 && j === 0} />
                     ))}
                   </div>
                 </section>
@@ -180,17 +159,9 @@ export function TransactionsPage() {
             })
           )}
         </div>
-        {view === 'grafici' && (
+        {charts && (
           <div className="lg:hidden">
-            <Analysis
-              data={data}
-              month={month}
-              onCategory={(id) => {
-                setCategoryId(id)
-                setFilter('uscita')
-                setView('lista')
-              }}
-            />
+            <Analysis data={data} month={month} onCategory={pickCategory} />
           </div>
         )}
       </div>
@@ -210,11 +181,13 @@ function Analysis({ data, month, onCategory }: { data: Data; month: string; onCa
   return (
     <>
       <SectionTitle>Dove vanno i soldi</SectionTitle>
-      {f.income > 0 && items.length > 0 && <p className="-mt-1 mb-3 px-1 text-sm text-muted">La percentuale è su quanto entra nel mese.</p>}
-      {items.length ? <CategoryBars items={items} total={f.expense} base={f.income} onSelect={onCategory} /> : <p className="px-1 text-base text-muted">Nessuna spesa in questo mese.</p>}
+      <div className="rounded-2xl bg-card p-4">
+        {items.length ? <CategoryBars items={items} total={f.expense} base={f.income} onSelect={onCategory} /> : <p className="text-base text-muted">Nessuna spesa in questo mese.</p>}
+      </div>
       <SectionTitle>Ultimi 6 mesi</SectionTitle>
-      <MonthBars months={months} />
-      <p className="mt-1 px-1 text-sm text-muted">Tocca un mese per vedere le cifre.</p>
+      <div className="rounded-2xl bg-card p-4">
+        <MonthBars months={months} />
+      </div>
     </>
   )
 }

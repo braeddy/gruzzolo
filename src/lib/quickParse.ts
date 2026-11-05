@@ -34,6 +34,13 @@ const incomeWords: [RegExp, string][] = [
   [/extra|lavoretto|fattura|freelance|mancia/, 'Lavoro extra'],
 ]
 
+/** la categoria di una spesa dalle parole che la descrivono: se non è sicuro non dice niente */
+export function guessCategory(text: string, categories: Category[]) {
+  const lower = text.toLowerCase()
+  const name = keywords.find(([re]) => re.test(lower))?.[1]
+  return name ? categories.find((c) => c.name === name && !c.archived) : undefined
+}
+
 export interface QuickResult {
   kind: 'uscita' | 'entrata'
   amount: number

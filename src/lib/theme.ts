@@ -28,7 +28,7 @@ export function applyTheme(theme = getTheme()) {
   const scuro = isDark(theme)
   document.documentElement.dataset.tema = scuro ? 'scuro' : 'chiaro'
   // colore della barra di stato quando l'app è installata sull'iPhone
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scuro ? '#0e1210' : '#f5f5f0')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scuro ? '#0e1210' : '#f1f1ed')
 }
 
 export function setTheme(theme: Theme) {

@@ -1,106 +1,74 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Copy, Plus, UserPlus, X } from 'lucide-react'
-import { Screen } from '../../components/Screen'
+import { Copy, Plus, X } from 'lucide-react'
+import { HeaderLink, Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { icons } from '../../components/icons'
-import { BalanceText } from '../../components/groupParts'
-import { Button, ButtonLink, ErrorMessage, IconTile, Notice, TextField } from '../../components/ui'
+import { BalanceInline } from '../../components/groupParts'
+import { Button, ButtonLink, ErrorMessage, Notice, TextField } from '../../components/ui'
 import { formatCode } from '../../lib/crypto'
 import { isLiquid, ownAccounts } from '../../lib/finance'
 import { createGroup, groupEmojis, joinGroup, previewGroup, useGroupList, type GroupPreview, type GroupView } from '../../lib/groups'
-import { eur } from '../../lib/money'
 import { useData } from '../../lib/useData'
 
 /** elenco dei gruppi di spese condivise */
 export function GroupsPage() {
   const list = useGroupList()
   if (!list) return <Splash />
-  const credit = list.reduce((s, v) => s + Math.max(0, v.state.myBalance), 0)
-  const debt = list.reduce((s, v) => s + Math.max(0, -v.state.myBalance), 0)
   return (
-    <Screen wide title="Gruppi" subtitle="Spese divise con amici e famiglia">
+    <Screen
+      title="Gruppi"
+      right={
+        list.length > 0 ? (
+          <HeaderLink to="/gruppi/nuovo" label="Nuovo gruppo">
+            <Plus className="size-7" strokeWidth={2} />
+          </HeaderLink>
+        ) : undefined
+      }
+    >
       {list.length === 0 ? (
-        <div className="mx-auto max-w-md rounded-2xl border border-line bg-card p-5 shadow-card">
-          <IconTile icon={icons.gruppi} tone="friends" size="lg" />
-          <h2 className="mt-3 text-xl font-bold">Dividete le spese senza fatica</h2>
-          <ol className="mt-3 space-y-3 text-base">
-            {[
-              ['Crea il gruppo', 'Casa, vacanza, cene: un gruppo per ogni giro di spese.'],
-              ['Manda l’invito', 'Un link su WhatsApp: chi lo tocca entra e sceglie il suo nome.'],
-              ['Segnate chi paga', 'Lo vedono tutti subito, e Gruzzolo calcola chi deve quanto a chi.'],
-            ].map(([title, text], i) => (
-              <li key={title} className="flex gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-friends-soft text-sm font-bold text-friends-ink" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <span>
-                  <span className="block font-semibold">{title}</span>
-                  <span className="block text-muted">{text}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-5 space-y-2">
+        <div className="pt-6">
+          <p className="px-1 text-center text-lg text-muted">Casa, vacanze, cene: ognuno segna quello che paga e Gruzzolo calcola chi deve quanto a chi.</p>
+          <div className="mt-6 space-y-2">
             <ButtonLink to="/gruppi/nuovo" className="w-full">
               <Plus className="size-5" aria-hidden="true" />
               Crea un gruppo
             </ButtonLink>
             <ButtonLink to="/gruppi/entra" variant="secondary" className="w-full">
-              <UserPlus className="size-5" aria-hidden="true" />
               Ho un codice di invito
             </ButtonLink>
           </div>
         </div>
       ) : (
         <>
-          {(credit > 0 || debt > 0) && (
-            <dl className="mb-3 grid grid-cols-2 gap-2 md:max-w-md">
-              <div className="rounded-2xl bg-saved-soft p-3.5">
-                <dt className="text-base font-semibold text-saved-ink">Ti devono</dt>
-                <dd className="text-2xl font-extrabold">{eur(credit, { round: true })}</dd>
-              </div>
-              <div className="rounded-2xl bg-out-soft p-3.5">
-                <dt className="text-base font-semibold text-out-ink">Devi</dt>
-                <dd className="text-2xl font-extrabold">{eur(debt, { round: true })}</dd>
-              </div>
-            </dl>
-          )}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="overflow-hidden rounded-2xl bg-card">
             {list.map((v) => (
-              <GroupCard key={v.group.id} view={v} />
+              <GroupRow key={v.group.id} view={v} />
             ))}
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-2 md:max-w-md">
-            <ButtonLink to="/gruppi/nuovo" size="sm" className="min-h-12 px-2">
-              <Plus className="size-5" aria-hidden="true" />
-              Nuovo gruppo
-            </ButtonLink>
-            <ButtonLink to="/gruppi/entra" size="sm" variant="secondary" className="min-h-12 px-2">
-              Ho un codice
-            </ButtonLink>
-          </div>
+          <Link to="/gruppi/entra" className="mt-3 flex min-h-11 w-fit items-center px-1 text-base font-medium text-brand-ink">
+            Ho un codice di invito
+          </Link>
         </>
       )}
     </Screen>
   )
 }
 
-function GroupCard({ view }: { view: GroupView }) {
+function GroupRow({ view }: { view: GroupView }) {
   const { group, state, unread, loaded } = view
   return (
-    <Link to={`/gruppi/${group.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40 active:bg-fill">
-      <IconTile icon={loaded ? state.info.emoji : group.emoji} tone="friends" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-lg font-bold">{loaded ? state.info.name : group.name}</span>
-          {unread > 0 && <span className="shrink-0 rounded-full bg-friends px-2 py-0.5 text-xs font-bold text-white">{unread} nuove</span>}
-        </span>
-        <span className="block truncate text-sm text-muted">
-          {loaded ? `${state.members.length} ${state.members.length === 1 ? 'persona' : 'persone'} · ${eur(state.total, { round: true })} di spese` : 'Carico le spese…'}
-        </span>
+    <Link to={`/gruppi/${group.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-fill/60 active:bg-fill">
+      <span className="w-8 shrink-0 text-center text-2xl leading-none" aria-hidden="true">
+        {loaded ? state.info.emoji : group.emoji}
       </span>
-      {loaded && <BalanceText balance={state.myBalance} />}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-medium">
+          {loaded ? state.info.name : group.name}
+          {unread > 0 && <span className="ml-2 inline-block size-2 rounded-full bg-friends align-middle" aria-label={`${unread} novità`} />}
+        </span>
+        <span className="block truncate text-sm text-muted">{loaded ? `${state.members.length} ${state.members.length === 1 ? 'persona' : 'persone'}` : 'Carico le spese…'}</span>
+      </span>
+      {loaded && <BalanceInline balance={state.myBalance} />}
     </Link>
   )
 }
@@ -152,7 +120,7 @@ export function GroupNewPage() {
                 type="button"
                 onClick={() => setEmoji(x)}
                 aria-pressed={emoji === x}
-                className={`grid size-12 place-items-center rounded-xl border text-2xl ${emoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
+                className={`grid size-12 place-items-center rounded-xl text-2xl ${emoji === x ? 'bg-brand-soft ring-2 ring-brand' : 'bg-card'}`}
               >
                 {x}
               </button>
@@ -162,7 +130,7 @@ export function GroupNewPage() {
         <TextField label="Il tuo nome nel gruppo" value={me} onChange={(e) => setMyName(e.target.value)} placeholder="Es. Marco" />
         <fieldset>
           <legend className="text-base font-semibold">Chi altro c’è?</legend>
-          <p className="mb-2 text-sm text-muted">Facoltativo: potete aggiungervi anche dopo. Va bene anche chi non usa l’app (le sue spese le segnate voi).</p>
+          <p className="mb-2 text-sm text-muted">Anche dopo, e anche chi non usa l’app: le sue spese le segnate voi.</p>
           <div className="space-y-2">
             {others.map((o, i) => (
               <div key={i} className="flex gap-2">
@@ -171,14 +139,14 @@ export function GroupNewPage() {
                   onChange={(e) => setOthers(others.map((x, j) => (j === i ? e.target.value : x)))}
                   placeholder={`Persona ${i + 1}`}
                   aria-label={`Nome della persona ${i + 1}`}
-                  className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-field px-4 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 />
                 {others.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setOthers(others.filter((_, j) => j !== i))}
                     aria-label={`Togli la persona ${i + 1}`}
-                    className="grid size-12 shrink-0 place-items-center rounded-xl border border-line bg-card"
+                    className="grid size-12 shrink-0 place-items-center rounded-xl text-muted"
                   >
                     <X className="size-5" />
                   </button>
@@ -296,15 +264,9 @@ export function GroupJoinPage() {
               </button>
             </Notice>
           )}
-          <div className="rounded-2xl border border-line bg-card p-4 text-center shadow-card">
-            <p className="text-sm text-muted">Stai entrando in</p>
-            <p className="mt-1 text-2xl font-bold">
-              {preview.state.info.emoji} {preview.state.info.name}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              {preview.state.members.length} persone · codice {formatCode(preview.code).slice(0, 9)}…
-            </p>
-          </div>
+          <p className="py-2 text-center text-2xl font-bold">
+            {preview.state.info.emoji} {preview.state.info.name}
+          </p>
           <fieldset>
             <legend className="mb-2 text-lg font-bold">Chi sei?</legend>
             <div className="space-y-2" role="radiogroup">
@@ -315,11 +277,8 @@ export function GroupJoinPage() {
                   role="radio"
                   aria-checked={choice === o.id}
                   onClick={() => setChoice(o.id)}
-                  className={`flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-lg font-semibold ${choice === o.id ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
+                  className={`flex h-14 w-full items-center rounded-xl px-4 text-left text-lg font-medium ${choice === o.id ? 'bg-brand text-white' : 'bg-card'}`}
                 >
-                  <span className={`grid size-6 place-items-center rounded-full border-2 ${choice === o.id ? 'border-brand' : 'border-line'}`} aria-hidden="true">
-                    {choice === o.id && <span className="size-3 rounded-full bg-brand" />}
-                  </span>
                   {o.label}
                 </button>
               ))}

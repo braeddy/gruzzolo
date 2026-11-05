@@ -58,7 +58,7 @@ export function DebtsPage() {
             )}
           </Card>
           {t.list.map(({ debt, status }) => (
-            <Link key={debt.id} to={`/debiti/${debt.id}`} className="block rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40">
+            <Link key={debt.id} to={`/debiti/${debt.id}`} className="block rounded-2xl bg-card p-4 hover:bg-fill/40">
               <div className="flex items-start gap-3">
                 <span className="text-2xl" aria-hidden="true">
                   {debtKinds[debt.kind].emoji}

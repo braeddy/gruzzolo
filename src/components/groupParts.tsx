@@ -7,21 +7,28 @@ import { inviteText, type LiveStatus } from '../lib/groups'
 import { addDays, today } from '../lib/dates'
 import { eur } from '../lib/money'
 
-/** "Ti devono 40 €" / "Devi 23 €" / "In pari", sempre con parola + colore */
+const balanceLabel = (b: number) => (b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari')
+const balanceTone = (b: number) => (b > 0 ? 'text-saved-ink' : b < 0 ? 'text-out-ink' : 'text-muted')
+
+/** "Ti devono 40 €" / "Devi 23 €" / "Sei in pari" in grande, sempre con parola + colore */
 export function BalanceText({ balance, big }: { balance: number; big?: boolean }) {
-  const label = balance > 0 ? 'Ti devono' : balance < 0 ? 'Devi' : 'Sei in pari'
-  const tone = balance > 0 ? 'text-saved-ink' : balance < 0 ? 'text-out-ink' : 'text-muted'
   if (big)
     return (
       <div>
-        <p className="text-base font-semibold text-muted">{label}</p>
-        {balance !== 0 && <p className={`text-[2.75rem] leading-tight font-extrabold tracking-tight ${tone}`}>{eur(Math.abs(balance))}</p>}
+        <p className="text-base text-muted">{balanceLabel(balance)}</p>
+        {balance !== 0 && <p className={`text-[2.75rem] leading-tight font-extrabold tracking-tight ${balanceTone(balance)}`}>{eur(Math.abs(balance))}</p>}
       </div>
     )
+  return <BalanceInline balance={balance} />
+}
+
+/** la stessa cosa su una riga, per gli elenchi */
+export function BalanceInline({ balance }: { balance: number }) {
+  if (balance === 0) return <span className="shrink-0 text-base text-muted">in pari</span>
   return (
-    <span className="shrink-0 text-right">
-      <span className="block text-sm text-muted">{label}</span>
-      {balance !== 0 && <span className={`block text-lg font-bold tabular-nums ${tone}`}>{eur(Math.abs(balance), { round: Math.abs(balance) >= 10000 })}</span>}
+    <span className="shrink-0 text-right text-base">
+      <span className="text-muted">{balanceLabel(balance).toLowerCase()} </span>
+      <span className={`font-semibold tabular-nums ${balanceTone(balance)}`}>{eur(Math.abs(balance), { round: Math.abs(balance) >= 10000 })}</span>
     </span>
   )
 }
@@ -36,29 +43,24 @@ export function Avatar({ name, me, size = 'md' }: { name: string; me?: boolean; 
   )
 }
 
-/** lo stato della connessione: si fa notare solo quando c'è qualcosa da sapere */
+/** lo stato della connessione: si fa vedere solo quando c'è qualcosa da sapere */
 export function LiveBadge({ status, pending }: { status: LiveStatus; pending: number }) {
   if (status === 'offline')
     return (
-      <p className="flex items-center gap-1.5 text-sm text-warn-ink">
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm text-warn-ink">
         <CloudOff className="size-4" aria-hidden="true" />
         Offline{pending ? `: ${pending} ${pending === 1 ? 'modifica partirà' : 'modifiche partiranno'} appena torna internet` : ''}
       </p>
     )
+  if (status === 'errore') return <p className="mb-2 px-1 text-sm text-warn-ink">Il server non risponde: riprovo tra poco.</p>
   if (status === 'carico' || pending > 0)
     return (
-      <p className="flex items-center gap-1.5 text-sm text-muted">
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm text-muted">
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         {pending ? 'Invio le modifiche…' : 'Aggiorno…'}
       </p>
     )
-  if (status === 'errore') return <p className="text-sm text-warn-ink">Il server non risponde: riprovo tra poco.</p>
-  return (
-    <p className="flex items-center gap-1.5 text-sm text-muted">
-      <span className="size-2 rounded-full bg-good" aria-hidden="true" />
-      Aggiornato
-    </p>
-  )
+  return null
 }
 
 /** scelta di una o più persone del gruppo, con pulsanti grandi */
@@ -88,11 +90,10 @@ export function MemberPicker({
             role={multiple ? 'checkbox' : 'radio'}
             aria-checked={on}
             onClick={() => onToggle(m.id)}
-            className={`flex h-12 items-center gap-2 rounded-xl border pr-3.5 pl-2 text-base font-semibold transition ${on ? 'border-brand bg-brand-soft text-ink ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
+            className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-base font-medium transition ${on ? 'bg-brand text-white' : 'bg-ink/[.07] hover:bg-ink/10'}`}
           >
-            <Avatar name={m.name} me={m.id === me} size="sm" />
-            {m.id === me ? `${m.name} (tu)` : m.name}
-            {multiple && on && <Check className="size-4 text-brand-ink" strokeWidth={3} aria-hidden="true" />}
+            {multiple && on && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
+            {m.id === me ? 'Tu' : m.name}
           </button>
         )
       })}
@@ -104,8 +105,7 @@ export function MemberPicker({
 export function DateChoice({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = today()
   const y = addDays(t, -1)
-  const chip = (on: boolean) =>
-    `flex h-12 items-center rounded-xl border px-4 text-base font-semibold ${on ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`
+  const chip = (on: boolean) => `flex h-11 items-center rounded-full px-4 text-base font-medium ${on ? 'bg-brand text-white' : 'bg-ink/[.07] hover:bg-ink/10'}`
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" className={chip(value === t)} onClick={() => onChange(t)}>
@@ -114,14 +114,7 @@ export function DateChoice({ value, onChange }: { value: string; onChange: (v: s
       <button type="button" className={chip(value === y)} onClick={() => onChange(y)}>
         Ieri
       </button>
-      <input
-        type="date"
-        value={value}
-        max={t}
-        onChange={(e) => e.target.value && onChange(e.target.value)}
-        aria-label="Un altro giorno"
-        className={`${chip(value !== t && value !== y)} min-w-0 bg-card`}
-      />
+      <input type="date" value={value} max={t} onChange={(e) => e.target.value && onChange(e.target.value)} aria-label="Un altro giorno" className="h-11 min-w-0 rounded-full bg-ink/[.07] px-3 text-base" />
     </div>
   )
 }
@@ -170,23 +163,21 @@ export function InviteCard({ group }: { group: GroupRow }) {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-friends-soft p-4">
-      <h2 className="text-lg font-bold">Invita gli altri</h2>
-      <p className="mt-1 text-base">Manda l’invito su WhatsApp: chi lo riceve tocca il link e sceglie il suo nome.</p>
+    <section className="rounded-2xl bg-card p-4">
+      <p className="text-base">Manda l’invito: chi lo riceve tocca il link e sceglie il suo nome.</p>
       <Button onClick={share} className="mt-3 w-full">
         <Share2 className="size-5" aria-hidden="true" />
         {copied === 'invito' ? 'Invito copiato' : 'Manda l’invito'}
       </Button>
-      <details className="mt-3 text-base">
-        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Ha già l’app installata? Serve il codice</summary>
-        <p className="mt-1 rounded-xl bg-card p-3 font-mono text-lg font-bold tracking-wider select-all">{formatted.replace(/-/g, ' ')}</p>
-        <Button variant="secondary" onClick={copy} className="mt-2 w-full">
+      <details className="mt-1 text-base">
+        <summary className="flex min-h-11 cursor-pointer items-center text-muted">Ha già l’app installata? Serve il codice</summary>
+        <p className="rounded-xl bg-fill p-3 font-mono text-lg font-bold tracking-wider select-all">{formatted.replace(/-/g, ' ')}</p>
+        <Button variant="secondary" size="sm" onClick={copy} className="mt-2 w-full">
           {copied === 'codice' ? <Check className="size-5" aria-hidden="true" /> : <Copy className="size-5" aria-hidden="true" />}
           {copied === 'codice' ? 'Copiato' : 'Copia il codice'}
         </Button>
       </details>
       {copied === 'errore' && <p className="mt-2 text-sm text-bad-ink">Non riesco a copiare: tieni premuto sul codice e copialo a mano.</p>}
-      <p className="mt-2 text-sm text-muted">Chi ha il codice vede e modifica le spese del gruppo, mai i tuoi conti personali.</p>
     </section>
   )
 }

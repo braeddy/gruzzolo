@@ -18,6 +18,7 @@ import {
 import { decryptJson, deriveKeys, encryptJson, newCode, normalizeCode, type Keys } from './crypto'
 import { today } from './dates'
 import { accountKinds } from './labels'
+import { offerUndo } from './undo'
 
 // Spese condivise tra amici (stile Splitwise), senza account.
 //
@@ -492,6 +493,13 @@ export async function saveRecords(id: string, drafts: Draft<GroupRecord>[]) {
   await db.groupRecords.bulkPut(rows)
   await mirrorGroup(id)
   pullGroup(id).catch(() => {})
+}
+
+/** toglie una spesa o un pagamento per tutto il gruppo, con qualche secondo per tornare indietro */
+export async function removeGroupEntry(id: string, entry: GroupExpense | GroupPayment) {
+  const { at: _at, by: _by, deleted: _deleted, ...draft } = entry
+  await saveRecords(id, [{ ...draft, deleted: true }])
+  offerUndo(entry.type === 'expense' ? 'Spesa eliminata per tutto il gruppo' : 'Pagamento eliminato', () => saveRecords(id, [draft]))
 }
 
 export async function createGroup(opts: { name: string; emoji: string; myName: string; others: string[]; accountId?: string }) {

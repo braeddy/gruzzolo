@@ -78,10 +78,9 @@ export function GroupSettingsPage() {
 
   return (
     <Screen title="Persone e impostazioni" back={`/gruppi/${id}`}>
-      <div className="space-y-8">
+      <div className="space-y-6">
         <section>
-          <h2 className="mb-2 text-lg font-bold">Persone nel gruppo</h2>
-          <div className="divide-y divide-line rounded-2xl border border-line bg-card shadow-card">
+          <div className="divide-y divide-line rounded-2xl bg-card">
             {state.members.map((m) =>
               renaming?.id === m.id ? (
                 <div key={m.id} className="flex gap-2 p-3">
@@ -119,7 +118,7 @@ export function GroupSettingsPage() {
             )}
           </div>
           {state.allMembers.some((m) => m.left) && (
-            <div className="mt-2 rounded-2xl border border-line bg-card p-4 text-base shadow-card">
+            <div className="mt-2 rounded-2xl bg-card p-4 text-base">
               <p className="font-semibold">Tolte dal gruppo</p>
               {state.allMembers
                 .filter((m) => m.left)
@@ -137,13 +136,12 @@ export function GroupSettingsPage() {
             <input
               value={newPerson}
               onChange={(e) => setNewPerson(e.target.value)}
-              placeholder="Nome di una persona da aggiungere"
+              placeholder="Aggiungi una persona"
               aria-label="Nome della persona da aggiungere"
-              className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
+              className="h-12 min-w-0 flex-1 rounded-xl bg-card px-4 text-base outline-none focus:ring-2 focus:ring-brand/30"
             />
-            <Button onClick={addPerson} disabled={!newPerson.trim()}>
+            <Button onClick={addPerson} disabled={!newPerson.trim()} aria-label="Aggiungi" className="px-4">
               <Plus className="size-5" aria-hidden="true" />
-              Aggiungi
             </Button>
           </div>
         </section>
@@ -157,13 +155,11 @@ export function GroupSettingsPage() {
 
         {accounts.length > 0 && (
           <section>
-            <h2 className="mb-2 text-lg font-bold">I tuoi conti</h2>
-            <div className="space-y-4 rounded-2xl border border-line bg-card p-4 shadow-card">
+            <div className="space-y-4 rounded-2xl bg-card p-4">
               <Toggle
                 checked={group.mirror}
                 onChange={(v) => updateGroupPrefs(id, { mirror: v, accountId: group.accountId ?? accounts[0]?.id })}
-                label="Metti la mia parte tra i miei movimenti"
-                hint="Così le spese fatte con il gruppo contano nel tuo mese, insieme alle altre."
+                label="La mia parte conta nel mio mese"
               />
               {group.mirror && (
                 <SelectField label="Quando pago io, i soldi escono da" value={group.accountId ?? accounts[0]?.id} onChange={(e) => updateGroupPrefs(id, { accountId: e.target.value })}>
@@ -179,8 +175,7 @@ export function GroupSettingsPage() {
         )}
 
         <section>
-          <h2 className="mb-2 text-lg font-bold">Nome e simbolo</h2>
-          <div className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+          <div className="space-y-3 rounded-2xl bg-card p-4">
             <TextField label="Nome del gruppo" value={currentName} onChange={(e) => setName(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               {groupEmojis.map((x) => (
@@ -189,7 +184,7 @@ export function GroupSettingsPage() {
                   type="button"
                   onClick={() => setEmoji(x)}
                   aria-pressed={currentEmoji === x}
-                  className={`grid size-12 place-items-center rounded-xl border text-2xl ${currentEmoji === x ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card'}`}
+                  className={`grid size-12 place-items-center rounded-xl text-2xl ${currentEmoji === x ? 'bg-brand-soft ring-2 ring-brand' : 'bg-fill'}`}
                 >
                   {x}
                 </button>

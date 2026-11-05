@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { Bot, Info, LayoutDashboard, Lock, Mic, Moon, RefreshCw, SaveAll, ShieldCheck, Sun, SunMoon, Tags, UserRound, Wallet } from 'lucide-react'
+import { Bot, Info, LayoutDashboard, Lock, Mic, RefreshCw, SaveAll, ShieldCheck, Tags, UserRound, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { icons } from '../../components/icons'
-import { RowLink, Section } from '../../components/ui'
+import { RowLink, Section, Segmented } from '../../components/ui'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
 import { savingMethods } from '../../lib/labels'
 import { useSyncState } from '../../lib/sync'
 import { getTextSize, setTextSize, textSizes, type TextSize } from '../../lib/textSize'
-import { getTheme, setTheme, themes, type Theme } from '../../lib/theme'
+import { getTheme, setTheme, type Theme } from '../../lib/theme'
 import { useData } from '../../lib/useData'
 
-// Menu delle impostazioni: gruppi di righe con freccia, dalla più usata alla meno usata
+// Menu delle impostazioni: quello che si regola una volta e poi non si tocca più. Budget, fisse, salvadanai e debiti stanno nella pagina del mese.
 export function SettingsPage() {
   const data = useData()
   const sync = useSyncState()
@@ -24,106 +24,84 @@ export function SettingsPage() {
 
   return (
     <Screen title="Impostazioni" back="/">
-      <section className="mb-5">
-        <h2 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">Aspetto</h2>
-        <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-          <div className="p-4">
-            <p className="mb-2 text-base font-semibold">Grandezza del testo</p>
-            {/* quattro pulsanti con una "A" sempre più grande: si capisce anche senza leggere. Misure fisse in px, così il selettore resta uguale a ogni grandezza */}
-            <div role="radiogroup" aria-label="Grandezza del testo" className="grid grid-cols-4 gap-2">
-              {textSizes.map((t, i) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={size === t.value}
-                  onClick={() => {
-                    setSize(t.value)
-                    setTextSize(t.value)
-                  }}
-                  className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center ${size === t.value ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
-                >
-                  <span className="leading-none font-bold" style={{ fontSize: `${14 + i * 5}px` }} aria-hidden="true">
-                    A
-                  </span>
-                  <span className="text-[12px] leading-tight font-semibold">{t.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-muted">Vale solo su questo dispositivo.</p>
+      <Section title="Aspetto">
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <span className="min-w-0 flex-1 text-base">Testo</span>
+          {/* quattro "A" sempre più grandi: si capisce senza leggere. Misure fisse in px, così il selettore resta uguale a ogni grandezza */}
+          <div role="radiogroup" aria-label="Grandezza del testo" className="flex gap-1">
+            {textSizes.map((t, i) => (
+              <button
+                key={t.value}
+                type="button"
+                role="radio"
+                aria-checked={size === t.value}
+                aria-label={t.label}
+                onClick={() => {
+                  setSize(t.value)
+                  setTextSize(t.value)
+                }}
+                className={`grid size-11 place-items-center rounded-xl font-bold ${size === t.value ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
+                style={{ fontSize: `${13 + i * 4}px` }}
+              >
+                A
+              </button>
+            ))}
           </div>
-          <div className="p-4">
-            <p className="mb-2 text-base font-semibold">Colori</p>
-            <div role="radiogroup" aria-label="Colori dell’app" className="grid grid-cols-3 gap-2">
-              {themes.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={tema === t.value}
-                  onClick={() => {
-                    setTema(t.value)
-                    setTheme(t.value)
-                  }}
-                  className={`flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2 text-center ${tema === t.value ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-card hover:bg-fill'}`}
-                >
-                  {t.value === 'automatico' ? (
-                    <SunMoon className="size-6" aria-hidden="true" />
-                  ) : t.value === 'chiaro' ? (
-                    <Sun className="size-6" aria-hidden="true" />
-                  ) : (
-                    <Moon className="size-6" aria-hidden="true" />
-                  )}
-                  <span className="text-[12px] leading-tight font-semibold">{t.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-muted">{themes.find((t) => t.value === tema)?.hint}</p>
-          </div>
-          <RowLink to="/impostazioni/home" icon={LayoutDashboard} detail="Scegli i riquadri e il loro ordine">
-            Cosa vedere nella pagina del mese
-          </RowLink>
         </div>
-      </section>
+        <div className="px-4 py-2.5">
+          <Segmented<Theme>
+            label="Colori dell’app"
+            value={tema}
+            onChange={(v) => {
+              setTema(v)
+              setTheme(v)
+            }}
+            options={[
+              { value: 'automatico', label: 'Automatico' },
+              { value: 'chiaro', label: 'Chiaro' },
+              { value: 'scuro', label: 'Scuro' },
+            ]}
+          />
+        </div>
+        <RowLink to="/impostazioni/home" icon={LayoutDashboard}>
+          Cosa vedere nella pagina del mese
+        </RowLink>
+      </Section>
       <Section title="Tu">
-        <RowLink to="/impostazioni/profilo" icon={UserRound} tone="brand" detail="Quanto guadagni, obiettivi">
+        <RowLink to="/impostazioni/profilo" icon={UserRound}>
           Profilo
         </RowLink>
-        <RowLink to="/impostazioni/metodo" icon={icons.salvadanai} tone="saved" value={savingMethods[s.method].label}>
+        <RowLink to="/impostazioni/metodo" icon={icons.salvadanai} value={savingMethods[s.method].label}>
           Metodo di risparmio
         </RowLink>
       </Section>
-      <Section title="Come registri i movimenti">
+      <Section title="Movimenti">
         <RowLink to="/impostazioni/categorie" icon={Tags}>
           Categorie
         </RowLink>
-        <RowLink to="/impostazioni/conti" icon={Wallet} value={data.accounts.filter((a) => !a.archived && a.kind !== 'gruppo' && a.kind !== 'salvadanaio').length}>
+        <RowLink to="/impostazioni/conti" icon={Wallet}>
           Conti
         </RowLink>
-        <RowLink to="/impostazioni/siri" icon={Mic} detail="Registra una spesa dicendolo a Siri">
+        <RowLink to="/impostazioni/siri" icon={Mic}>
           Scorciatoia per Siri
         </RowLink>
       </Section>
       <Section title="Intelligenza artificiale">
-        <RowLink to="/impostazioni/ai" icon={Bot} tone="brand" value={s.ai ? providers[s.ai.provider].label : 'Da collegare'}>
+        <RowLink to="/impostazioni/ai" icon={Bot} value={s.ai ? providers[s.ai.provider].label : 'Da collegare'}>
           Collegamento AI
         </RowLink>
-        <RowLink to="/impostazioni/memorie" icon={icons.memorie} tone="brand" value={data.memories.length}>
+        <RowLink to="/impostazioni/memorie" icon={icons.memorie} value={data.memories.length || undefined}>
           Cosa ricorda di te
         </RowLink>
       </Section>
-      <Section title="Sicurezza e privacy">
+      <Section title="Sicurezza e dati">
         <RowLink to="/impostazioni/sicurezza" icon={Lock} value={s.lockCredential ? 'Attivo' : 'No'}>
           Blocco con Face ID
         </RowLink>
-        <RowLink to="/impostazioni/sincronizzazione" icon={RefreshCw} value={sync ? 'Attiva' : 'No'} detail="Stessi dati su telefono e PC">
+        <RowLink to="/impostazioni/sincronizzazione" icon={RefreshCw} value={sync ? 'Attiva' : 'No'}>
           Sincronizzazione
         </RowLink>
-        <RowLink
-          to="/impostazioni/backup"
-          icon={SaveAll}
-          detail={backupAge === null ? 'Mai fatto: fallo ogni tanto!' : backupAge === 0 ? 'Ultimo: oggi' : `Ultimo: ${backupAge} giorni fa`}
-        >
+        <RowLink to="/impostazioni/backup" icon={SaveAll} value={backupAge === null ? 'Mai fatto' : backupAge === 0 ? 'Oggi' : `${backupAge} giorni fa`}>
           Backup
         </RowLink>
         <RowLink to="/impostazioni/privacy" icon={ShieldCheck}>
