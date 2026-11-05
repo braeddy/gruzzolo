@@ -9,6 +9,8 @@ import {
   Gauge,
   Info,
   CalendarCheck,
+  Compass,
+  Scissors,
   Landmark,
   ListChecks,
   PiggyBank,
@@ -42,9 +44,10 @@ import {
 import { debtKinds } from '../lib/labels'
 import { insights, type Insight, type Tone } from '../lib/insights'
 import { formatPrice, typeLabels, useQuotes, type Quote } from '../lib/markets'
+import { moneyPlan, savingOpportunities } from '../lib/advisor'
 import { useGroupList } from '../lib/groups'
 import { lastClosedMonth, monthReview } from '../pages/MonthReviewPage'
-import { addDays, dayLabel, monthLabel, monthOf, today } from '../lib/dates'
+import { addDays, atMonth, dayLabel, monthLabel, monthOf, today } from '../lib/dates'
 import { eur, pct } from '../lib/money'
 
 const r = (c: number) => eur(c, { round: true })
@@ -445,6 +448,79 @@ export function NetWorthBreakdown({ data }: { data: Data }) {
   )
 }
 
+/** la cosa più utile da fare adesso, secondo il piano: funziona anche senza AI */
+export function NextMoveWidget({ data, roadmap = false }: { data: Data; roadmap?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const plan = moneyPlan(data)
+  const next = plan.next
+  if (!next) return null
+  const later = plan.steps.filter((s) => !s.done && s !== next)
+  return (
+    <Widget title="La tua prossima mossa" icon={Compass}>
+      <p className="text-lg font-bold">{next.title}</p>
+      <p className="mt-1 text-base text-muted">{next.why}</p>
+      {next.monthly > 0 && next.until && next.gap > 0 && (
+        <p className="mt-2 text-base">
+          Con <strong className="tabular-nums">{r(next.monthly)} al mese</strong> finisci {atMonth(next.until)}.
+        </p>
+      )}
+      {plan.idle > 0 && next.kind !== 'perdita' && next.kind !== 'entrate' && (
+        <p className="mt-2 rounded-xl bg-brand-soft p-3 text-base">
+          Sul conto hai <strong className="tabular-nums">{r(plan.idle)}</strong> oltre un mese e mezzo di spese: puoi usarli subito per questo.
+        </p>
+      )}
+      {next.to && (
+        <Link to={next.to} className="mt-2 flex min-h-11 items-center gap-1 text-base font-semibold text-brand">
+          Vai
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
+      )}
+      {roadmap && later.length > 0 && (
+        <>
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-11 items-center gap-1 text-base font-semibold">
+            E dopo?
+            <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {open && (
+            <ol className="mt-1 list-decimal space-y-2 pl-5 text-base">
+              {later.map((s) => (
+                <li key={s.id}>
+                  <span className="font-semibold">{s.title}</span>
+                  {s.until && s.kind !== 'investi' ? <span className="text-muted"> · fino {atMonth(s.until)}</span> : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </Widget>
+  )
+}
+
+/** dove conviene guardare, dalla voce che vale di più: calcoli fissi, senza AI */
+export function SavingTipsWidget({ data }: { data: Data }) {
+  const list = savingOpportunities(data).slice(0, 4)
+  if (!list.length) return null
+  return (
+    <Widget title="Dove puoi risparmiare" icon={Scissors}>
+      <div className="divide-y divide-line">
+        {list.map((o) => (
+          <div key={o.id} className="flex gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold">{o.title}</p>
+              <p className="text-sm text-muted">{o.detail}</p>
+            </div>
+            <p className="shrink-0 text-right text-base font-bold tabular-nums">
+              {r(o.monthly)}
+              <span className="block text-sm font-normal text-muted">al mese</span>
+            </p>
+          </div>
+        ))}
+      </div>
+    </Widget>
+  )
+}
+
 /** Home: nei primi giorni del mese, com'è andato quello appena finito */
 export function MonthClosedWidget({ data }: { data: Data }) {
   const day = Number(today().slice(8))
@@ -461,12 +537,12 @@ export function MonthClosedWidget({ data }: { data: Data }) {
       <p className="mt-1 text-base">
         {m.saved >= 0 ? (
           <>
-            Hai messo da parte <strong className="tabular-nums">{r(m.saved)}</strong>
+            Ti sono rimasti <strong className="tabular-nums">{r(m.saved)}</strong>
             {m.income > 0 ? ` (${pct(m.rate)} delle entrate)` : ''}.
           </>
         ) : (
           <>
-            Sei andato sotto di <strong className="tabular-nums text-bad-ink">{r(-m.saved)}</strong>.
+            Hai speso <strong className="tabular-nums text-bad-ink">{r(-m.saved)}</strong> più di quanto è entrato.
           </>
         )}{' '}
         {m.diff > 0 ? `Hai speso ${r(m.diff)} in più del mese prima.` : m.diff < 0 ? `Hai speso ${r(-m.diff)} in meno del mese prima.` : ''}

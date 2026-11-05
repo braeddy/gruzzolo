@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowUp, Brain, Camera, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowUp, Brain, Camera, RefreshCw, Square, Trash2, Undo2, X } from 'lucide-react'
 import { HeaderButton, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
@@ -32,6 +32,8 @@ export function ChatPage() {
   const [text, setText] = useState('')
   const [image, setImage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const stopper = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const sentInitial = useRef(false)
@@ -60,16 +62,33 @@ export function ChatPage() {
     await db.chat.add(userMsg)
     setText('')
     setImage(null)
+    await answer()
+  }
+
+  async function answer() {
+    if (!ai) return
     setBusy(true)
+    setStatus('')
+    const controller = new AbortController()
+    stopper.current = controller
     try {
       const history = await db.chat.orderBy('createdAt').toArray()
-      const reply = await askAssistant(ai, history)
-      await db.chat.add({ id: newId(), role: 'assistant', content: reply.content, cards: reply.cards, createdAt: nowIso() })
+      const reply = await askAssistant(ai, history, { signal: controller.signal, onStatus: setStatus })
+      await db.chat.add({ id: newId(), role: 'assistant', content: reply.content, cards: reply.cards, notes: reply.notes, followUps: reply.followUps, offline: reply.offline, createdAt: nowIso() })
     } catch (e) {
-      await db.chat.add({ id: newId(), role: 'assistant', content: (e as Error).message, error: true, createdAt: nowIso() })
+      // fermata da chi chiede: nessun errore da mostrare
+      if ((e as Error).name !== 'AbortError') await db.chat.add({ id: newId(), role: 'assistant', content: (e as Error).message, error: true, createdAt: nowIso() })
     } finally {
       setBusy(false)
+      setStatus('')
     }
+  }
+
+  /** riprova l'ultima domanda al posto di una risposta andata male */
+  async function retry(messageId: string) {
+    if (busy) return
+    await db.chat.delete(messageId)
+    await answer()
   }
 
   async function clear() {
@@ -129,16 +148,28 @@ export function ChatPage() {
                 </div>
               </div>
             )}
-            {messages.map((m) => (
-              <Bubble key={m.id} message={m} />
+            {messages.map((m, i) => (
+              <Bubble key={m.id} message={m} onRetry={!busy && i === messages.length - 1 && (m.error || m.offline) ? () => retry(m.id) : undefined} />
             ))}
+            {!busy && messages.at(-1)?.role === 'assistant' && !messages.at(-1)?.error && (messages.at(-1)?.followUps?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap gap-2 pl-9">
+                {messages.at(-1)!.followUps!.map((s) => (
+                  <button key={s} type="button" onClick={() => send(s)} className="min-h-11 rounded-full border border-line bg-card px-3.5 py-2 text-left text-sm hover:bg-fill active:bg-fill">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
             {busy && (
               <div className="flex items-end gap-2">
                 <AppIcon className="size-7 shrink-0" />
-                <div className="flex gap-1 rounded-2xl border border-line bg-card px-4 py-3.5" aria-label="Sto pensando">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
-                  ))}
+                <div className="min-w-0 rounded-2xl border border-line bg-card px-4 py-3" role="status">
+                  <span className="flex h-5 items-center gap-1" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className="size-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
+                    ))}
+                  </span>
+                  <span className={status ? 'mt-1 block text-sm text-muted' : 'sr-only'}>{status || 'Sto pensando'}</span>
                 </div>
               </div>
             )}
@@ -207,14 +238,20 @@ export function ChatPage() {
                 aria-label="Messaggio"
                 className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-base outline-none [field-sizing:content]"
               />
-              <button
-                type="submit"
-                disabled={busy || (!text.trim() && !image)}
-                aria-label="Invia"
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white transition disabled:opacity-30"
-              >
-                <ArrowUp className="size-5" />
-              </button>
+              {busy ? (
+                <button type="button" onClick={() => stopper.current?.abort()} aria-label="Ferma la risposta" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas">
+                  <Square className="size-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!text.trim() && !image}
+                  aria-label="Invia"
+                  className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white transition disabled:opacity-30"
+                >
+                  <ArrowUp className="size-5" />
+                </button>
+              )}
             </div>
           </div>
         </form>
@@ -223,7 +260,7 @@ export function ChatPage() {
   )
 }
 
-function Bubble({ message: m }: { message: ChatMessage }) {
+function Bubble({ message: m, onRetry }: { message: ChatMessage; onRetry?: () => void }) {
   if (m.role === 'user')
     return (
       <div className="flex flex-col items-end gap-1">
@@ -245,6 +282,12 @@ function Bubble({ message: m }: { message: ChatMessage }) {
               <Link to="/impostazioni/ai" className="mt-1 block font-semibold underline">
                 Apri le impostazioni dell’AI
               </Link>
+            )}
+            {onRetry && (
+              <button type="button" onClick={onRetry} className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold underline">
+                <RefreshCw className="size-4" aria-hidden="true" />
+                Riprova con l’AI
+              </button>
             )}
           </div>
         )}

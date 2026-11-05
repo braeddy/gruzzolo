@@ -44,7 +44,7 @@ export function PrivacyPage() {
 
         <Block icon={Bot} title="Intelligenza artificiale (solo quando la usi)">
           <p>
-            Per risponderti riceve un riassunto: saldi, spese divise per categoria, obiettivi, scadenze, investimenti, le cose che le hai chiesto di ricordare e
+            Per risponderti riceve un riassunto di quello che serve alla domanda: saldi, spese divise per categoria, obiettivi, debiti, scadenze, investimenti, le cose che le hai chiesto di ricordare e
             la tua età.
           </p>
           <p>

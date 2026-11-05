@@ -82,8 +82,8 @@ export function DebtsPage() {
                   : status.stuck
                     ? `⚠ La rata di ${r(debt.monthly)} non copre nemmeno gli interessi (${r(status.monthlyInterest)} al mese): così il debito non scende.`
                     : status.monthsLeft
-                      ? `Restituito ${r(status.paid)} su ${r(debt.initialBalance)} · finisce tra ${status.monthsLeft} ${status.monthsLeft === 1 ? 'mese' : 'mesi'}${status.freeAt ? ` (${monthLabel(status.freeAt)})` : ''}`
-                      : `Restituito ${r(status.paid)} su ${r(debt.initialBalance)} · nessuna rata fissa`}
+                      ? `Restituito ${r(status.principalPaid)} su ${r(debt.initialBalance)}${status.interestPaid ? ` (più ${r(status.interestPaid)} di interessi)` : ''} · finisce tra ${status.monthsLeft} ${status.monthsLeft === 1 ? 'mese' : 'mesi'}${status.freeAt ? ` (${monthLabel(status.freeAt)})` : ''}`
+                      : `Restituito ${r(status.principalPaid)} su ${r(debt.initialBalance)} · nessuna rata fissa`}
               </p>
             </Link>
           ))}
@@ -107,9 +107,10 @@ export function DebtEditPage() {
 
 function DebtForm({ data, debt, onDone }: { data: Data; debt?: Debt; onDone: () => void }) {
   const accounts = ownAccounts(data)
+  const status = debt ? debtStatus(data, debt) : null
   const [name, setName] = useState(debt?.name ?? '')
   const [kind, setKind] = useState<DebtKind>(debt?.kind ?? 'prestito')
-  const [balance, setBalance] = useState(debt ? centsToInput(debt.initialBalance) : '')
+  const [balance, setBalance] = useState(status ? centsToInput(status.balance) : '')
   const [rate, setRate] = useState(debt ? String(debt.rate).replace('.', ',') : '')
   const [monthly, setMonthly] = useState(debt?.monthly ? centsToInput(debt.monthly) : '')
   const [lender, setLender] = useState(debt?.lender ?? '')
@@ -118,7 +119,6 @@ function DebtForm({ data, debt, onDone }: { data: Data; debt?: Debt; onDone: () 
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '')
   const [nextDate, setNextDate] = useState(today())
   const [error, setError] = useState('')
-  const status = debt ? debtStatus(data, debt) : null
 
   async function save() {
     const initialBalance = parseAmount(balance) ?? 0
@@ -129,7 +129,9 @@ function DebtForm({ data, debt, onDone }: { data: Data; debt?: Debt; onDone: () 
         id: debt?.id,
         name: name.trim(),
         kind,
-        initialBalance: debt ? debt.initialBalance : initialBalance,
+        // la cifra cambiata a mano (estratto della banca) diventa il nuovo punto di partenza
+        initialBalance: debt && status && Math.abs(initialBalance - status.balance) < 100 ? debt.initialBalance : initialBalance,
+        balanceAt: debt && status && Math.abs(initialBalance - status.balance) < 100 ? debt.balanceAt : debt ? today() : undefined,
         rate: Number(rate.replace(',', '.')) || 0,
         monthly: parseAmount(monthly) ?? 0,
         lender: lender.trim() || undefined,
@@ -152,15 +154,10 @@ function DebtForm({ data, debt, onDone }: { data: Data; debt?: Debt; onDone: () 
           ))}
         </SelectField>
         <MoneyField
-          label={debt ? 'Debito di partenza' : 'Quanto ti manca da restituire'}
+          label="Quanto ti manca da restituire"
           value={balance}
           onChange={(e) => setBalance(e.target.value)}
-          disabled={!!debt}
-          hint={
-            debt
-              ? `Non si cambia: il residuo scende da solo con le rate registrate. Oggi manca ${r(status!.balance)}.`
-              : 'La cifra che devi ancora, non quella iniziale del prestito.'
-          }
+          hint={debt ? 'Stima dalle rate registrate, interessi compresi. Se la banca ti dà una cifra diversa, scrivi quella: vale la sua.' : 'La cifra che devi ancora, non quella iniziale del prestito.'}
         />
         <TextField
           label="Tasso annuo (TAEG)"

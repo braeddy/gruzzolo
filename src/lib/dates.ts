@@ -65,6 +65,12 @@ export function monthLabel(month: string) {
   return monthFmt.format(fromDay(`${month}-01`))
 }
 
+/** "ad agosto 2027", "a marzo 2027" */
+export function atMonth(month: string) {
+  const label = monthLabel(month)
+  return /^[ao]/.test(label) ? `ad ${label}` : `a ${label}`
+}
+
 /** "ott" */
 export function monthShort(month: string) {
   return monthShortFmt.format(fromDay(`${month}-01`)).replace('.', '')

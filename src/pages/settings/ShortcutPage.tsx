@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { Screen } from '../../components/Screen'
-import { Button, Card, SectionTitle } from '../../components/ui'
+import { Button, Card, Notice, SectionTitle } from '../../components/ui'
 
 // Come dire a Siri "aggiungi una spesa": l'app si apre con il modulo già compilato.
 // Funziona perché la pagina del nuovo movimento legge importo, nota, categoria e data dall'indirizzo.
@@ -30,6 +30,11 @@ export function ShortcutPage() {
           </p>
           <p className="mt-2 text-sm text-muted">Si prepara una volta sola, in due minuti. Serve l’app Comandi, che c’è già su ogni iPhone.</p>
         </Card>
+
+        <Notice tone="warn">
+          <strong>Importante:</strong> il comando apre Gruzzolo in Safari, non nell’app sulla schermata Home, e Safari tiene i suoi dati separati. Una volta sola, apri
+          Gruzzolo in Safari e collegalo con il codice di sincronizzazione (Impostazioni → Sincronizzazione): così la spesa salvata lì arriva anche nell’app.
+        </Notice>
 
         <SectionTitle>L’indirizzo da incollare</SectionTitle>
         <Card>
@@ -65,7 +70,6 @@ export function ShortcutPage() {
         <Card>
           <p className="text-base font-semibold">Buono a sapersi</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-base">
-            <li>Se hai aggiunto Gruzzolo alla schermata Home, il comando apre direttamente l’app invece del browser.</li>
             <li>
               Puoi anche aggiungere <span className="font-mono text-sm">&categoria=Spesa</span> all’indirizzo per avere già la categoria giusta.
             </li>

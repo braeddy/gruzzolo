@@ -6,7 +6,7 @@ import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
 import { Button, ButtonLink, Card, ErrorMessage, SectionTitle } from '../components/ui'
 import { monthLabel, monthOf, shiftMonth, today } from '../lib/dates'
-import { monthSaved, monthTotals, type Data } from '../lib/finance'
+import { monthTotals, type Data } from '../lib/finance'
 import { eur, pct } from '../lib/money'
 import { nowIso, setSetting } from '../lib/db'
 import { reviewMonth } from '../lib/assistant'
@@ -31,7 +31,6 @@ export interface MonthReview {
   /** categorie cresciute e calate di più (solo scostamenti veri) */
   up: { name: string; emoji: string; now: number; before: number }[]
   down: { name: string; emoji: string; now: number; before: number }[]
-  budget: number
   empty: boolean
 }
 
@@ -57,7 +56,6 @@ export function monthReview(d: Data, month: string): MonthReview {
     prevExpense: prev.expense,
     up: rows.filter((x) => x.now > x.before && moved(x)).sort((a, b) => b.now - b.before - (a.now - a.before)).slice(0, 3),
     down: rows.filter((x) => x.now < x.before && moved(x)).sort((a, b) => a.now - a.before - (b.now - b.before)).slice(0, 3),
-    budget: monthSaved(d, month).saved,
     empty: now.count === 0,
   }
 }
@@ -100,7 +98,7 @@ export function MonthReviewPage() {
     <Screen title={`Com’è andato ${monthLabel(month)}`} back="/">
       <div className="space-y-4">
         <Card>
-          <p className="text-base text-muted">{m.saved >= 0 ? 'Hai messo da parte' : 'Hai speso più di quanto è entrato'}</p>
+          <p className="text-base text-muted">{m.saved >= 0 ? 'Ti sono rimasti' : 'Hai speso più di quanto è entrato'}</p>
           <p className={`text-[2.5rem] leading-tight font-bold tabular-nums ${m.saved >= 0 ? '' : 'text-bad-ink'}`}>{r(Math.abs(m.saved))}</p>
           {m.income > 0 && (
             <p className="text-base">

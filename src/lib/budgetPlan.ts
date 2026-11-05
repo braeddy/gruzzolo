@@ -136,111 +136,15 @@ export function savingTarget(d: Data): SavingTarget {
   return { amount, share: amount / income, methodShare, emergencyNeed, goals, limited, reason: why.join('; ') }
 }
 
-export function proposeBudgets(d: Data): BudgetPlan {
-  const inc = plannedIncome(d)
+/** i controlli su un elenco di cifre: valgono per la proposta automatica e per quella dell'AI */
+export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeof plannedIncome>, target: SavingTarget) {
   const income = inc.amount
-  const avg = categoryAverages(d, 3)
-  const fixedMap = fixedByCategory(d)
-  const target = savingTarget(d)
   const em = emergency(d)
-  const base = (c: Category) => Math.max(avg.get(c.id) ?? 0, fixedMap.get(c.id) ?? 0)
-  const relevant = d.categories.filter(
-    (c) => !c.archived && c.group !== 'entrata' && (base(c) > 0 || d.budgets.some((b) => b.categoryId === c.id)),
-  )
-
-  if (income <= 0) {
-    // senza entrate un "budget" sarebbe solo la copia delle spese: meglio dirlo
-    return {
-      lines: [],
-      total: 0,
-      income: 0,
-      saving: 0,
-      target: target.amount,
-      note:
-        'Per darti un budget sensato devo sapere quanto entra ogni mese: un budget si decide sulle entrate, non su quanto hai speso finora. ' +
-        'Scrivi lo stipendio netto nel tuo profilo (o registralo tra i movimenti programmati) e torna qui.',
-      source: 'auto',
-      rules: [{ id: 'entrate', label: 'Entrate', tone: 'bad', detail: 'Non le conosco: senza entrate non posso calcolare nessuna percentuale.' }],
-      shares: { needs: 0, wants: 0, saving: 0 },
-      needsIncome: true,
-    }
-  }
-
-  // 1) il risparmio si toglie per primo, ma solo fino a dove le spese incomprimibili lo permettono
-  const floors = spendingFloors(d)
-
-  // 2) necessità: le fisse restano, le variabili si avvicinano al 50% delle entrate ma non si tagliano oltre il 15%
-  const needs = relevant.filter((c) => c.group === 'necessita')
-  const needsFixed = needs.reduce((s, c) => s + (fixedMap.get(c.id) ?? 0), 0)
-  const needsVar = Math.max(0, needs.reduce((s, c) => s + base(c), 0) - needsFixed)
-  const needsVarRoom = Math.max(0, Math.round(income * 0.5) - needsFixed)
-  const needsVarBudget = needsVar > 0 ? Math.max(Math.round(needsVar * 0.85), Math.min(needsVar, needsVarRoom)) : 0
-  const needsFactor = needsVar > 0 ? needsVarBudget / needsVar : 1
-  const needLines: BudgetLine[] = needs.map((c) => {
-    const f = fixedMap.get(c.id) ?? 0
-    const usual = avg.get(c.id) ?? 0
-    const variable = Math.max(0, base(c) - f)
-    const amount = Math.max(up5(f), near5(f + variable * needsFactor))
-    const cut = base(c) > 0 ? 1 - amount / base(c) : 0
-    return {
-      categoryId: c.id,
-      amount,
-      usual,
-      fixed: f,
-      reason:
-        f > 0 && f >= base(c)
-          ? `Spesa fissa: ${r(f)} al mese.`
-          : cut >= 0.05
-            ? `Di solito ${r(usual)}: un po' meno (${Math.round(cut * 100)}%) per fare spazio al risparmio.`
-            : `Di solito ${r(usual)}: è una necessità, la lascio com'è.`,
-    }
-  })
-  let needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
-
-  // 3) il risparmio prende quello che avanza fino all'obiettivo, lasciando ai desideri almeno metà del solito
-  const wants = relevant.filter((c) => c.group === 'desideri')
-  const wantsFixed = wants.reduce((s, c) => s + (fixedMap.get(c.id) ?? 0), 0)
-  const wantsUsual = wants.reduce((s, c) => s + base(c), 0)
-  const planned = Math.max(0, Math.min(target.amount, income - needsTotal - floors.wantsFloor))
-  // 4) ai desideri quello che resta, mai più del 30% delle entrate né più del solito
-  const room = Math.min(Math.max(income - needsTotal - planned, wantsFixed), wantsUsual, Math.round(income * 0.3))
-  const factor = wantsUsual > 0 ? Math.min(1, Math.max(0, room) / wantsUsual) : 1
-  const wantLines: BudgetLine[] = wants.map((c) => {
-    const f = fixedMap.get(c.id) ?? 0
-    const usual = avg.get(c.id) ?? 0
-    const amount = Math.max(up5(f), near5(base(c) * factor))
-    const cut = base(c) > 0 ? 1 - amount / base(c) : 0
-    return {
-      categoryId: c.id,
-      amount,
-      usual,
-      fixed: f,
-      reason:
-        f > 0 && f >= base(c)
-          ? `Spesa fissa: ${r(f)} al mese.`
-          : cut >= 0.05
-            ? `Di solito ${r(usual)}: ridotto del ${Math.round(cut * 100)}% per riuscire a risparmiare.`
-            : `Di solito ${r(usual)}.`,
-    }
-  })
-
-  // 5) ultima regola, quella che non si viola mai: il budget non può mangiarsi tutte le entrate.
-  // Se le spese di sempre non ci stanno, si taglia anche sulle necessità variabili e lo si dice.
-  const hardFloor = [...needLines, ...wantLines].reduce((s, l) => s + l.fixed, 0)
-  const maxSpend = Math.round(income * 0.95)
-  let squeezed = false
-  const sum0 = [...needLines, ...wantLines].reduce((s, l) => s + l.amount, 0)
-  if (sum0 > maxSpend && hardFloor < maxSpend) {
-    const shrink = (maxSpend - hardFloor) / (sum0 - hardFloor)
-    for (const l of [...needLines, ...wantLines]) l.amount = Math.max(l.fixed, Math.round((l.amount - l.fixed) * shrink) + l.fixed)
-    squeezed = true
-  }
-
-  const lines = [...needLines.sort((a, b) => b.amount - a.amount), ...wantLines.sort((a, b) => b.amount - a.amount)]
+  const group = (id: string) => d.categories.find((c) => c.id === id)?.group
   const total = lines.reduce((s, l) => s + l.amount, 0)
   const saving = income - total
-  const wantsTotal = wantLines.reduce((s, l) => s + l.amount, 0)
-  needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
+  const needsTotal = lines.filter((l) => group(l.categoryId) === 'necessita').reduce((s, l) => s + l.amount, 0)
+  const wantsTotal = lines.filter((l) => group(l.categoryId) !== 'necessita').reduce((s, l) => s + l.amount, 0)
   const housing = lines
     .filter((l) => {
       const c = d.categories.find((x) => x.id === l.categoryId)
@@ -302,6 +206,133 @@ export function proposeBudgets(d: Data): BudgetPlan {
       tone: em.months < 1 ? 'bad' : 'warn',
       detail: `Hai ${r(em.fund)}, cioè ${months1(em.months)} mesi di spese su ${em.targetMonths}. Finché non è pieno viene prima di qualsiasi investimento: con ${r(saving)} al mese messi da parte ci vogliono circa ${Math.ceil(Math.max(0, em.target - em.fund) / Math.max(1, saving))} mesi per completarlo.`,
     })
+
+  return { rules, shares, saving }
+}
+
+/**
+ * Riporta un elenco di cifre sotto un tetto, nell'ordine giusto: prima i desideri, poi le necessità variabili
+ * (al massimo il 15% sotto il solito). Le spese fisse non si toccano. Restituisce true se ha dovuto tagliare.
+ */
+export function capLines(d: Data, lines: BudgetLine[], cap: number) {
+  const group = (l: BudgetLine) => d.categories.find((c) => c.id === l.categoryId)?.group
+  let excess = lines.reduce((s, l) => s + l.amount, 0) - cap
+  if (excess <= 0) return false
+  const shrink = (list: BudgetLine[], floor: (l: BudgetLine) => number) => {
+    const room = list.reduce((s, l) => s + Math.max(0, l.amount - floor(l)), 0)
+    if (room <= 0 || excess <= 0) return
+    const cut = Math.min(excess, room)
+    for (const l of list) l.amount -= Math.round((Math.max(0, l.amount - floor(l)) / room) * cut)
+    excess -= cut
+  }
+  shrink(lines.filter((l) => group(l) !== 'necessita'), (l) => l.fixed)
+  shrink(lines.filter((l) => group(l) === 'necessita'), (l) => l.fixed + Math.max(0, l.usual - l.fixed) * 0.85)
+  return true
+}
+
+export function proposeBudgets(d: Data): BudgetPlan {
+  const inc = plannedIncome(d)
+  const income = inc.amount
+  const avg = categoryAverages(d, 3)
+  const fixedMap = fixedByCategory(d)
+  const target = savingTarget(d)
+  const base = (c: Category) => Math.max(avg.get(c.id) ?? 0, fixedMap.get(c.id) ?? 0)
+  const relevant = d.categories.filter(
+    (c) => !c.archived && c.group !== 'entrata' && (base(c) > 0 || d.budgets.some((b) => b.categoryId === c.id)),
+  )
+
+  if (income <= 0) {
+    // senza entrate un "budget" sarebbe solo la copia delle spese: meglio dirlo
+    return {
+      lines: [],
+      total: 0,
+      income: 0,
+      saving: 0,
+      target: target.amount,
+      note:
+        'Per darti un budget sensato devo sapere quanto entra ogni mese: un budget si decide sulle entrate, non su quanto hai speso finora. ' +
+        'Scrivi lo stipendio netto nel tuo profilo (o registralo tra i movimenti programmati) e torna qui.',
+      source: 'auto',
+      rules: [{ id: 'entrate', label: 'Entrate', tone: 'bad', detail: 'Non le conosco: senza entrate non posso calcolare nessuna percentuale.' }],
+      shares: { needs: 0, wants: 0, saving: 0 },
+      needsIncome: true,
+    }
+  }
+
+  // 1) il risparmio si toglie per primo, ma solo fino a dove le spese incomprimibili lo permettono
+  const floors = spendingFloors(d)
+
+  // 2) necessità: le fisse restano, le variabili si avvicinano al 50% delle entrate ma non si tagliano oltre il 15%
+  const needs = relevant.filter((c) => c.group === 'necessita')
+  const needsFixed = needs.reduce((s, c) => s + (fixedMap.get(c.id) ?? 0), 0)
+  const needsVar = Math.max(0, needs.reduce((s, c) => s + base(c), 0) - needsFixed)
+  const needsVarRoom = Math.max(0, Math.round(income * 0.5) - needsFixed)
+  const needsVarBudget = needsVar > 0 ? Math.max(Math.round(needsVar * 0.85), Math.min(needsVar, needsVarRoom)) : 0
+  const needsFactor = needsVar > 0 ? needsVarBudget / needsVar : 1
+  const needLines: BudgetLine[] = needs.map((c) => {
+    const f = fixedMap.get(c.id) ?? 0
+    const usual = avg.get(c.id) ?? 0
+    const variable = Math.max(0, base(c) - f)
+    const amount = Math.max(up5(f), near5(f + variable * needsFactor))
+    const cut = base(c) > 0 ? 1 - amount / base(c) : 0
+    return {
+      categoryId: c.id,
+      amount,
+      usual,
+      fixed: f,
+      reason:
+        f > 0 && f >= base(c)
+          ? `Spesa fissa: ${r(f)} al mese.`
+          : cut >= 0.05
+            ? `Di solito ${r(usual)}: un po' meno (${Math.round(cut * 100)}%) per fare spazio al risparmio.`
+            : `Di solito ${r(usual)}: è una necessità, la lascio com'è.`,
+    }
+  })
+  const needsTotal = needLines.reduce((s, l) => s + l.amount, 0)
+
+  // 3) il risparmio prende quello che avanza fino all'obiettivo, lasciando ai desideri almeno metà del solito
+  const wants = relevant.filter((c) => c.group === 'desideri')
+  const wantsFixed = wants.reduce((s, c) => s + (fixedMap.get(c.id) ?? 0), 0)
+  const wantsUsual = wants.reduce((s, c) => s + base(c), 0)
+  const planned = Math.max(0, Math.min(target.amount, income - needsTotal - floors.wantsFloor))
+  // 4) ai desideri quello che resta, mai più del 30% delle entrate né più del solito
+  const room = Math.min(Math.max(income - needsTotal - planned, wantsFixed), wantsUsual, Math.round(income * 0.3))
+  const factor = wantsUsual > 0 ? Math.min(1, Math.max(0, room) / wantsUsual) : 1
+  const wantLines: BudgetLine[] = wants.map((c) => {
+    const f = fixedMap.get(c.id) ?? 0
+    const usual = avg.get(c.id) ?? 0
+    const amount = Math.max(up5(f), near5(base(c) * factor))
+    const cut = base(c) > 0 ? 1 - amount / base(c) : 0
+    return {
+      categoryId: c.id,
+      amount,
+      usual,
+      fixed: f,
+      reason:
+        f > 0 && f >= base(c)
+          ? `Spesa fissa: ${r(f)} al mese.`
+          : cut >= 0.05
+            ? `Di solito ${r(usual)}: ridotto del ${Math.round(cut * 100)}% per riuscire a risparmiare.`
+            : `Di solito ${r(usual)}.`,
+    }
+  })
+
+  // 5) ultima regola, quella che non si viola mai: il budget non può mangiarsi tutte le entrate.
+  // Se le spese di sempre non ci stanno, si taglia anche sulle necessità variabili e lo si dice.
+  const hardFloor = [...needLines, ...wantLines].reduce((s, l) => s + l.fixed, 0)
+  const maxSpend = Math.round(income * 0.95)
+  let squeezed = false
+  const sum0 = [...needLines, ...wantLines].reduce((s, l) => s + l.amount, 0)
+  if (sum0 > maxSpend && hardFloor < maxSpend) {
+    const shrink = (maxSpend - hardFloor) / (sum0 - hardFloor)
+    for (const l of [...needLines, ...wantLines]) l.amount = Math.max(l.fixed, Math.round((l.amount - l.fixed) * shrink) + l.fixed)
+    squeezed = true
+  }
+
+  const lines = [...needLines.sort((a, b) => b.amount - a.amount), ...wantLines.sort((a, b) => b.amount - a.amount)]
+  const total = lines.reduce((s, l) => s + l.amount, 0)
+  const saving = income - total
+  const { rules, shares } = evaluatePlan(d, lines, inc, target)
 
   const metTarget = saving >= target.amount * 0.95
   let note: string

@@ -141,8 +141,10 @@ export interface Debt {
   id: string
   name: string
   kind: DebtKind
-  /** quanto mancava da restituire il giorno in cui l'hai inserito (centesimi) */
+  /** quanto mancava da restituire il giorno in cui l'hai inserito o corretto (centesimi) */
   initialBalance: number
+  /** il giorno a cui si riferisce quella cifra, se l'hai corretta guardando l'estratto della banca */
+  balanceAt?: string
   /** tasso annuo (TAEG) in percentuale: 7.5 = 7,5% */
   rate: number
   /** rata mensile concordata (0 = lo restituisci quando puoi) */
@@ -198,6 +200,12 @@ export interface ChatMessage {
   image?: string
   cards?: ChatCard[]
   error?: boolean
+  /** i calcoli usati per questa risposta: restano all'AI per capire le domande dopo (non si mostrano) */
+  notes?: string
+  /** domande pronte da toccare dopo questa risposta */
+  followUps?: string[]
+  /** risposta preparata dall'app da sola, perché l'AI non era raggiungibile */
+  offline?: boolean
   createdAt: string
 }
 
@@ -443,6 +451,7 @@ export interface Settings {
 export type WidgetId =
   | 'spendibile'
   | 'chiusura'
+  | 'mossa'
   | 'mese'
   | 'segnali'
   | 'gruppi'
@@ -454,7 +463,7 @@ export type WidgetId =
   | 'mercati'
   | 'movimenti'
 
-export const allWidgets: WidgetId[] = ['spendibile', 'chiusura', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'debiti', 'salvadanai', 'metodo', 'investimenti', 'mercati']
+export const allWidgets: WidgetId[] = ['spendibile', 'chiusura', 'mossa', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'debiti', 'salvadanai', 'metodo', 'investimenti', 'mercati']
 
 /** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
 export const defaultWidgets: WidgetId[] = ['spendibile', 'chiusura', 'segnali', 'mese', 'gruppi', 'debiti', 'movimenti']

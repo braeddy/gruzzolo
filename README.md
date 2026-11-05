@@ -32,7 +32,8 @@ Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone 
 - `src/pages/` – le schermate (`settings/` per le impostazioni)
 - `src/components/` – pezzi riutilizzabili (barra, grafici, storie)
 - `src/lib/finance.ts` – tutti i calcoli
-- `src/lib/assistant.ts` – cosa sa e cosa può fare l'AI
+- `src/lib/advisor.ts` – il ragionamento del consulente, senza AI
+- `src/lib/ai.ts`, `aiContext.ts`, `aiTools.ts`, `aiVerify.ts`, `assistant.ts` – collegamento, cosa sa e cosa può fare l'AI, controllo delle cifre
 - `src/lib/db.ts` – struttura dei dati sul telefono
 - `src/lib/sync.ts` – sincronizzazione cifrata tra dispositivi
 - `src/lib/groups.ts` – gruppi di spese condivise

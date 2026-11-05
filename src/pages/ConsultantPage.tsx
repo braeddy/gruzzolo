@@ -4,7 +4,7 @@ import { ArrowUp, Brain, ChevronRight, ClipboardCheck, ListChecks, MessageCircle
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
-import { InsightRow } from '../components/widgets'
+import { InsightRow, NextMoveWidget, SavingTipsWidget } from '../components/widgets'
 import { Button, ButtonLink, ErrorMessage, TextLink, Widget } from '../components/ui'
 import { checkup } from '../lib/assistant'
 import { nowIso, setSetting } from '../lib/db'
@@ -12,7 +12,7 @@ import { daysBetween, today } from '../lib/dates'
 import { insights } from '../lib/insights'
 import { useData } from '../lib/useData'
 
-const ideas = ['Quanto posso spendere al mese senza rimetterci?', 'Dove posso risparmiare questo mese?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
+const ideas = ['Quanto posso spendere al mese senza rimetterci?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
 
 // Il consulente: chiedi, valuta un acquisto, fai il check-up. Sotto, i segnali calcolati sui tuoi numeri.
 export function ConsultantPage() {
@@ -58,6 +58,8 @@ export function ConsultantPage() {
       )}
 
       <div className="gap-4 md:columns-2">
+        <NextMoveWidget data={data} roadmap />
+
         <Widget title="Chiedi qualsiasi cosa" icon={MessageCircle} action={<TextLink to="/chat">Apri la chat</TextLink>}>
           <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl border border-line p-1.5 pl-3 focus-within:border-brand">
             <input
@@ -90,6 +92,8 @@ export function ConsultantPage() {
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
         </Link>
+
+        <SavingTipsWidget data={data} />
 
         <Widget
           title="Check-up dei conti"

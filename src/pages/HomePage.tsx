@@ -7,6 +7,7 @@ import { Button } from '../components/ui'
 import {
   DebtsWidget,
   MonthClosedWidget,
+  NextMoveWidget,
   GroupsWidget,
   InsightsWidget,
   MarketsWidget,
@@ -28,6 +29,7 @@ import { useData } from '../lib/useData'
 export const widgetLabels: Record<WidgetId, string> = {
   spendibile: 'Patrimonio e budget del mese',
   chiusura: 'Com’è andato il mese scorso',
+  mossa: 'La tua prossima mossa',
   segnali: 'Segnali sui tuoi soldi',
   mese: 'Questo mese',
   gruppi: 'Gruppi (se ne hai)',
@@ -43,6 +45,7 @@ export const widgetLabels: Record<WidgetId, string> = {
 const render: Record<WidgetId, (d: Data) => ReactNode> = {
   spendibile: (d) => <SummaryWidget data={d} />,
   chiusura: (d) => <MonthClosedWidget data={d} />,
+  mossa: (d) => <NextMoveWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
   mese: (d) => <MonthWidget data={d} />,
   gruppi: () => <GroupsWidget />,

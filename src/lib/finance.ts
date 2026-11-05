@@ -128,35 +128,62 @@ export function activeDebts(d: Data) {
 }
 
 /**
- * Stato di un debito. Il residuo non è un numero salvato: è quello che dovevi all'inizio
- * meno tutte le rate registrate, così due dispositivi sincronizzati non litigano mai.
- * Gli interessi si calcolano sul residuo con il tasso annuo diviso 12 (come fa una banca).
+ * Stato di un debito. Il residuo non è un numero salvato: si ricalcola dalle rate registrate, così due
+ * dispositivi sincronizzati non litigano mai. Come in un vero piano di ammortamento, ogni rata paga prima
+ * gli interessi maturati dall'ultima rata e solo il resto abbassa il debito.
  */
 export function debtStatus(d: Data, debt: Debt) {
-  const paid = d.transactions.filter((t) => t.debtId === debt.id && t.kind === 'uscita').reduce((s, t) => s + t.amount, 0)
-  const balance = Math.max(0, debt.initialBalance - paid)
   const i = debt.rate / 100 / 12
-  const monthlyInterest = Math.round(balance * i)
-  let monthsLeft: number | null = null
-  let totalInterest = 0
-  if (balance > 0 && debt.monthly > 0) {
-    if (i === 0) monthsLeft = Math.ceil(balance / debt.monthly)
-    else if (debt.monthly > monthlyInterest) monthsLeft = Math.ceil(-Math.log(1 - (balance * i) / debt.monthly) / Math.log(1 + i))
-    // rata troppo bassa: gli interessi se la mangiano e il debito non scende mai
-    if (monthsLeft !== null) totalInterest = Math.max(0, Math.round(debt.monthly * monthsLeft - balance))
+  const payments = d.transactions
+    .filter((t) => t.debtId === debt.id && t.kind === 'uscita' && (!debt.balanceAt || t.date >= debt.balanceAt))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  let balance = debt.initialBalance
+  let paid = 0
+  let interestPaid = 0
+  let last = debt.balanceAt ?? debt.createdAt.slice(0, 10)
+  for (const t of payments) {
+    const interest = Math.round((balance * i * Math.max(0, daysBetween(last, t.date))) / 30.44)
+    balance = Math.max(0, balance + interest - t.amount)
+    interestPaid += Math.min(t.amount, interest)
+    paid += t.amount
+    if (t.date > last) last = t.date
   }
+  const monthlyInterest = Math.round(balance * i)
+  const plan = balance > 0 && debt.monthly > 0 ? payoff(balance, debt.rate, debt.monthly) : null
   return {
+    /** tutto quello che è uscito per questo debito */
     paid,
+    /** la parte di quello che è uscito che è servita solo a pagare interessi */
+    interestPaid,
+    /** di quanto è sceso davvero il debito */
+    principalPaid: Math.max(0, debt.initialBalance - balance),
     balance,
-    progress: debt.initialBalance > 0 ? Math.min(1, paid / debt.initialBalance) : 1,
+    progress: debt.initialBalance > 0 ? Math.min(1, Math.max(0, (debt.initialBalance - balance) / debt.initialBalance)) : 1,
     monthlyInterest,
-    monthsLeft,
-    totalInterest,
+    monthsLeft: plan?.months ?? null,
+    totalInterest: plan?.interest ?? 0,
     /** la rata non copre nemmeno gli interessi: il debito cresce */
     stuck: balance > 0 && debt.monthly > 0 && debt.monthly <= monthlyInterest,
     done: balance <= 0,
-    freeAt: monthsLeft !== null ? shiftMonth(monthOf(today()), monthsLeft) : null,
+    freeAt: plan?.months != null ? shiftMonth(monthOf(today()), plan.months) : null,
   }
+}
+
+/** quanti mesi e quanti interessi per chiudere un debito con questa rata (null: la rata non basta mai) */
+export function payoff(balance: number, rate: number, monthly: number): { months: number | null; interest: number } {
+  const i = rate / 100 / 12
+  if (balance <= 0) return { months: 0, interest: 0 }
+  if (monthly <= Math.round(balance * i)) return { months: null, interest: 0 }
+  let left = balance
+  let interest = 0
+  let months = 0
+  while (left > 0 && months < 1200) {
+    const due = left * i
+    interest += due
+    left = left + due - monthly
+    months++
+  }
+  return { months, interest: Math.round(interest) }
 }
 
 export function debtTotals(d: Data) {

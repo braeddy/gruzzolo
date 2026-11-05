@@ -2,18 +2,29 @@ import type { AiProviderId, AiSettings } from './db'
 
 // Collegamento all'AI senza server: il telefono chiama direttamente il servizio con la chiave
 // gratuita della persona. Gemini e Groq parlano lo stesso "formato OpenAI", quindi il codice è uno solo.
+//
+// I servizi gratuiti cadono, hanno limiti stretti e ogni tanto rispondono male: qui dentro si gestisce tutto
+// questo (attese, altri modelli, risposte vuote), così chi chiede non vede mai un errore che si poteva evitare.
 
 export interface Provider {
   id: AiProviderId
   label: string
   baseUrl: string
   defaultModel: string
+  /** modelli gratuiti da provare, in ordine, se quello scelto non risponde */
+  fallbackModels: string[]
   /** può leggere le foto (scontrini) */
   vision: boolean
   keyUrl: string
   /** come si chiamano i modelli da proporre nell'elenco */
   modelFilter: (id: string) => boolean
   privacy: string
+  /** quanto mandare al massimo a ogni richiesta (in token stimati): Groq gratis concede 8.000 token al minuto in tutto */
+  contextTokens: number
+  /** lunghezza massima della risposta, ragionamento del modello compreso */
+  maxOutput: number
+  /** quanti giri di strumenti concedere prima di pretendere la risposta */
+  toolRounds: number
 }
 
 export const providers: Record<AiProviderId, Provider> = {
@@ -22,20 +33,28 @@ export const providers: Record<AiProviderId, Provider> = {
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     defaultModel: 'gemini-flash-latest',
+    fallbackModels: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
     vision: true,
     keyUrl: 'https://aistudio.google.com/apikey',
     modelFilter: (id) => /gemini/.test(id) && /flash/.test(id) && !/(image|tts|audio|live|embedding|thinking-exp)/.test(id),
     privacy: 'Con il piano gratuito Google può usare le conversazioni per migliorare i suoi servizi. Legge anche le foto degli scontrini.',
+    contextTokens: 9000,
+    maxOutput: 4096,
+    toolRounds: 4,
   },
   groq: {
     id: 'groq',
     label: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'openai/gpt-oss-120b',
+    fallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b'],
     vision: false,
     keyUrl: 'https://console.groq.com/keys',
-    modelFilter: (id) => !/(whisper|tts|guard|embed|prompt)/.test(id),
+    modelFilter: (id) => !/(whisper|tts|guard|embed|prompt|orpheus|compound)/.test(id),
     privacy: 'Groq dichiara di non usare i tuoi dati per addestrare i modelli. Non legge le foto degli scontrini.',
+    contextTokens: 2400,
+    maxOutput: 1200,
+    toolRounds: 2,
   },
 }
 
@@ -58,73 +77,269 @@ export interface ToolDef {
   function: { name: string; description: string; parameters: Record<string, unknown> }
 }
 
+/** che cosa è andato storto: serve a decidere cosa fare, non solo cosa scrivere */
+export type AiErrorKind = 'chiave' | 'bloccato' | 'paese' | 'limite' | 'limite-giorno' | 'troppo-grande' | 'modello' | 'rete' | 'tempo' | 'servizio' | 'strumento' | 'vuota' | 'altro'
+
 export class AiError extends Error {
   status?: number
-  constructor(message: string, status?: number) {
+  kind: AiErrorKind
+  /** secondi da aspettare, se il servizio lo dice */
+  wait?: number
+  constructor(message: string, status?: number, kind: AiErrorKind = 'altro', wait?: number) {
     super(message)
     this.status = status
+    this.kind = kind
+    this.wait = wait
   }
 }
 
-function friendlyError(status: number, body: string) {
-  if (status === 401 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
-    return 'La chiave dell’AI non è valida. Controllala in Impostazioni → Collegamento AI.'
-  if (status === 403 && /location is not supported|not available in your (country|region)|unsupported_country|region/i.test(body))
-    return 'Il servizio dell’AI non è disponibile dal paese da cui ti colleghi (hai una VPN accesa?). Spegnila o prova con l’altro servizio (Groq o Gemini).'
-  if (status === 403)
-    return 'Il servizio ha bloccato l’accesso con questa chiave (per esempio età dell’account da verificare o account di scuola/lavoro). Prova con l’altro servizio (Groq o Gemini) o con un altro account.'
-  if (status === 429) return 'Hai raggiunto il limite gratuito dell’AI per ora. Riprova tra qualche minuto (o domani).'
-  if (status === 404) return 'Il modello scelto non esiste più. Scegline un altro nelle impostazioni dell’AI.'
-  if (status >= 500) return 'Il servizio dell’AI ha un problema in questo momento. Riprova tra poco.'
-  return `L’AI ha risposto con un errore (${status}).`
+/** quanti secondi aspettare secondo il testo dell'errore: Groq scrive "try again in 1m2.5s", Google "retry in 23s" o retryDelay "23s" */
+export function waitFromBody(body: string): number | undefined {
+  const m = /(?:try again|retry)[^0-9]{0,12}(?:(\d+)h)?(?:(\d+)m(?!s))?(?:(\d+(?:\.\d+)?)s)?/i.exec(body)
+  if (m && (m[1] || m[2] || m[3])) return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)
+  const d = /retryDelay"?\s*:\s*"(\d+(?:\.\d+)?)s"/i.exec(body)
+  return d ? Number(d[1]) : undefined
 }
 
-export async function chatCompletion(
-  ai: AiSettings,
-  messages: ApiMessage[],
-  opts: { tools?: ToolDef[]; json?: boolean; signal?: AbortSignal } = {},
-) {
-  const p = providers[ai.provider]
-  const body = JSON.stringify({
-    model: ai.model || p.defaultModel,
-    messages,
-    ...(opts.tools?.length ? { tools: opts.tools, tool_choice: 'auto' } : {}),
-    ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-    // i modelli Gemini recenti (3.6+ e 4) ignorano "temperature" e in futuro la rifiuteranno: va solo a Groq
-    ...(ai.provider === 'groq' ? { temperature: 0.4 } : {}),
+/** il limite è quello del giorno? Allora aspettare non serve: si cambia modello */
+const dailyLimit = (body: string) => /per day|\bTPD\b|\bRPD\b|PerDay|daily/i.test(body)
+
+const humanWait = (seconds: number) => {
+  if (seconds < 90) return `${Math.ceil(seconds)} secondi`
+  if (seconds < 5400) return `${Math.ceil(seconds / 60)} minuti`
+  return `${Math.round(seconds / 3600)} ore`
+}
+
+/** traduce un errore del servizio in una spiegazione per chi usa l'app */
+export function classifyError(status: number, body: string): AiError {
+  if (status === 401 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
+    return new AiError('La chiave dell’AI non è valida. Controllala in Impostazioni → Collegamento AI.', status, 'chiave')
+  if (status === 403 && /location is not supported|not available in your (country|region)|unsupported_country|region/i.test(body))
+    return new AiError('Il servizio dell’AI non è disponibile dal paese da cui ti colleghi (hai una VPN accesa?). Spegnila o prova con l’altro servizio (Groq o Gemini).', status, 'paese')
+  if (status === 403)
+    return new AiError('Il servizio ha bloccato l’accesso con questa chiave (per esempio età dell’account da verificare o account di scuola/lavoro). Prova con l’altro servizio (Groq o Gemini) o con un altro account.', status, 'bloccato')
+  if (status === 413 || /request too large|reduce your message size|context_length_exceeded|maximum context length/i.test(body))
+    return new AiError('La domanda è troppo lunga per il piano gratuito dell’AI.', status, 'troppo-grande')
+  if (status === 429) {
+    const wait = waitFromBody(body)
+    if (dailyLimit(body))
+      return new AiError(`Hai finito i messaggi gratuiti di oggi di questo servizio${wait ? `: tornano tra circa ${humanWait(wait)}` : ''}. I calcoli dell’app continuano a funzionare.`, status, 'limite-giorno', wait)
+    return new AiError(`L’AI è al limite gratuito in questo momento${wait ? `: riprova tra ${humanWait(wait)}` : ': riprova tra un minuto'}.`, status, 'limite', wait)
+  }
+  if (status === 404) return new AiError('Il modello scelto non esiste più. Scegline un altro nelle impostazioni dell’AI.', status, 'modello')
+  if (/tool_use_failed|failed to call a function|invalid tool call|failed_generation/i.test(body)) return new AiError('L’AI non è riuscita a usare i suoi strumenti.', status, 'strumento')
+  if (status >= 500 || status === 408) return new AiError('Il servizio dell’AI ha un problema in questo momento. Riprova tra poco.', status, 'servizio')
+  return new AiError(`L’AI ha risposto con un errore (${status}).`, status, 'altro')
+}
+
+/** toglie il ragionamento e i segni interni che alcuni modelli lasciano nel testo */
+export function cleanReply(text: string) {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/i, '')
+    .replace(/<\|[^|>]*\|>/g, '')
+    .trim()
+}
+
+export interface ChatOptions {
+  tools?: ToolDef[]
+  /** 'none': gli strumenti restano descritti ma ora serve la risposta scritta */
+  toolChoice?: 'auto' | 'none'
+  json?: boolean
+  signal?: AbortSignal
+  /** lunghezza massima della risposta (se manca: quella del servizio) */
+  maxTokens?: number
+  /** avvisi da mostrare a chi aspetta ("riprendo tra 12 secondi") */
+  onStatus?: (text: string) => void
+}
+
+export interface ChatReply {
+  content: string
+  toolCalls: ToolCall[]
+  /** il modello che ha risposto davvero */
+  model: string
+  /** il modello scelto non esiste più: conviene ricordare quello nuovo */
+  modelGone: boolean
+  /** risposta tagliata perché troppo lunga */
+  truncated: boolean
+}
+
+function sleep(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Annullato', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
   })
-  // i servizi gratuiti ogni tanto cadono o sono occupati: si riprova una volta sola, dopo un attimo
-  let res: Response | null = null
-  let lastError: AiError | null = null
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt) await new Promise((ok) => setTimeout(ok, 1500))
+}
+
+const requestTimeout = 45_000
+/** oltre questa attesa non ha senso far aspettare: meglio un altro modello */
+const maxWait = 45
+
+/** una sola chiamata, con un tempo massimo: un servizio che non risponde non deve bloccare la chat */
+async function post(url: string, apiKey: string, body: unknown, signal?: AbortSignal) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new DOMException('Tempo scaduto', 'TimeoutError')), requestTimeout)
+  const onAbort = () => controller.abort(new DOMException('Annullato', 'AbortError'))
+  if (signal?.aborted) onAbort()
+  else signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    return await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+  } catch {
+    if (signal?.aborted) throw new DOMException('Annullato', 'AbortError')
+    if (controller.signal.aborted) throw new AiError('L’AI ci sta mettendo troppo a rispondere.', undefined, 'tempo')
+    throw new AiError('Non riesco a raggiungere l’AI: controlla la connessione a internet.', undefined, 'rete')
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}
+
+/** le impostazioni giuste per ogni modello: senza, Groq taglia le risposte o rifiuta gli strumenti */
+function tuning(ai: AiSettings, model: string, opts: ChatOptions, maxTokens: number): Record<string, unknown> {
+  const hasTools = !!opts.tools?.length
+  if (ai.provider === 'groq') {
+    return {
+      // senza questo il ragionamento del modello e la risposta si dividono solo 1.024 token e la risposta può restare vuota
+      max_completion_tokens: maxTokens,
+      temperature: hasTools ? 0.2 : 0.4,
+      // i modelli gpt-oss non sanno chiamare più strumenti insieme: se ci provano, Groq dà errore
+      ...(hasTools ? { parallel_tool_calls: false } : {}),
+      ...(/gpt-oss/.test(model) ? { reasoning_effort: 'low', include_reasoning: false } : { reasoning_format: 'hidden' }),
+    }
+  }
+  // i modelli Gemini recenti ignorano "temperature" e in futuro la rifiuteranno: qui non si manda
+  return { max_tokens: maxTokens, reasoning_effort: 'low' }
+}
+
+/** prova un solo modello, gestendo tutto quello che si può risolvere restando su quel modello */
+async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], opts: ChatOptions): Promise<Omit<ChatReply, 'modelGone'>> {
+  const p = providers[ai.provider]
+  let json = !!opts.json
+  let extras = true
+  let maxTokens = opts.maxTokens ?? p.maxOutput
+  const retried = new Set<string>()
+
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const body = {
+      model,
+      messages,
+      ...(opts.tools?.length ? { tools: opts.tools, tool_choice: opts.toolChoice ?? 'auto' } : {}),
+      ...(json ? { response_format: { type: 'json_object' } } : {}),
+      ...(extras ? tuning(ai, model, opts, maxTokens) : {}),
+    }
+    let res: Response
     try {
-      res = await fetch(`${p.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ai.apiKey}` },
-        body,
-        signal: opts.signal,
-      })
+      res = await post(`${p.baseUrl}/chat/completions`, ai.apiKey, body, opts.signal)
     } catch (e) {
-      if ((e as Error).name === 'AbortError') throw e
-      res = null
-      lastError = new AiError('Non riesco a raggiungere l’AI: controlla la connessione a internet.')
+      if (!(e instanceof AiError) || e.kind === 'tempo' || retried.has('rete')) throw e
+      retried.add('rete')
+      await sleep(1000, opts.signal)
       continue
     }
-    if (res.ok) break
-    const text = await res.text().catch(() => '')
-    lastError = new AiError(friendlyError(res.status, text), res.status)
-    // ritentare ha senso solo se il problema è passeggero
-    if (res.status < 500 && res.status !== 408) throw lastError
-    res = null
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      const err = classifyError(res.status, text)
+
+      if (err.kind === 'limite') {
+        // limite al minuto: se l'attesa è breve si aspetta qui, senza far fallire la domanda
+        const wait = err.wait ?? 15
+        if (wait <= maxWait && !retried.has('limite')) {
+          retried.add('limite')
+          opts.onStatus?.(`Limite gratuito al minuto: riprendo tra ${humanWait(wait + 1)}…`)
+          await sleep((wait + 0.3) * 1000, opts.signal)
+          continue
+        }
+        throw err
+      }
+      if (err.kind === 'servizio' && !retried.has('servizio')) {
+        retried.add('servizio')
+        await sleep(1500, opts.signal)
+        continue
+      }
+      if (err.kind === 'strumento' && !retried.has('strumento')) {
+        // Groq: errore spesso passeggero, un secondo tentativo di solito basta
+        retried.add('strumento')
+        continue
+      }
+      if (res.status === 400 && json && /json/i.test(text)) {
+        // il modello non è riuscito a scrivere JSON "perfetto": si chiede testo e lo si legge con pazienza
+        json = false
+        continue
+      }
+      if (res.status === 400 && extras && err.kind === 'altro') {
+        // un'impostazione che questo modello non accetta: si riprova con la richiesta più semplice possibile
+        extras = false
+        continue
+      }
+      throw err
+    }
+
+    const data = (await res.json()) as {
+      choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: ToolCall[] } }[]
+    }
+    const choice = data.choices?.[0]
+    const content = cleanReply(choice?.message?.content ?? '')
+    const toolCalls = choice?.message?.tool_calls ?? []
+    const cut = choice?.finish_reason === 'length'
+
+    if (!content && !toolCalls.length) {
+      // risposta vuota: il modello ha finito lo spazio ragionando. Si riprova con più spazio
+      if (!retried.has('vuota')) {
+        retried.add('vuota')
+        maxTokens = Math.min(maxTokens * 2, 4096)
+        continue
+      }
+      throw new AiError('L’AI non ha dato una risposta. Riprova.', undefined, 'vuota')
+    }
+    if (cut && !toolCalls.length && !retried.has('tagliata')) {
+      retried.add('tagliata')
+      maxTokens = Math.min(maxTokens * 2, 4096)
+      continue
+    }
+    return { content, toolCalls, model, truncated: cut && !toolCalls.length }
   }
-  if (!res) throw lastError ?? new AiError('L’AI non ha risposto. Riprova.')
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[]
+  throw new AiError('L’AI non ha dato una risposta. Riprova.', undefined, 'vuota')
+}
+
+/** questi errori si possono superare cambiando modello; gli altri (chiave, rete...) no */
+const nextModelHelps = new Set<AiErrorKind>(['limite', 'limite-giorno', 'modello', 'servizio', 'strumento', 'vuota', 'tempo', 'altro'])
+
+export function modelChain(ai: AiSettings) {
+  const p = providers[ai.provider]
+  return [...new Set([ai.model || p.defaultModel, p.defaultModel, ...p.fallbackModels])]
+}
+
+export async function chatCompletion(ai: AiSettings, messages: ApiMessage[], opts: ChatOptions = {}): Promise<ChatReply> {
+  const chain = modelChain(ai)
+  let first: AiError | null = null
+  let modelGone = false
+  for (const [i, model] of chain.entries()) {
+    try {
+      return { ...(await tryModel(ai, model, messages, opts)), modelGone }
+    } catch (e) {
+      if (!(e instanceof AiError)) throw e
+      // il primo errore è quello più utile da raccontare, a meno che fosse solo un modello sparito
+      if (!first || first.kind === 'modello') first = e
+      if (i === 0 && e.kind === 'modello') modelGone = true
+      if (!nextModelHelps.has(e.kind)) throw e
+      if (i < chain.length - 1 && e.kind !== 'modello') opts.onStatus?.('Provo con un altro modello…')
+    }
   }
-  const message = data.choices?.[0]?.message
-  if (!message) throw new AiError('L’AI non ha dato una risposta. Riprova.')
-  return { content: message.content ?? '', toolCalls: message.tool_calls ?? [] }
+  throw first ?? new AiError('L’AI non ha dato una risposta. Riprova.')
 }
 
 /** prova la chiave e restituisce i modelli disponibili */
@@ -134,14 +349,47 @@ export async function listModels(provider: AiProviderId, apiKey: string) {
   try {
     res = await fetch(`${p.baseUrl}/models`, { headers: { Authorization: `Bearer ${apiKey}` } })
   } catch {
-    throw new AiError('Non riesco a raggiungere il servizio: controlla la connessione.')
+    throw new AiError('Non riesco a raggiungere il servizio: controlla la connessione.', undefined, 'rete')
   }
-  if (!res.ok) throw new AiError(friendlyError(res.status, await res.text().catch(() => '')), res.status)
+  if (!res.ok) throw classifyError(res.status, await res.text().catch(() => ''))
   const data = (await res.json()) as { data?: { id: string }[] }
   return (data.data ?? [])
     .map((m) => m.id.replace(/^models\//, ''))
     .filter(p.modelFilter)
     .sort()
+}
+
+export interface ConnectionTest {
+  /** risponde a una domanda semplice */
+  answers: boolean
+  /** sa usare gli strumenti (cioè i calcoli dell'app) */
+  tools: boolean
+  model: string
+  seconds: number
+  problem?: string
+}
+
+/** una prova vera, non solo "la chiave esiste": una domanda semplice e una che richiede uno strumento */
+export async function testConnection(ai: AiSettings, onStatus?: (text: string) => void): Promise<ConnectionTest> {
+  const started = Date.now()
+  const out: ConnectionTest = { answers: false, tools: false, model: ai.model, seconds: 0 }
+  try {
+    const hello = await chatCompletion(ai, [{ role: 'user', content: 'Rispondi solo con la parola: pronto' }], { maxTokens: 400, onStatus })
+    out.answers = !!hello.content
+    out.model = hello.model
+    const tool: ToolDef = {
+      type: 'function',
+      function: { name: 'somma', description: 'Somma due numeri', parameters: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] } },
+    }
+    const reply = await chatCompletion(ai, [{ role: 'user', content: 'Quanto fa 17 più 25? Usa lo strumento somma.' }], { tools: [tool], maxTokens: 400, onStatus })
+    out.tools = reply.toolCalls.some((c) => c.function.name === 'somma')
+    if (!out.tools) out.problem = 'L’AI risponde ma non usa gli strumenti: i consigli useranno soprattutto i calcoli già pronti dell’app.'
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e
+    out.problem = (e as Error).message
+  }
+  out.seconds = Math.round((Date.now() - started) / 100) / 10
+  return out
 }
 
 /** estrae un oggetto JSON anche se l'AI lo avvolge in testo o ```json``` */

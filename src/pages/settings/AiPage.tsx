@@ -7,6 +7,7 @@ import { Button, Card, ErrorMessage, Notice, SelectField, TextField } from '../.
 import { listModels, providers } from '../../lib/ai'
 import { setSetting, type AiProviderId } from '../../lib/db'
 import { useData } from '../../lib/useData'
+import { ConnectionCheck, ExamCard } from './AiChecks'
 
 const steps: Record<AiProviderId, string[]> = {
   gemini: [
@@ -66,6 +67,7 @@ export function AiPage() {
   const [models, setModels] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [justConnected, setJustConnected] = useState(false)
   if (!data) return <Splash />
   const current = data.settings.ai
   const chosen = provider ?? current?.provider ?? 'gemini'
@@ -79,9 +81,10 @@ export function AiPage() {
     try {
       const list = await listModels(chosen, k)
       setModels(list)
-      const model = list.includes(p.defaultModel) ? p.defaultModel : (list.find((m) => /flash-latest|gpt-oss-120b/.test(m)) ?? list[0] ?? p.defaultModel)
+      const model = [p.defaultModel, ...p.fallbackModels].find((m) => list.includes(m)) ?? list[0] ?? p.defaultModel
       await setSetting('ai', { provider: chosen, apiKey: k, model })
       setKey('')
+      setJustConnected(true)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -109,13 +112,15 @@ export function AiPage() {
               <p className="truncate text-sm text-muted">Modello: {current.model}</p>
             </div>
           </Card>
+          <ConnectionCheck ai={current} autoStart={justConnected} />
+          <ExamCard ai={current} />
           <Notice>{providers[current.provider].privacy}</Notice>
           {models.length > 0 ? (
             <SelectField
               label="Modello"
               value={current.model}
               onChange={(e) => setSetting('ai', { ...current, model: e.target.value })}
-              hint="Se l’AI risponde che hai finito i messaggi gratuiti, prova un modello «lite» o più piccolo."
+              hint="Se questo modello non risponde o finisce i messaggi gratuiti, l’app ne prova da sola un altro."
             >
               {!models.includes(current.model) && <option value={current.model}>{current.model}</option>}
               {models.map((m) => (
@@ -171,7 +176,7 @@ export function AiPage() {
           <div className="rounded-2xl border border-line bg-card p-4 text-base">
             <p className="font-bold">Cosa riceve l’AI quando la usi</p>
             <p className="mt-1">
-              Un riassunto dei tuoi numeri: saldi, spese per categoria, obiettivi, scadenze, investimenti, la tua età e le cose che le chiedi di ricordare.
+              Solo quello che serve alla domanda: saldi, spese per categoria, obiettivi, debiti, scadenze, investimenti, la tua età e le cose che le chiedi di ricordare.
             </p>
             <p className="mt-1">
               <strong>Non riceve</strong> il tuo nome, il tuo lavoro e i codici segreti.{' '}
