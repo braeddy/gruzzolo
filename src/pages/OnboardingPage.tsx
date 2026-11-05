@@ -9,16 +9,13 @@ import { savingMethods } from '../lib/labels'
 import { parseAmount } from '../lib/money'
 import { createAccount, nextOccurrence } from '../lib/ops'
 
-const steps = 4
+const steps = 3
 
-// Prima apertura: 4 passi brevi per avere subito numeri sensati
+// Prima apertura: 3 passi brevi. Non chiede quanti soldi hai: l'app ragiona su quanto entra e quanto esce ogni mese.
 export function OnboardingPage() {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [name, setName] = useState('')
-  const [bank, setBank] = useState('')
-  const [cash, setCash] = useState('')
-  const [savings, setSavings] = useState('')
   const [incomeType, setIncomeType] = useState<IncomeType>('fisso')
   const [income, setIncome] = useState('')
   const [expenses, setExpenses] = useState('')
@@ -29,9 +26,7 @@ export function OnboardingPage() {
 
   async function finish() {
     setBusy(true)
-    const main = await createAccount({ name: 'Conto corrente', kind: 'conto', emoji: '🏦', initialBalance: parseAmount(bank) ?? 0 })
-    if (parseAmount(cash)) await createAccount({ name: 'Contanti', kind: 'contanti', emoji: '💶', initialBalance: parseAmount(cash)! })
-    if (parseAmount(savings)) await createAccount({ name: 'Risparmi', kind: 'risparmio', emoji: '🔒', initialBalance: parseAmount(savings)! })
+    const main = await createAccount({ name: 'Conto', kind: 'conto', emoji: '🏦', initialBalance: 0 })
     const declaredIncome = parseAmount(income) ?? 0
     await setSetting('profile', {
       ...defaultProfile,
@@ -99,18 +94,18 @@ export function OnboardingPage() {
                   Ciao, sono <Wordmark />
                 </h1>
                 <p className="mt-2 text-lg text-muted">
-                  Il tuo consulente per spese, risparmi e investimenti. Tieni tutto sotto controllo e chiedimi qualsiasi cosa, anche
-                  «posso permettermelo?».
+                  Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. E un consulente da chiamare quando serve, anche solo per chiedere «posso
+                  permettermelo?».
                 </p>
               </div>
               <TextField label="Come ti chiami?" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Il tuo nome" />
               <Notice>I tuoi dati restano sui tuoi dispositivi. Nessun account, nessun collegamento alla banca.</Notice>
               <Link to="/collega" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
-                <span className="font-semibold text-brand">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
+                <span className="font-semibold text-brand-ink">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
                 tutti i dati.
               </Link>
               <Link to="/gruppi/entra" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
-                <span className="font-semibold text-brand">Ti hanno invitato in un gruppo?</span> Entra subito con il codice: il resto dell’app puoi configurarlo
+                <span className="font-semibold text-brand-ink">Ti hanno invitato in un gruppo?</span> Entra subito con il codice: il resto dell’app puoi configurarlo
                 dopo.
               </Link>
             </>
@@ -119,25 +114,8 @@ export function OnboardingPage() {
           {step === 1 && (
             <>
               <div>
-                <h1 className="text-[1.625rem] font-bold">Quanti soldi hai adesso?</h1>
-                <p className="mt-1 text-muted">Cifre indicative vanno benissimo: potrai correggerle quando vuoi.</p>
-              </div>
-              <MoneyField label="🏦 Conto corrente" value={bank} onChange={(e) => setBank(e.target.value)} />
-              <MoneyField label="💶 Contanti" value={cash} onChange={(e) => setCash(e.target.value)} hint="Lascia vuoto se non ne hai" />
-              <MoneyField
-                label="🔒 Risparmi da parte"
-                value={savings}
-                onChange={(e) => setSavings(e.target.value)}
-                hint="Conto deposito o soldi che non tocchi. Gli investimenti li aggiungi dopo."
-              />
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <div>
-                <h1 className="text-[1.625rem] font-bold">Il tuo mese tipo</h1>
-                <p className="mt-1 text-muted">Servono per i primi consigli, finché non avrò abbastanza movimenti.</p>
+                <h1 className="text-[1.625rem] font-bold">Quanto guadagni al mese?</h1>
+                <p className="mt-1 text-muted">È il metro su cui l’app misura le tue spese. Cifre indicative vanno benissimo.</p>
               </div>
               <SelectField label="Le tue entrate sono" value={incomeType} onChange={(e) => setIncomeType(e.target.value as IncomeType)}>
                 <option value="fisso">Stipendio fisso</option>
@@ -150,7 +128,7 @@ export function OnboardingPage() {
               <MoneyField label="Spese al mese, più o meno" value={expenses} onChange={(e) => setExpenses(e.target.value)} hint="Affitto, bollette, spesa, uscite… tutto insieme" />
               {incomeType !== 'nessuno' && (
                 <>
-                  <Toggle checked={autoSalary} onChange={setAutoSalary} label="Registra le entrate da sole ogni mese" hint="Puoi cambiarlo in Movimenti ricorrenti" />
+                  <Toggle checked={autoSalary} onChange={setAutoSalary} label="Registra le entrate da sole ogni mese" hint="Puoi cambiarlo in «Spese e entrate fisse»" />
                   {autoSalary && (
                     <TextField label="Giorno del mese in cui arrivano" inputMode="numeric" value={salaryDay} onChange={(e) => setSalaryDay(e.target.value.replace(/\D/g, ''))} />
                   )}
@@ -159,7 +137,7 @@ export function OnboardingPage() {
             </>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <>
               <div>
                 <h1 className="text-[1.625rem] font-bold">Come vuoi risparmiare?</h1>

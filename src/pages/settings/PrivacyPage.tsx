@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Bot, Cloud, HardDrive, LineChart, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
+import { Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Screen } from '../../components/Screen'
@@ -8,7 +8,7 @@ function Block({ icon: Icon, title, children }: { icon: LucideIcon; title: strin
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <Icon className="size-5 shrink-0 text-brand" aria-hidden="true" />
+        <Icon className="size-5 shrink-0 text-brand-ink" aria-hidden="true" />
         {title}
       </h2>
       <div className="mt-2 space-y-2 text-base">{children}</div>
@@ -25,7 +25,7 @@ export function PrivacyPage() {
           <p>Qui c’è tutto: conti, movimenti, obiettivi, memorie e la chiave dell’AI.</p>
           <p className="text-muted">
             Chi usa il telefono sbloccato può aprire l’app.{' '}
-            <Link to="/impostazioni/sicurezza" className="font-semibold text-brand">
+            <Link to="/impostazioni/sicurezza" className="font-semibold text-brand-ink">
               Attiva Face ID
             </Link>{' '}
             per evitarlo.
@@ -39,13 +39,13 @@ export function PrivacyPage() {
 
         <Block icon={Users} title="Gruppi">
           <p>Le spese di un gruppo sono cifrate con il codice del gruppo: le vedono solo le persone che ne fanno parte.</p>
-          <p className="text-muted">Gli altri membri vedono solo le spese del gruppo, mai i tuoi conti, saldi o investimenti.</p>
+          <p className="text-muted">Gli altri membri vedono solo le spese del gruppo, mai i tuoi movimenti o i tuoi conti.</p>
         </Block>
 
         <Block icon={Bot} title="Intelligenza artificiale (solo quando la usi)">
           <p>
-            Per risponderti riceve un riassunto di quello che serve alla domanda: saldi, spese divise per categoria, obiettivi, debiti, scadenze, investimenti, le cose che le hai chiesto di ricordare e
-            la tua età.
+            Per risponderti riceve un riassunto di quello che serve alla domanda: entrate e spese del mese divise per categoria, obiettivi, debiti, scadenze, le cose che le hai chiesto di ricordare e
+            la tua età. Se chiedi dei gruppi riceve anche i nomi degli amici e le spese del gruppo.
           </p>
           <p>
             <strong>Non riceve</strong> il tuo nome, il tuo lavoro, i codici di sincronizzazione e dei gruppi.
@@ -56,13 +56,9 @@ export function PrivacyPage() {
           </p>
         </Block>
 
-        <Block icon={LineChart} title="Prezzi degli investimenti">
-          <p>Al servizio dei prezzi (Yahoo Finance) arrivano solo i codici dei titoli, per esempio «VWCE.DE». Non sa chi sei.</p>
-        </Block>
-
         <Block icon={SaveAll} title="Backup">
           <p>Il file di backup può essere protetto da una password: senza, chi lo trova non riesce ad aprirlo.</p>
-          <Link to="/impostazioni/backup" className="inline-block font-semibold text-brand">
+          <Link to="/impostazioni/backup" className="inline-block font-semibold text-brand-ink">
             Vai al backup →
           </Link>
         </Block>

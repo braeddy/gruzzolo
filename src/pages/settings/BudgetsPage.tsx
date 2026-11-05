@@ -68,11 +68,11 @@ export function BudgetsPage() {
         }
     })
     setPlan(null)
-    setDone(`Budget del mese: ${r(total)}. Lo vedi nella barra in Home.`)
+    setDone(`Budget del mese: ${r(total)}. Lo vedi nel riquadro del mese.`)
   }
 
   return (
-    <Screen title="Budget del mese" back="/impostazioni">
+    <Screen title="Budget del mese" back="/">
       <div className="space-y-5">
         {plan ? (
           <PlanReview
@@ -365,7 +365,7 @@ function PlanReview({
   return (
     <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        {plan.source === 'ai' ? <Sparkles className="size-5 text-brand" aria-hidden="true" /> : <Wand2 className="size-5 text-brand" aria-hidden="true" />}
+        {plan.source === 'ai' ? <Sparkles className="size-5 text-brand-ink" aria-hidden="true" /> : <Wand2 className="size-5 text-brand-ink" aria-hidden="true" />}
         {plan.source === 'ai' ? 'La proposta dell’AI' : 'La proposta automatica'}
       </h2>
       <p className="mt-2 text-base text-muted">Entrate {r(plan.income)} al mese → budget del mese</p>

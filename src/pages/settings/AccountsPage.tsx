@@ -17,13 +17,14 @@ export function AccountsPage() {
   const archived = own.filter((a) => a.archived)
   const list = (accounts: typeof active) =>
     accounts.map((a) => (
-      <RowLink key={a.id} to={`/conti/${a.id}`} icon={a.emoji} detail={accountKinds[a.kind].label} value={eur(bal.get(a.id) ?? 0, { round: true })}>
+      // la cifra si vede solo dove i soldi li sposti tu (salvadanai e risparmi): di un conto corrente l'app guarda i movimenti del mese
+      <RowLink key={a.id} to={`/conti/${a.id}`} icon={a.emoji} detail={accountKinds[a.kind].label} value={a.kind === 'salvadanaio' || a.kind === 'risparmio' ? eur(bal.get(a.id) ?? 0, { round: true }) : undefined}>
         {a.name}
       </RowLink>
     ))
   return (
     <Screen
-      title="Conti e salvadanai"
+      title="Conti"
       back="/impostazioni"
       right={
         <HeaderLink to="/conti/nuovo" label="Nuovo conto">
@@ -31,8 +32,9 @@ export function AccountsPage() {
         </HeaderLink>
       }
     >
+      <p className="mb-4 px-1 text-base text-muted">Servono solo a distinguere da dove escono i soldi. Se usi un conto solo, non devi toccare niente.</p>
       <Section title="Conti">{list(active.filter((a) => a.kind !== 'salvadanaio'))}</Section>
-      <Section title="Salvadanai">{list(active.filter((a) => a.kind === 'salvadanaio'))}</Section>
+      {active.some((a) => a.kind === 'salvadanaio') && <Section title="Salvadanai">{list(active.filter((a) => a.kind === 'salvadanaio'))}</Section>}
       {archived.length > 0 && <Section title="Archiviati">{list(archived)}</Section>}
     </Screen>
   )

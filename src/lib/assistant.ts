@@ -8,6 +8,7 @@ import { capLines, evaluatePlan, plannedIncome, proposeBudgets, savingTarget, ty
 import { buildSystem, overviewFacts, routeQuestion, type Fact, type Route, type Section } from './aiContext'
 import { affordForAi, pickTools, runTool, saveDecision, toolLabels } from './aiTools'
 import { estimateTokens, unknownFigures } from './aiVerify'
+import { groupBriefs, type GroupBrief } from './groups'
 
 export { affordForAi, findCategory, mainAccount, saveDecision } from './aiTools'
 
@@ -41,6 +42,8 @@ export interface AgentOptions {
   onStatus?: (text: string) => void
   /** prova: l'AI lavora su dati finti e non si scrive niente (esame del consulente) */
   dryRun?: boolean
+  /** i gruppi di cui fa parte: letti a parte, non servono a nessun altro calcolo */
+  groups?: GroupBrief[]
 }
 
 /** se il modello scelto non esiste più, ci si ricorda di quello che ha risposto al suo posto */
@@ -52,6 +55,7 @@ async function chat(ai: AiSettings, messages: ApiMessage[], opts: ChatOptions & 
 
 function cardText(c: ChatCard) {
   if (c.type === 'movimento') return c.undone ? '' : `registrato: ${c.label}`
+  if (c.type === 'gruppo') return c.undone ? '' : `segnato nel gruppo: ${c.label}`
   if (c.type === 'memoria') return `memoria salvata: ${c.text}`
   if (c.type === 'verdetto') return `verdetto: ${verdicts[c.verdict].label}`
   return c.text
@@ -133,12 +137,13 @@ async function conversation(ai: AiSettings, d: Data, history: ChatMessage[], rou
   const question = lastUser?.content ?? ''
   const defs = useTools ? pickTools(route.tools) : []
   const toolCost = defs.length ? estimateTokens(JSON.stringify(defs)) : 0
-  const system = buildSystem(d, { question, facts: route.facts, sections: route.sections, invest: route.invest, small: route.small, budget: budget - toolCost - 300 })
+  const system = buildSystem(d, { question, facts: route.facts, sections: route.sections, small: route.small, budget: budget - toolCost - 300 })
   const messages: ApiMessage[] = [{ role: 'system', content: system }, ...fitHistory(history, Math.max(200, budget - toolCost - estimateTokens(system)))]
   const sources = messages.map(messageText)
   const maxChars = Math.round(p.contextTokens * 0.6)
   const rounds = defs.length ? p.toolRounds : 0
   let data = d
+  let groups = opts.groups
 
   for (let round = 0; ; round++) {
     const closing = round >= rounds
@@ -165,7 +170,7 @@ async function conversation(ai: AiSettings, d: Data, history: ChatMessage[], rou
       }
       let result: unknown
       try {
-        const outcome = await runTool(name, args, { d: data, question, hasImage: !!lastUser?.image, dryRun: opts.dryRun, maxItems: p.contextTokens < 4000 ? 12 : 40 })
+        const outcome = await runTool(name, args, { d: data, question, hasImage: !!lastUser?.image, dryRun: opts.dryRun, maxItems: p.contextTokens < 4000 ? 12 : 40, groups })
         result = outcome.result
         if (outcome.card) {
           state.cards.push(outcome.card)
@@ -181,7 +186,10 @@ async function conversation(ai: AiSettings, d: Data, history: ChatMessage[], rou
       sources.push(text)
       state.notes.push(`${name}: ${text.slice(0, 260)}`)
     }
-    if (wrote && !opts.dryRun) data = await loadData()
+    if (wrote && !opts.dryRun) {
+      data = await loadData()
+      if (groups?.length) groups = await groupBriefs()
+    }
   }
 }
 
@@ -198,7 +206,7 @@ export async function runAgent(ai: AiSettings, d: Data, chatHistory: ChatMessage
   const p = providers[ai.provider]
   const history = chatHistory.filter((m) => !m.error && !m.offline)
   const lastUser = [...history].reverse().find((m) => m.role === 'user')
-  const route = routeQuestion(d, lastUser?.content ?? '', { hasImage: !!lastUser?.image })
+  const route = routeQuestion(d, lastUser?.content ?? '', { hasImage: !!lastUser?.image, groups: opts.groups })
   const state: AgentState = { requests: 0, toolsUsed: [], notes: [], cards: [] }
   if (route.decision) {
     state.cards.push({ type: 'verdetto', verdict: route.decision.verdict, item: route.decision.item, price: route.decision.price })
@@ -237,7 +245,7 @@ export async function runAgent(ai: AiSettings, d: Data, chatHistory: ChatMessage
 }
 
 export async function askAssistant(ai: AiSettings, history: ChatMessage[], opts: AgentOptions = {}): Promise<AgentResult> {
-  return runAgent(ai, await loadData(), history, opts)
+  return runAgent(ai, await loadData(), history, { ...opts, groups: await groupBriefs() })
 }
 
 // ---------- risposte su una cosa sola (senza conversazione) ----------
@@ -246,14 +254,13 @@ interface AdviseOptions extends AgentOptions {
   question: string
   facts?: Fact[]
   sections?: Section[]
-  invest?: boolean
   maxTokens?: number
 }
 
 async function advise(ai: AiSettings, d: Data, prompt: string, o: AdviseOptions) {
   const p = providers[ai.provider]
   const ask = async (budget: number, sections: Section[]) => {
-    const system = buildSystem(d, { question: o.question, facts: o.facts, sections, invest: o.invest, budget: budget - estimateTokens(prompt) })
+    const system = buildSystem(d, { question: o.question, facts: o.facts, sections, budget: budget - estimateTokens(prompt) })
     const messages: ApiMessage[] = [
       { role: 'system', content: system },
       { role: 'user', content: prompt },
@@ -322,8 +329,9 @@ export async function reviewMonth(ai: AiSettings, month: string) {
     .map(([id, v]) => `- ${cat(id)?.name ?? 'senza categoria'}: ${e(v)} (mese prima ${e(prev.byCategory.get(id) ?? 0)})`)
     .join('\n')
   const left = now.income - now.expense
+  const spent = now.income > 0 ? Math.round((now.expense / now.income) * 100) : 0
   const prompt = `È finito ${monthLabel(month)}: commentalo in massimo 130 parole, come un amico che guarda i numeri con me.
-Entrate ${e(now.income)}, uscite ${e(now.expense)}, differenza ${e(left)}${now.income > 0 ? ` (${Math.round((left / now.income) * 100)}% delle entrate)` : ''}.
+Entrate ${e(now.income)}, uscite ${e(now.expense)} (${spent}% delle entrate), differenza ${e(left)}.
 Mese prima: entrate ${e(prev.income)}, uscite ${e(prev.expense)}.
 Spese per categoria:
 ${rows || '- nessuna'}

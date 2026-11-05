@@ -47,7 +47,7 @@ export function ConnectionCheck({ ai, autoStart = false }: { ai: AiSettings; aut
   return (
     <Card className="p-4">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <Activity className="size-5 text-brand" aria-hidden="true" />
+        <Activity className="size-5 text-brand-ink" aria-hidden="true" />
         Prova il collegamento
       </h2>
       <p className="mt-1 text-base text-muted">Mando due domande di prova all’AI, senza nessun tuo dato.</p>
@@ -95,7 +95,7 @@ export function ExamCard({ ai }: { ai: AiSettings }) {
   return (
     <Card className="p-4">
       <h2 className="flex items-center gap-2 text-lg font-bold">
-        <GraduationCap className="size-5 text-brand" aria-hidden="true" />
+        <GraduationCap className="size-5 text-brand-ink" aria-hidden="true" />
         Esame del consulente
       </h2>
       <p className="mt-1 text-base text-muted">

@@ -25,7 +25,7 @@ export function DebtsPage() {
   return (
     <Screen
       title="Debiti e rate"
-      back="/patrimonio"
+      back="/"
       right={
         <ButtonLink to="/debiti/nuovo" size="sm">
           <Plus className="size-5" aria-hidden="true" />
@@ -35,8 +35,8 @@ export function DebtsPage() {
     >
       {t.count === 0 ? (
         <Empty emoji="🎉" title="Nessun debito">
-          Se hai un prestito, un finanziamento, una carta a rate o soldi avuti da qualcuno, mettili qui: l’app li toglie dal patrimonio e ti dice quanto ti
-          costano davvero.
+          Se hai un prestito, un finanziamento, una carta a rate o soldi avuti da qualcuno, mettili qui: l’app ti dice quanto ti costano davvero e quando
+          finiscono.
         </Empty>
       ) : (
         <div className="space-y-4">

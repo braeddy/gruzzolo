@@ -6,16 +6,13 @@ import { useData } from './lib/useData'
 import { HomePage } from './pages/HomePage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { TransactionEditPage } from './pages/TransactionEditPage'
-import { HoldingPage } from './pages/HoldingPage'
-import { HoldingEditPage } from './pages/HoldingEditPage'
 import { ConsultantPage } from './pages/ConsultantPage'
-import { WealthPage } from './pages/WealthPage'
+import { GoalsPage } from './pages/SavingsPage'
 import { GroupJoinPage, GroupNewPage, GroupsPage } from './pages/groups/GroupsPage'
 import { GroupPage } from './pages/groups/GroupPage'
 import { GroupExpensePage, GroupPaymentPage } from './pages/groups/GroupEntryPages'
 import { GroupSettingsPage } from './pages/groups/GroupSettingsPage'
 import { PrivacyPage } from './pages/settings/PrivacyPage'
-import { MarketSearchPage, QuotePage } from './pages/MarketPages'
 import { JoinPage, SyncPage } from './pages/settings/SyncPage'
 import { HomeWidgetsPage } from './pages/settings/HomeWidgetsPage'
 import { ChatPage } from './pages/ChatPage'
@@ -61,13 +58,12 @@ export function App() {
             <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
             <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
             <Route path="consulente" element={<ConsultantPage />} />
-            <Route path="patrimonio" element={<WealthPage tab="risparmi" />} />
-            <Route path="patrimonio/investimenti" element={<WealthPage tab="investimenti" />} />
-            {/* indirizzi della versione precedente */}
-            <Route path="risparmi" element={<Navigate to="/patrimonio" replace />} />
-            <Route path="investimenti" element={<Navigate to="/patrimonio/investimenti" replace />} />
-            <Route path="mercati/cerca" element={<MarketSearchPage />} />
-            <Route path="mercati/:symbol" element={<QuotePage />} />
+            <Route path="obiettivi" element={<GoalsPage />} />
+            {/* indirizzi delle versioni precedenti */}
+            <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
+            <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
+            <Route path="investimenti/*" element={<Navigate to="/" replace />} />
+            <Route path="mercati/*" element={<Navigate to="/" replace />} />
             <Route path="nuovo" element={<TransactionEditPage />} />
             {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
             <Route path="movimenti/nuovo" element={<TransactionEditPage />} />
@@ -77,9 +73,6 @@ export function App() {
             <Route path="/conti/nuovo" element={<AccountEditPage />} />
             <Route path="/conti/:id" element={<AccountPage />} />
             <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
-            <Route path="/investimenti/nuovo" element={<HoldingEditPage />} />
-            <Route path="/investimenti/:id" element={<HoldingPage />} />
-            <Route path="/investimenti/:id/modifica" element={<HoldingEditPage />} />
             <Route path="/impostazioni" element={<SettingsPage />} />
             <Route path="/mese" element={<MonthReviewPage />} />
             <Route path="/mese/:month" element={<MonthReviewPage />} />

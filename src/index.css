@@ -1,62 +1,111 @@
 @import "tailwindcss";
 
-/* Colori e font dell'app: usarli sempre tramite le classi (bg-brand, text-muted, ...).
-   Stile: cruscotto pulito da app di finanza. Sfondo grigio chiaro, riquadri bianchi, verde come colore principale. */
+/* Colori, font e forme dell'app: usarli sempre tramite le classi (bg-brand, text-muted, ...).
+   Linguaggio dei colori, uguale ovunque:
+     azzurro = entrate · arancione = uscite · verde acqua = da parte · viola = amici e gruppi
+     verde brand = azioni principali (pulsanti, selezioni, pagina attiva).
+   Il riquadro del mese è l'unica superficie scura: è il pezzo più importante di ogni schermata. */
 @theme {
-  --color-brand: #0a7d4f;
-  --color-brand-strong: #086641;
-  --color-brand-light: #2bc48a;
-  --color-brand-soft: #e7f5ee;
-  --color-brand-deep: #053b27;
-  /* fine della sfumatura del riquadro principale: abbastanza scuro da far leggere anche il rosso chiaro */
-  --color-brand-night: #075a38;
-  --color-sky: #0ea5e9;
-  --color-ink: #101828;
-  /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */
-  --color-muted: #4b5563;
-  --color-line: #e4e7ec;
-  --color-fill: #f2f4f7;
-  --color-fill-strong: #e4e7ec;
-  --color-field: #ffffff;
-  --color-canvas: #f4f5f7;
-  /* sfondo dei riquadri: bianco di giorno, grigio scuro con il tema scuro */
+  /* un carattere solo: su iPhone è il San Francisco arrotondato, altrove il sans del sistema */
+  --font-sans: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.625rem;
+
+  --color-brand: #0b7a53;
+  --color-brand-strong: #08623f;
+  --color-brand-ink: #07633f;
+  --color-brand-light: #3ad6a0;
+  --color-brand-soft: #e2f3eb;
+
+  --color-canvas: #f5f5f0;
   --color-card: #ffffff;
+  --color-field: #ffffff;
+  --color-ink: #14201b;
+  /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */
+  --color-muted: #4d5a54;
+  --color-line: #e5e5de;
+  --color-fill: #f0f0ea;
+  --color-fill-strong: #e3e3db;
+
+  /* il linguaggio dei soldi: "mark" per barre e pallini, "-ink" per il testo, "-soft" per gli sfondi */
+  --color-in: #2a78d6;
+  --color-in-ink: #1c5aa8;
+  --color-in-soft: #e7f0fb;
+  --color-out: #eb6834;
+  --color-out-ink: #b3401e;
+  --color-out-soft: #fcece6;
+  --color-saved: #1baf7a;
+  --color-saved-ink: #0a6b4c;
+  --color-saved-soft: #e2f3eb;
+  --color-friends: #6250d6;
+  --color-friends-ink: #4f3db8;
+  --color-friends-soft: #efebfb;
+
+  /* il riquadro del mese: resta scuro anche di giorno, lì dentro il bianco vero va bene */
+  --color-hero: #14231d;
+  --color-hero-out: #e5683e;
+  --color-hero-saved: #1fb07f;
+
   /* stati: sempre insieme a icona + parola, mai solo colore */
+  --color-sky: #0ea5e9;
   --color-good: #0ca30c;
   --color-good-ink: #006300;
   --color-warn: #fab219;
   --color-warn-ink: #8a5a00;
   --color-bad: #d03b3b;
   --color-bad-ink: #a32020;
-  /* sfondi tenui degli avvisi: cambiano con il tema, il testo sopra resta leggibile */
   --color-good-soft: #e7f5ea;
   --color-warn-soft: #fdf4e3;
   --color-bad-soft: #fdeaea;
   --color-info-soft: #e7f2fb;
   --color-info-ink: #0b5c8a;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+
+  --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px -16px rgba(20, 32, 27, 0.14);
+  --shadow-add: 0 10px 22px -8px rgba(11, 122, 83, 0.65);
+
   /* grafici: griglia, assi ed etichette (cambiano con il tema) */
-  --color-grid: #e1e0d9;
-  --color-axis: #898781;
-  --color-label: #111318;
+  --color-grid: #e7e6df;
+  --color-axis: #7c7b75;
+  --color-label: #14201b;
+  --color-s1: #2a78d6;
+  --color-s2: #eb6834;
+  --color-s3: #1baf7a;
 }
 
 /* Tema scuro: stessi nomi di colore, valori diversi. Lo imposta src/lib/theme.ts
    mettendo data-tema="scuro" su <html>, quindi tutte le classi (bg-card, text-muted, ...) seguono da sole. */
 [data-tema='scuro'] {
-  --color-ink: #e9ecf1;
-  --color-muted: #a9b2be;
-  --color-line: #2b323c;
-  --color-fill: #212832;
-  --color-fill-strong: #2c3440;
-  --color-field: #1a202a;
-  --color-canvas: #0f1319;
-  --color-card: #171d26;
-  --color-brand: #0f8f5b;
-  --color-brand-strong: #0c7a4d;
-  --color-brand-soft: #14322a;
-  --color-brand-deep: #0a3828;
+  --color-ink: #e9eeeb;
+  --color-muted: #a8b3ad;
+  --color-line: #2a322e;
+  --color-fill: #1f2623;
+  --color-fill-strong: #2b3430;
+  --color-field: #181e1b;
+  --color-canvas: #0e1210;
+  --color-card: #161c19;
+
+  --color-brand: #0e8a5f;
+  --color-brand-strong: #0b7450;
+  --color-brand-ink: #62d6a9;
+  --color-brand-soft: #14312a;
+
+  --color-in: #3987e5;
+  --color-in-ink: #8cbcf6;
+  --color-in-soft: #16283d;
+  --color-out: #d95926;
+  --color-out-ink: #ff9d7f;
+  --color-out-soft: #38211a;
+  --color-saved: #199e70;
+  --color-saved-ink: #62d6a9;
+  --color-saved-soft: #14312a;
+  --color-friends: #9085e9;
+  --color-friends-ink: #b7a6f5;
+  --color-friends-soft: #241f3f;
+
+  --color-hero: #1b2c25;
+
   --color-good: #34c759;
   --color-good-ink: #5fd97f;
   --color-warn: #fab219;
@@ -68,10 +117,16 @@
   --color-bad-soft: #3a1e1e;
   --color-info-soft: #112a3b;
   --color-info-ink: #7cc7ee;
+
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --color-grid: #2b323c;
-  --color-axis: #8a94a2;
-  --color-label: #e9ecf1;
+  --shadow-add: 0 10px 22px -8px rgba(0, 0, 0, 0.8);
+
+  --color-grid: #2a322e;
+  --color-axis: #8a948e;
+  --color-label: #e9eeeb;
+  --color-s1: #3987e5;
+  --color-s2: #d95926;
+  --color-s3: #199e70;
   color-scheme: dark;
 }
 

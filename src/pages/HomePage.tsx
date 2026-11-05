@@ -1,61 +1,61 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { LayoutDashboard, ScanFace, Settings, Share, X } from 'lucide-react'
+import { LayoutDashboard, ScanFace, Share, X } from 'lucide-react'
 import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { Button } from '../components/ui'
+import { icons } from '../components/icons'
+import { Button, IconTile } from '../components/ui'
 import {
+  AffordRow,
+  CategoriesWidget,
   DebtsWidget,
-  MonthClosedWidget,
-  NextMoveWidget,
   GroupsWidget,
   InsightsWidget,
-  MarketsWidget,
+  ManageWidget,
   MethodWidget,
-  MonthWidget,
-  PortfolioWidget,
+  MonthClosedWidget,
+  MonthHero,
+  NextMoveWidget,
   PotsWidget,
   RecentWidget,
-  SummaryWidget,
+  TrendWidget,
   UpcomingWidget,
 } from '../components/widgets'
 import { allWidgets, defaultWidgets, setSetting, type WidgetId } from '../lib/db'
-import { fullDate, today } from '../lib/dates'
+import { fullDate, monthOf, today } from '../lib/dates'
 import type { Data } from '../lib/finance'
 import { createLock, lockSupported } from '../lib/lock'
 import { readSetting, writeSetting } from '../lib/storage'
 import { useData } from '../lib/useData'
 
 export const widgetLabels: Record<WidgetId, string> = {
-  spendibile: 'Patrimonio e budget del mese',
   chiusura: 'Com’è andato il mese scorso',
+  movimenti: 'Movimenti del mese',
+  categorie: 'Dove vanno i soldi',
+  gruppi: 'Con gli amici',
+  segnali: 'Da tenere d’occhio',
+  scadenze: 'In arrivo',
+  gestisci: 'Gestisci il mese',
+  andamento: 'Ultimi 6 mesi',
   mossa: 'La tua prossima mossa',
-  segnali: 'Segnali sui tuoi soldi',
-  mese: 'Questo mese',
-  gruppi: 'Gruppi (se ne hai)',
-  movimenti: 'Ultimi movimenti',
-  scadenze: 'Prossime scadenze',
   salvadanai: 'Salvadanai',
-  debiti: 'Debiti e rate (se ne hai)',
-  metodo: 'Metodo di risparmio e budget',
-  investimenti: 'Investimenti',
-  mercati: 'Mercati',
+  debiti: 'Debiti e rate',
+  metodo: 'Metodo di risparmio',
 }
 
-const render: Record<WidgetId, (d: Data) => ReactNode> = {
-  spendibile: (d) => <SummaryWidget data={d} />,
+const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
   chiusura: (d) => <MonthClosedWidget data={d} />,
-  mossa: (d) => <NextMoveWidget data={d} />,
+  movimenti: (d, m) => <RecentWidget data={d} month={m} />,
+  categorie: (d, m) => <CategoriesWidget data={d} month={m} />,
+  gruppi: (d) => <GroupsWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
-  mese: (d) => <MonthWidget data={d} />,
-  gruppi: () => <GroupsWidget />,
-  movimenti: (d) => <RecentWidget data={d} />,
   scadenze: (d) => <UpcomingWidget data={d} />,
+  gestisci: (d) => <ManageWidget data={d} />,
+  andamento: (d) => <TrendWidget data={d} />,
+  mossa: (d) => <NextMoveWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
   debiti: (d) => <DebtsWidget data={d} />,
   metodo: (d) => <MethodWidget data={d} />,
-  investimenti: (d) => <PortfolioWidget data={d} />,
-  mercati: (d) => <MarketsWidget data={d} />,
 }
 
 /** riquadri scelti (quelli di versioni vecchie che non esistono più vengono ignorati) */
@@ -63,9 +63,11 @@ export function homeWidgets(d: Data) {
   return (d.settings.homeWidgets ?? defaultWidgets).filter((w) => allWidgets.includes(w))
 }
 
-// Home essenziale: solo le cose che servono ogni giorno. Il resto si accende in "Cosa vedere in Home".
+// Tutto ruota attorno al mese: in cima sempre il riquadro con quanto hai speso rispetto a quanto è entrato,
+// sotto i movimenti e il resto. Le frecce del riquadro portano indietro nei mesi passati e tutta la pagina li segue.
 export function HomePage() {
   const data = useData()
+  const [month, setMonth] = useState(() => monthOf(today()))
   if (!data) return <Splash />
   const name = data.settings.profile.name
 
@@ -77,7 +79,7 @@ export function HomePage() {
       right={
         <span className="lg:hidden">
           <HeaderLink to="/impostazioni" label="Impostazioni">
-            <Settings className="size-6" strokeWidth={2} />
+            <icons.impostazioni className="size-6" strokeWidth={2} />
           </HeaderLink>
         </span>
       }
@@ -85,16 +87,18 @@ export function HomePage() {
       <InstallHint />
       <FaceIdHint data={data} />
       <div className="gap-4 md:columns-2 xl:columns-3">
+        <MonthHero data={data} month={month} onMonth={setMonth} />
+        <AffordRow />
         {homeWidgets(data).map((id) => (
-          <Fragment key={id}>{render[id](data)}</Fragment>
+          <Fragment key={id}>{render[id](data, month)}</Fragment>
         ))}
       </div>
       <Link
         to="/impostazioni/home"
-        className="mx-auto mt-2 flex h-12 w-fit items-center gap-2 rounded-xl px-4 text-base font-semibold text-brand hover:bg-brand-soft"
+        className="mx-auto mt-2 flex h-12 w-fit items-center gap-2 rounded-xl px-4 text-base font-semibold text-brand-ink hover:bg-brand-soft"
       >
         <LayoutDashboard className="size-5" aria-hidden="true" />
-        Scegli cosa vedere in Home
+        Scegli cosa vedere qui
       </Link>
     </Screen>
   )
@@ -127,9 +131,7 @@ function FaceIdHint({ data }: { data: Data }) {
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
-        <ScanFace className="size-6" />
-      </span>
+      <IconTile icon={ScanFace} tone="brand" />
       <span className="min-w-0 flex-1 basis-48">
         <span className="block text-base font-semibold">Proteggi i tuoi conti con Face ID</span>
         <span className="block text-sm text-muted">Chi prende il telefono sbloccato non vedrà i tuoi soldi.</span>

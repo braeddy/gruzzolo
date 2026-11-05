@@ -1,30 +1,32 @@
 import { addDays, atMonth, monthLabel, monthOf, shiftMonth, today } from './dates'
 import {
   affordability,
+  balances,
   budgetStatus,
   debtTotals,
   emergency,
+  friendsBalance,
   goalStatus,
   history,
   incomeRatios,
-  interestTotals,
   monthBudget,
+  monthFlow,
   monthlyEquivalent,
   monthTotals,
   occurrences,
-  portfolio,
   safeToSpend,
-  totals,
+  setAside,
   typical,
   type AffordResult,
   type Data,
   type Need,
 } from './finance'
 import { categoryTrend, debtPlan, goalTiming, moneyPlan, savingOpportunities } from './advisor'
-import { accountKinds, frequencyLabel, holdingKinds, savingMethods, verdicts } from './labels'
+import { frequencyLabel, savingMethods, verdicts } from './labels'
 import { insights } from './insights'
 import { proposeBudgets, savingTarget } from './budgetPlan'
 import { toCents, estimateTokens } from './aiVerify'
+import type { GroupBrief } from './groups'
 
 // Quello che l'AI sa a ogni domanda. Il piano gratuito concede pochissimo spazio, quindi non si manda tutto:
 // sempre un nucleo breve, poi solo i calcoli e le sezioni che servono a QUELLA domanda (decide routeQuestion).
@@ -35,7 +37,11 @@ export const normText = (s: string) => s.toLowerCase().normalize('NFD').replace(
 
 // ---------- regole del consulente ----------
 
-export const systemRules = `Sei Gruzzolo, il consulente finanziario personale dell'utente dentro un'app: un amico esperto, franco e concreto, mai giudicante. Parli italiano e dai del tu. Puoi chiacchierare anche di altro, ma il tuo valore è conoscere i suoi numeri.
+export const systemRules = `Sei Gruzzolo, il consulente personale dell'utente dentro un'app: un amico esperto, franco e concreto, mai giudicante. Parli italiano e dai del tu. Puoi chiacchierare anche di altro, ma il tuo valore è conoscere i suoi numeri.
+
+COSA CONOSCI
+- L'app segue i MOVIMENTI di ogni mese rispetto alle ENTRATE, i salvadanai, i debiti e i gruppi con gli amici. Non conosce il saldo vero del conto né gli investimenti: non parlarne come se li sapessi. Se te li chiede dillo e ragiona sul mese.
+- Se chiede di borsa o investimenti rispondi in generale in poche righe, senza cifre: l'app non se ne occupa.
 
 LE CIFRE
 - Ogni cifra viene dai DATI o da uno strumento. Non fare conti a mente: usa "calcola". Se manca un dato dillo e chiedi una cosa sola.
@@ -43,8 +49,8 @@ LE CIFRE
 
 COME RAGIONI
 1. Capisci la vera domanda e rispondi nella prima frase, con una posizione netta.
-2. Decidi sulle entrate, non sulle abitudini: necessità al massimo 50%, desideri 30%, risparmio almeno 20%, casa al massimo 30%. "Come al solito" non è un obiettivo.
-3. Ordine delle priorità: smettere di spendere più di quanto entra → un mese di spese da parte → debiti sopra l'8% → fondo emergenza pieno → obiettivi → investire. Chiudere un debito al 9% è come rendere il 9% garantito. Il risparmio si toglie appena arriva lo stipendio, non è quello che avanza.
+2. Guarda il mese: quanto è entrato, quanto è uscito, quanto resta, cosa deve ancora uscire. Misura sulle entrate, non sulle abitudini: necessità al massimo 50%, desideri 30%, risparmio almeno 20%, casa al massimo 30%. "Come al solito" non è un obiettivo.
+3. Ordine delle priorità: smettere di spendere più di quanto entra → un mese di spese da parte → debiti sopra l'8% → fondo emergenza pieno → obiettivi. Il risparmio si toglie appena arriva lo stipendio, non è quello che avanza.
 4. Pesa per impatto: casa, auto e debiti valgono più di dieci caffè. Fai vedere il costo in un anno.
 5. Collega tutto ai SUOI obiettivi, memorie, scadenze e decisioni passate.
 6. Chiudi con UNA cosa da fare: quanto e quando. Se ci sono più strade, scegli la migliore e di' perché.
@@ -55,11 +61,8 @@ COME RISPONDI
 - Non ripetere i dati che già conosce e non fare prediche.
 
 AZIONI
-- Se racconta una spesa o un'entrata già fatta, registrala con "aggiungi_movimento". Le ipotesi e le domande non si registrano.
+- Se racconta una spesa o un'entrata già fatta, registrala con "aggiungi_movimento". Se è una spesa divisa con un gruppo usa invece "aggiungi_spesa_gruppo": la sua parte entra da sola tra i movimenti. Le ipotesi e le domande non si registrano.
 - Se dice qualcosa di importante e duraturo su di sé (progetti, cambi di lavoro, preferenze), salvalo con "salva_memoria" in una frase breve.`
-
-const investRules = `
-INVESTIMENTI (Italia): tasse 26% sulle plusvalenze (12,5% titoli di Stato), bollo 0,2% l'anno, 34,20 € l'anno sui conti sopra 5.000 €. Spiega rischi e costi (TER). Parla di categorie di strumenti (ETF globali a basso costo, BTP, conti deposito), non dare ordini su un singolo titolo come certezza: la decisione è sua. Per i prezzi attuali usa "quotazione".`
 
 // ---------- nucleo: sempre presente ----------
 
@@ -67,34 +70,36 @@ export function coreContext(d: Data) {
   const t = today()
   const month = monthOf(t)
   const p = d.settings.profile
-  const tot = totals(d)
   const typ = typical(d)
   const safe = safeToSpend(d)
+  const f = safe.flow
   const em = emergency(d)
   const ratios = incomeRatios(d)
   const mb = monthBudget(d, month)
-  const cur = monthTotals(d, month)
   const dt = debtTotals(d)
   const plan = moneyPlan(d)
+  const friends = friendsBalance(d)
   const lines: string[] = []
   // nome e lavoro non servono ai consigli: per privacy restano sul telefono
-  lines.push(`OGGI: ${t}. PROFILO: età ${p.age ?? 'n.d.'}, reddito ${p.incomeType}, a carico ${p.dependents}, rischio ${p.risk}, metodo ${savingMethods[d.settings.method].label}.`)
+  lines.push(`OGGI: ${t}. PROFILO: età ${p.age ?? 'n.d.'}, reddito ${p.incomeType}, a carico ${p.dependents}, metodo ${savingMethods[d.settings.method].label}.`)
   if (p.goals) lines.push(`OBIETTIVI DI VITA: ${p.goals.slice(0, 240)}`)
   if (p.notes) lines.push(`NOTE: ${p.notes.slice(0, 240)}`)
-  lines.push(`SOLDI: conti ${e(tot.liquid)}, risparmi ${e(tot.savings)}, investimenti ${e(tot.investments)}${tot.friends ? `, con gli amici ${e(tot.friends)}` : ''}${tot.debt ? `, debiti −${e(tot.debt)}` : ''}. PATRIMONIO NETTO ${e(tot.netWorth)}.`)
+  if (f.income > 0 || f.expense > 0) {
+    const source = f.estimated ? ' (stima: non sono ancora arrivate)' : f.expectedIncome > 0 ? ` (arrivate ${e(f.received)}, in arrivo ${e(f.expectedIncome)})` : ''
+    lines.push(`QUESTO MESE (${monthLabel(month)}, giorno ${f.day} di ${f.days}): entrate ${e(f.income)}${source}, uscite ${e(f.expense)} (${pc(f.share)} delle entrate)${f.saved ? `, messi da parte ${e(f.saved)}` : ''}. RESTANO ${e(f.left)}.`)
+    lines.push(`ANCORA DA USCIRE: spese fisse ${e(f.fixedToCome)}${f.savedToCome ? `, versamenti ${e(f.savedToCome)}` : ''}. A QUESTO RITMO a fine mese restano circa ${e(f.forecastLeft)}. Si può spendere circa ${e(f.perDay)} al giorno. Margine per una spesa in più: ${e(safe.amount)}.`)
+  } else lines.push('QUESTO MESE: nessun movimento registrato.')
+  if (mb.total > 0) lines.push(`BUDGET DEL MESE: ${e(mb.total)}, restano ${e(mb.left)} per ${mb.daysLeft} giorni.`)
   if (typ.income > 0 || typ.expense > 0)
-    lines.push(
-      `MESE TIPICO (${typ.source === 'storico' ? `media ${typ.monthsOfData} mesi` : 'in parte dichiarato'}): entrate ${e(typ.income)}, spese ${e(typ.expense)} (fisse ${e(typ.fixed)}), avanzo ${e(typ.surplus)}.`,
-    )
+    lines.push(`MESE TIPICO (${typ.source === 'storico' ? `media ${typ.monthsOfData} mesi` : 'in parte dichiarato'}): entrate ${e(typ.income)}, spese ${e(typ.expense)} (fisse ${e(typ.fixed)}), avanzo ${e(typ.surplus)}.`)
   else lines.push('ENTRATE E SPESE: non ancora registrate. Chiedile prima di dare cifre.')
   if (ratios.known) {
     lines.push(`QUOTE SULLE ENTRATE: necessità ${pc(ratios.needsShare)}, desideri ${pc(ratios.wantsShare)}, risparmio ${pc(ratios.savingShare)}, casa ${pc(ratios.housingShare)}.`)
     const st = savingTarget(d)
     lines.push(`RISPARMIO CONSIGLIATO: ${e(st.amount)} al mese (${st.reason}).`)
   }
-  lines.push(`QUESTO MESE: entrate ${e(cur.income)}, spese ${e(cur.expense)}${mb.total > 0 ? `, budget ${e(mb.total)} (restano ${e(mb.left)} per ${mb.daysLeft} giorni)` : ', budget non impostato'}.`)
-  lines.push(`SPENDIBILE FINO AL ${safe.until}: ${e(safe.amount)} (${e(safe.perDay)} al giorno).`)
-  lines.push(`FONDO EMERGENZA: ${e(em.fund)}, ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese su ${em.targetMonths} (obiettivo ${e(em.target)}).`)
+  lines.push(`DA PARTE (salvadanai e risparmi): ${e(setAside(d))}. FONDO EMERGENZA: ${e(em.fund)}, ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese su ${em.targetMonths} (obiettivo ${e(em.target)}).`)
+  if (friends.credit || friends.debt) lines.push(`AMICI, nei gruppi: all'utente devono ${e(friends.credit)}, l'utente deve ${e(friends.debt)}.`)
   if (dt.count > 0) {
     lines.push(`DEBITI: ${e(dt.balance)}, rate ${e(dt.monthly)} al mese, di cui ${e(dt.interest)} di interessi.`)
     for (const { debt, status } of dt.open.slice(0, 4))
@@ -106,20 +111,21 @@ export function coreContext(d: Data) {
 
 // ---------- sezioni: solo quando servono ----------
 
-export type Section = 'conti' | 'storico' | 'ricorrenti' | 'scadenze' | 'investimenti' | 'segnali' | 'decisioni'
+export type Section = 'salvadanai' | 'storico' | 'ricorrenti' | 'scadenze' | 'segnali' | 'decisioni'
 
 const sections: Record<Section, (d: Data) => string> = {
-  conti(d) {
-    const tot = totals(d)
-    const out = ['CONTI:']
-    for (const a of d.accounts.filter((x) => !x.archived)) {
-      if (a.kind === 'gruppo') {
-        const v = tot.balances.get(a.id) ?? 0
-        out.push(`- Gruppo «${a.name}»: ${v > 0 ? `gli devono ${e(v)}` : v < 0 ? `deve ${e(-v)}` : 'in pari'}`)
-      } else if (a.kind === 'salvadanaio') {
-        const g = goalStatus(d, a)
-        out.push(`- ${a.name}: ${e(tot.balances.get(a.id) ?? 0)} su ${e(g.target)}${a.deadline ? ` entro ${a.deadline}` : ''}${g.required ? `, servono ${e(g.required)} al mese` : ''}, ritmo ${e(g.pace)}${a.isEmergency ? ' (fondo emergenza)' : ''}`)
-      } else out.push(`- ${a.name} (${accountKinds[a.kind].label}): ${e(tot.balances.get(a.id) ?? 0)}`)
+  salvadanai(d) {
+    const bal = balances(d)
+    const list = d.accounts.filter((a) => !a.archived && (a.kind === 'salvadanaio' || a.kind === 'risparmio'))
+    if (!list.length) return ''
+    const out = ['SALVADANAI:']
+    for (const a of list) {
+      if (a.kind !== 'salvadanaio') {
+        out.push(`- ${a.name}: ${e(bal.get(a.id) ?? 0)}`)
+        continue
+      }
+      const g = goalStatus(d, a)
+      out.push(`- ${a.name}: ${e(bal.get(a.id) ?? 0)} su ${e(g.target)}${a.deadline ? ` entro ${a.deadline}` : ''}${g.required ? `, servono ${e(g.required)} al mese` : ''}, ritmo ${e(g.pace)}${a.isEmergency ? ' (fondo emergenza)' : ''}`)
     }
     return out.join('\n')
   },
@@ -145,18 +151,6 @@ const sections: Record<Section, (d: Data) => string> = {
     const next = occurrences(d, addDays(t, 1), addDays(t, 45))
     if (!next.length) return ''
     return ['PROSSIME SCADENZE:', ...next.slice(0, 8).map((o) => `- ${o.date}: ${o.recurring.note || o.recurring.kind} ${e(o.recurring.amount)}`)].join('\n')
-  },
-  investimenti(d) {
-    const port = portfolio(d)
-    const int = interestTotals(d)
-    const out: string[] = []
-    if (port.list.length) {
-      out.push(`INVESTIMENTI: valore ${e(port.value)}, versati ${e(port.invested)}, guadagno ${e(port.gain)}.`)
-      for (const x of port.list.slice(0, 8))
-        out.push(`- ${x.holding.name}${x.holding.symbol ? ` (${x.holding.symbol})` : ''}, ${holdingKinds[x.holding.kind].label}: ${e(x.holding.currentValue)}, versati ${e(x.invested)}${x.holding.rate ? `, tasso ${x.holding.rate}%` : ''}`)
-    } else out.push('INVESTIMENTI: nessuno.')
-    if (int.list.length) out.push(`INTERESSI ATTESI IN UN ANNO: ${e(int.net)} netti su ${e(int.gross)} lordi.`)
-    return out.join('\n')
   },
   segnali(d) {
     const list = insights(d).filter((s) => s.tone === 'bad' || s.tone === 'warn').slice(0, 6)
@@ -189,8 +183,8 @@ export function relevantMemories(d: Data, question: string, limit = 8) {
 }
 
 /** il testo di sistema, dentro al budget: regole e nucleo sempre, poi calcoli, memorie e sezioni finché c'è spazio */
-export function buildSystem(d: Data, opts: { question: string; facts?: Fact[]; sections?: Section[]; invest?: boolean; budget: number; small?: boolean }) {
-  const rules = systemRules + (opts.invest ? investRules : '')
+export function buildSystem(d: Data, opts: { question: string; facts?: Fact[]; sections?: Section[]; budget: number; small?: boolean }) {
+  const rules = systemRules
   if (opts.small) return rules
   const parts = [`${rules}\n\n=== DATI DELL'UTENTE ===\n${coreContext(d)}`]
   const facts = fitFacts(opts.facts ?? [], Math.max(250, opts.budget - estimateTokens(parts[0])))
@@ -310,9 +304,40 @@ function debtFact(d: Data): Fact {
 function planFact(d: Data): Fact {
   const plan = moneyPlan(d)
   const steps = plan.steps.filter((s) => !s.done).slice(0, 4)
-  const lines = steps.map((s, i) => `${i + 1}. ${s.title}${s.until && s.months ? ` (fino ${atMonth(s.until)}, con ${e(s.monthly)} al mese)` : ''}. ${s.why}`)
-  if (plan.idle > 0) lines.push(`Sul conto ci sono ${e(plan.idle)} oltre un mese e mezzo di spese: possono andare subito sul primo passo.`)
-  return { title: 'la strada, in ordine di priorità', lines }
+  return { title: 'la strada, in ordine di priorità', lines: steps.map((s, i) => `${i + 1}. ${s.title}${s.until && s.months ? ` (fino ${atMonth(s.until)}, con ${e(s.monthly)} al mese)` : ''}. ${s.why}`) }
+}
+
+/** il mese in corso visto bene: quanto è entrato, quanto è uscito, cosa manca, dove stanno andando i soldi */
+function monthFact(d: Data): Fact {
+  const month = monthOf(today())
+  const f = monthFlow(d, month)
+  const name = (id: string) => d.categories.find((c) => c.id === id)?.name ?? 'senza categoria'
+  const prev = monthTotals(d, shiftMonth(month, -1))
+  const lines: string[] = []
+  if (f.income <= 0 && f.expense <= 0) return { title: monthLabel(month), lines: ['Nessun movimento e nessuna entrata nota: chiedile prima di dare cifre.'] }
+  lines.push(`Entrate ${e(f.income)}${f.estimated ? ' (stima, non ancora arrivate)' : ''}, uscite ${e(f.expense)}, cioè il ${pc(f.share)} delle entrate. Restano ${e(f.left)}.`)
+  lines.push(`Devono ancora uscire ${e(f.fixedToCome)} di spese fisse: al netto restano ${e(f.room)}, circa ${e(f.perDay)} al giorno per ${f.daysLeft} giorni.`)
+  lines.push(`A questo ritmo (${e(f.pace)} al giorno di spese normali) a fine mese le uscite arrivano a ${e(f.forecastExpense)} e restano circa ${e(f.forecastLeft)}.`)
+  const top = [...f.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  if (top.length) lines.push(`Dove sono andati: ${top.map(([id, v]) => `${name(id)} ${e(v)}${f.income > 0 ? ` (${pc(v / f.income)} delle entrate)` : ''}`).join(', ')}.`)
+  if (prev.count) lines.push(`${monthLabel(prev.month)}: entrate ${e(prev.income)}, uscite ${e(prev.expense)}.`)
+  return { title: `${monthLabel(month)}, giorno ${f.day} di ${f.days}`, lines }
+}
+
+/** i conti con gli amici, gruppo per gruppo */
+function groupFact(groups: GroupBrief[]): Fact {
+  if (!groups.length) return { title: 'gruppi', lines: ['Non è in nessun gruppo: si può crearne uno dalla sezione Gruppi.'] }
+  return {
+    title: 'i gruppi con gli amici',
+    lines: groups.map((g) => {
+      // il nome di chi scrive non serve: per l'AI è "l'utente"
+      const who = (x: string) => (x === 'Tu' ? "l'utente" : x)
+      const people = g.members.filter((m) => m.id !== g.me).map((m) => m.name).join(', ')
+      const owes = g.transfers.length ? g.transfers.map((t) => `${who(t.from)} deve ${e(t.amount)} a ${who(t.to)}`).join('; ') : 'tutti in pari'
+      const last = g.recent.slice(0, 3).map((x) => `${x.title} ${e(x.amount)}`).join(', ')
+      return `«${g.name}» (l'utente con ${people || 'nessun altro'}): spese totali ${e(g.total)}, la parte dell'utente ${e(g.myShare)}. ${owes}.${last ? ` Ultime spese: ${last}.` : ''}`
+    }),
+  }
 }
 
 function spendingFact(d: Data): Fact {
@@ -339,28 +364,19 @@ function goalsFact(d: Data): Fact {
   }
 }
 
-function investFact(d: Data): Fact {
-  const plan = moneyPlan(d)
-  const lines: string[] = []
-  const next = plan.next
-  if (next && next.kind !== 'investi') lines.push(`Prima di investire c'è un passo che viene prima: ${next.title}. ${next.why}`)
-  else lines.push(`Le basi sono a posto: si può investire ${e(Math.max(0, plan.room))} al mese.`)
-  if (plan.idle > 0) lines.push(`Sul conto ci sono ${e(plan.idle)} oltre un mese e mezzo di spese.`)
-  return { title: 'investire: viene prima o dopo il resto?', lines }
-}
-
 // ---------- capire la domanda ----------
 
-export type Intent = 'chiacchiera' | 'registra' | 'acquisto' | 'budget' | 'risparmio' | 'debiti' | 'investimenti' | 'spese' | 'obiettivi' | 'scenario' | 'stato' | 'generale'
+export type Intent = 'chiacchiera' | 'registra' | 'gruppi' | 'acquisto' | 'mese' | 'budget' | 'risparmio' | 'debiti' | 'spese' | 'obiettivi' | 'scenario' | 'stato' | 'generale'
 
 const patterns: [Exclude<Intent, 'chiacchiera' | 'generale'>, RegExp][] = [
   ['registra', /\bho (speso|pagato|comprato|preso|ricevuto|incassato|fatto benzina)\b|\bmi hanno (dato|pagato|bonificato)\b|\b(registra|segna|aggiungi)\b.*\d|\be arrivato lo stipendio\b|\bscontrino\b/],
+  ['gruppi', /\bgrupp[oi]\b|\bamici\b|\bmi dev(e|ono)\b|\bdevo a\b|\bchi deve\b|\bdivid(i|ila|ilo|iamo|ete|erla|erlo)\b|\bdivis[ao] (con|tra|fra)\b|\bspli(t|dd)|\bsaldare\b|\bpareggi|\bla mia parte\b/],
   ['acquisto', /\bposso (permettermi|permettermelo|comprare|prendere|acquistare)\b|\bposso spendere \d|\bme lo posso\b|\briesco a comprare\b|\b(mi )?conviene (comprare|prendere)\b|\bdovrei (comprare|prendere)\b|\bvale la pena\b|\bquando posso (comprare|prendere)\b/],
+  ['mese', /\bquanto mi resta\b|\bmi rimane\b|\bancora spendere\b|\bfine mese\b|\bcome (sta andando|va|e andato) (il|questo|il mio) mese\b|\bquesto mese\b|\bal giorno\b|\bentrate e uscite\b|\brispetto a (quanto|quello che) guadagno\b/],
   ['budget', /\bbudget\b|\bquanto (posso|dovrei|devo) spendere\b|\bcome (divido|dividere|gestire|gestisco)\b.*\b(stipendio|soldi|entrate)\b|\b50.?30.?20\b|\bquanto spendere\b/],
   ['risparmio', /\brisparmi|\btagli|\bdove spendo\b|\bspendo troppo\b|\bmett(ere|endo|o) (da parte|via)\b|\babbonament/],
   ['debiti', /\bdebit|\bprestit|\bmutuo\b|\brata\b|\brate\b|\bfinanziament|\bestingu|\banticipa|\bfiduciari|\bcarta di credito\b/],
-  ['investimenti', /\binvest|\betf\b|\bpac\b|\bazion|\bbtp\b|\bbot\b|\bsoldi fermi\b|\bconto deposito\b|\bcrypto\b|\bbitcoin\b|\bborsa\b|\brendiment|\bpensione\b|\binteressi\b/],
-  ['spese', /\bquanto (ho speso|spendo|spendero)\b|\bdove (ho speso|va(nno)?)\b|\bultim[oi] mes|\bquesto mese\b|\bmese scorso\b|\bspese di\b|\bcome e andato\b/],
+  ['spese', /\bquanto (ho speso|spendo|spendero)\b|\bdove (ho speso|spendo|va(nno)?)\b|\bultim[oi] mes|\bmese scorso\b|\bspese di\b|\bcome e andato\b/],
   ['obiettivi', /\bobiettiv|\bsalvadanai|\bquando (arrivo|riesco|ce la faccio)\b|\bmettere via per\b|\bfondo emergenza\b/],
   ['scenario', /\bse (guadagnassi|guadagno|taglio|tagliassi|aumento|aumentano|cambio|cambiassi|risparmio|risparmiassi|lascio|perdo|mettessi|metto|prendo|smetto|tolgo)\b|\bcosa succede se\b|\be se\b/],
   ['stato', /\bcome (sto|vado|sono mess|me la cavo|sta andando)\b|\bcheck.?up\b|\bsituazione\b|\bcosa (devo|dovrei|mi consigli)\b|\bda dove (inizio|comincio|parto)\b|\bprossim[ao] (passo|mossa)\b|\bconsigl/],
@@ -369,13 +385,14 @@ const patterns: [Exclude<Intent, 'chiacchiera' | 'generale'>, RegExp][] = [
 const smallTalk = /^(ciao|salve|buongiorno|buonasera|grazie|ok|perfetto|va bene|chi sei|come stai|cosa sai fare|che sai fare)\b[^0-9]{0,30}$/
 
 const followUpsByIntent: Record<Intent, string[]> = {
-  chiacchiera: ['Come sono messo con i soldi?', 'Qual è la mia prossima mossa?'],
-  registra: ['Quanto ho speso questo mese?'],
+  chiacchiera: ['Come sta andando questo mese?', 'Qual è la mia prossima mossa?'],
+  registra: ['Quanto mi resta questo mese?'],
+  gruppi: ['Chi mi deve dei soldi?', 'Quanto ho speso con i gruppi questo mese?'],
   acquisto: ['Come ci arrivo senza danni?', 'E se lo prendo a rate?'],
+  mese: ['Dove sto spendendo di più?', 'Cosa taglio per arrivare a fine mese?'],
   budget: ['Dove posso tagliare?', 'Imposta questo budget'],
   risparmio: ['Se taglio queste voci, quando finisco il fondo emergenza?', 'Quale taglio pesa di più in un anno?'],
-  debiti: ['Se aggiungo 50 € alla rata cosa cambia?', 'Meglio chiudere il debito o investire?'],
-  investimenti: ['Simula 100 € al mese per 20 anni', 'Quanto tenere sul conto?'],
+  debiti: ['Se aggiungo 50 € alla rata cosa cambia?', 'Quale debito chiudo per primo?'],
   spese: ['Dove posso tagliare?', 'È tanto rispetto a quello che guadagno?'],
   obiettivi: ['Come ci arrivo prima?', 'Quanto devo mettere via al mese?'],
   scenario: ['E se fosse il doppio?', 'Qual è la mia prossima mossa?'],
@@ -389,7 +406,6 @@ export interface Route {
   sections: Section[]
   tools: string[]
   followUps: string[]
-  invest: boolean
   /** chiacchiera: basta il minimo */
   small: boolean
   /** verdetto già calcolato per un acquisto scritto nella domanda */
@@ -400,12 +416,16 @@ export interface Route {
  * Decide cosa serve a questa domanda. L'idea: se so già che calcolo serve lo faccio prima e lo metto davanti
  * all'AI, così risponde con una sola richiesta e non può saltarlo o sbagliarlo. Gli strumenti restano per il resto.
  */
-export function routeQuestion(d: Data, question: string, opts: { hasImage?: boolean } = {}): Route {
+export function routeQuestion(d: Data, question: string, opts: { hasImage?: boolean; groups?: GroupBrief[] } = {}): Route {
   const q = normText(question)
+  const groups = opts.groups ?? []
   if (!opts.hasImage && smallTalk.test(q))
-    return { intents: ['chiacchiera'], facts: [], sections: [], tools: [], followUps: followUpsByIntent.chiacchiera, invest: false, small: true }
+    return { intents: ['chiacchiera'], facts: [], sections: [], tools: [], followUps: followUpsByIntent.chiacchiera, small: true }
 
   const intents: Intent[] = patterns.filter(([, re]) => re.test(q)).map(([name]) => name)
+  // il nome di un amico di un gruppo basta: "Marco mi ha dato 20 euro"
+  const words = new Set(q.split(/[^a-z0-9]+/))
+  if (!intents.includes('gruppi') && groups.some((g) => g.members.some((m) => m.id !== g.me && m.name.length >= 3 && words.has(normText(m.name))))) intents.push('gruppi')
   if (opts.hasImage && !intents.includes('registra')) intents.unshift('registra')
   if (!intents.length) intents.push('generale')
   const has = (i: Intent) => intents.includes(i)
@@ -416,6 +436,15 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
   let decision: AffordResult | undefined
 
   if (has('registra')) tools.add('aggiungi_movimento').add('cerca_movimenti')
+  if (has('gruppi')) {
+    facts.push(groupFact(groups))
+    tools.add('calcola')
+    if (groups.length) {
+      tools.add('aggiungi_spesa_gruppo').add('segna_pagamento_gruppo')
+      // la spesa di un gruppo diventa da sola un movimento: con tutti e due gli strumenti finirebbe registrata due volte
+      tools.delete('aggiungi_movimento')
+    }
+  }
   if (has('acquisto')) {
     const purchase = parsePurchase(question)
     if (purchase) {
@@ -424,6 +453,10 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
     } else tools.add('valuta_spesa')
     tools.add('calcola').add('scenario')
     sections.add('decisioni').add('scadenze')
+  }
+  if (has('mese')) {
+    facts.push(monthFact(d))
+    tools.add('cerca_movimenti').add('riepilogo_mese').add('calcola')
   }
   if (has('budget')) {
     facts.push(budgetFact(d))
@@ -438,11 +471,6 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
     facts.push(debtFact(d))
     tools.add('piano_debiti').add('calcola').add('scenario')
   }
-  if (has('investimenti')) {
-    facts.push(investFact(d))
-    tools.add('simula').add('quotazione').add('calcola')
-    sections.add('investimenti')
-  }
   if (has('spese')) {
     facts.push(spendingFact(d))
     tools.add('cerca_movimenti').add('riepilogo_mese').add('calcola')
@@ -450,19 +478,19 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
   if (has('obiettivi')) {
     facts.push(goalsFact(d))
     tools.add('crea_salvadanaio').add('scenario').add('calcola')
-    sections.add('conti')
+    sections.add('salvadanai')
   }
   if (has('scenario')) {
     facts.push(planFact(d))
     tools.add('scenario').add('calcola').add('valuta_spesa')
   }
   if (has('stato')) {
-    facts.push(planFact(d))
+    facts.push(monthFact(d), planFact(d))
     tools.add('calcola').add('riepilogo_mese')
     sections.add('segnali').add('storico')
   }
   if (has('generale')) {
-    for (const t of ['cerca_movimenti', 'riepilogo_mese', 'valuta_spesa', 'proponi_budget', 'scenario', 'simula', 'quotazione', 'calcola', 'aggiungi_movimento']) tools.add(t)
+    for (const t of ['cerca_movimenti', 'riepilogo_mese', 'valuta_spesa', 'proponi_budget', 'scenario', 'calcola', 'aggiungi_movimento']) tools.add(t)
     sections.add('segnali')
   }
 
@@ -473,7 +501,6 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
     sections: [...sections],
     tools: [...tools],
     followUps: followUpsByIntent[intents[0]].slice(0, 2),
-    invest: has('investimenti'),
     small: false,
     decision,
   }
@@ -481,5 +508,5 @@ export function routeQuestion(d: Data, question: string, opts: { hasImage?: bool
 
 /** per il check-up e i commenti: il quadro generale, quando non c'è una domanda precisa */
 export function overviewFacts(d: Data): Fact[] {
-  return [planFact(d), savingFact(d)]
+  return [monthFact(d), planFact(d), savingFact(d)]
 }

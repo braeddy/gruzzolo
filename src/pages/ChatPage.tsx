@@ -10,18 +10,19 @@ import { AppIcon } from '../components/Logo'
 import { ButtonLink } from '../components/ui'
 import { providers, shrinkImage } from '../lib/ai'
 import { askAssistant } from '../lib/assistant'
-import { db, newId, nowIso, type ChatCard, type ChatMessage } from '../lib/db'
+import { db, newId, nowIso, type ChatCard, type ChatMessage, type GroupRecord } from '../lib/db'
+import { saveRecords } from '../lib/groups'
 import { eur } from '../lib/money'
 import { deleteTransaction } from '../lib/ops'
 import { useData } from '../lib/useData'
 
 const suggestions = [
+  'Come sta andando questo mese?',
+  'Quanto posso ancora spendere?',
+  'Dove spendo di più rispetto a quanto guadagno?',
   'Posso permettermi un iPhone da 1.000 €?',
-  'Dove spendo di più questo mese?',
   'Come posso risparmiare 200 € al mese?',
-  'Simula un PAC da 150 € al mese per 20 anni',
-  'Ho 5.000 € fermi sul conto: cosa ne faccio?',
-  'Quando posso comprare un’auto da 15.000 €?',
+  'Chi mi deve dei soldi nei gruppi?',
 ]
 
 // Chat con il consulente: le risposte possono contenere schede (movimento registrato, verdetto, memoria)
@@ -137,7 +138,7 @@ export function ChatPage() {
                 <AppIcon className="size-20" />
                 <h2 className="mt-3 text-xl font-bold">Ciao{data.settings.profile.name ? ` ${data.settings.profile.name}` : ''}! 👋</h2>
                 <p className="mt-1 max-w-xs text-sm text-muted">
-                  Conosco i tuoi conti, le spese, gli obiettivi e le scadenze. Chiedimi qualsiasi cosa, oppure raccontami una spesa e la registro io.
+                  Conosco le tue entrate, le spese del mese, gli obiettivi e i conti con gli amici. Chiedimi quello che vuoi, oppure raccontami una spesa e la registro io, anche se è da dividere con un gruppo.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   {suggestions.map((s) => (
@@ -207,7 +208,7 @@ export function ChatPage() {
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     aria-label="Allega foto di uno scontrino"
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white active:bg-brand-strong"
+                    className="grid size-9 shrink-0 place-items-center rounded-full bg-fill text-ink active:bg-fill-strong"
                   >
                     <Camera className="size-5" />
                   </button>
@@ -311,12 +312,40 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
   if (card.type === 'memoria')
     return (
       <div className="flex gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
-        <Brain className="size-4 shrink-0 text-brand" aria-hidden="true" />
+        <Brain className="size-4 shrink-0 text-brand-ink" aria-hidden="true" />
         <span>
           <span className="font-semibold">Me lo ricorderò:</span> {card.text}
         </span>
       </div>
     )
+  if (card.type === 'gruppo') {
+    async function undo() {
+      const c = card as Extract<ChatCard, { type: 'gruppo' }>
+      const row = await db.groupRecords.get([c.groupId, c.recordId])
+      const record = row?.data as GroupRecord | undefined
+      if (record?.type === 'expense' || record?.type === 'payment') {
+        const { at: _at, by: _by, ...draft } = record
+        await saveRecords(c.groupId, [{ ...draft, deleted: true }])
+      }
+      const msg = await db.chat.get(messageId)
+      if (!msg?.cards) return
+      await db.chat.update(messageId, { cards: msg.cards.map((x, i) => (i === index && x.type === 'gruppo' ? { ...x, undone: true } : x)) })
+    }
+    return (
+      <div className="flex items-center gap-2 rounded-2xl border border-line bg-friends-soft p-3 text-sm">
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{card.undone ? '↩︎ Annullato' : '✓ Segnato nel gruppo'}</span>
+          <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
+        </span>
+        {!card.undone && (
+          <button type="button" onClick={undo} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 font-semibold">
+            <Undo2 className="size-4" aria-hidden="true" />
+            Annulla
+          </button>
+        )}
+      </div>
+    )
+  }
   if (card.type === 'movimento') {
     async function undo() {
       await deleteTransaction((card as Extract<ChatCard, { type: 'movimento' }>).transactionId)
@@ -332,7 +361,7 @@ function CardView({ card, messageId, index }: { card: ChatCard; messageId: strin
           <span className={`block truncate ${card.undone ? 'text-muted line-through' : ''}`}>{card.label}</span>
         </span>
         {!card.undone && (
-          <button type="button" onClick={undo} className="flex shrink-0 items-center gap-1 rounded-full bg-fill px-3 py-1.5 font-semibold active:bg-fill-strong">
+          <button type="button" onClick={undo} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-fill px-3 py-1.5 font-semibold active:bg-fill-strong">
             <Undo2 className="size-4" aria-hidden="true" />
             Annulla
           </button>

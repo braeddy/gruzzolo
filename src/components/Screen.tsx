@@ -41,7 +41,7 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
             </>
           ) : (
             <div className="min-w-0 flex-1 px-2 pt-2 pb-1 lg:px-0 lg:pt-6">
-              <h1 className="truncate text-[1.75rem] leading-tight font-bold tracking-tight">{title}</h1>
+              <h1 className="truncate text-[1.875rem] leading-tight font-extrabold tracking-tight">{title}</h1>
               {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
             </div>
           )}

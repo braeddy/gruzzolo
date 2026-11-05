@@ -1,11 +1,9 @@
 // Il piccolo server di Gruzzolo (Cloudflare Workers, piano gratuito).
-// Fa solo tre cose, tutto il resto dell'app gira sul telefono:
+// Fa solo due cose, tutto il resto dell'app gira sul telefono:
 //  1. /api/sync   custodisce una copia CIFRATA dei dati per vederli da più dispositivi.
 //                 Il server non può leggerla: la chiave è nel codice di sincronizzazione, che resta sui dispositivi.
 //  2. /api/group  spese condivise dei gruppi, un record cifrato per ogni spesa/pagamento/persona.
 //                 Anche qui la chiave è nel codice del gruppo, che conoscono solo i membri.
-//  3. /api/quote, /api/history, /api/search   prezzi di ETF, azioni, crypto... presi da Yahoo Finance
-//                 (gratis, di solito con 15 minuti di ritardo). Il telefono non può chiamarlo direttamente.
 
 interface D1Result<T> {
   results: T[]
@@ -24,10 +22,6 @@ interface Env {
   DB: D1Database
   ASSETS: { fetch(req: Request): Promise<Response> }
 }
-interface Ctx {
-  waitUntil(p: Promise<unknown>): void
-}
-declare const caches: { default: { match(req: Request): Promise<Response | undefined>; put(req: Request, res: Response): Promise<void> } }
 
 const MAX_DATA = 1_900_000
 
@@ -144,119 +138,13 @@ async function group(req: Request, env: Env, id: string, url: URL) {
   return json({ error: 'method' }, 405)
 }
 
-// ---------- prezzi ----------
-
-const yahoo = 'https://query1.finance.yahoo.com'
-const ua = { 'User-Agent': 'Mozilla/5.0 (compatible; Gruzzolo/1.0)' }
-
-/** chiede a Yahoo e tiene la risposta in cache per qualche secondo, così non lo tempestiamo di richieste */
-async function cached(url: string, seconds: number, ctx: Ctx) {
-  const key = new Request(url)
-  const hit = await caches.default.match(key)
-  if (hit) return hit.json()
-  const res = await fetch(url, { headers: ua })
-  if (!res.ok) return null
-  const body = await res.json()
-  ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(body), { headers: { 'Cache-Control': `max-age=${seconds}` } })))
-  return body
-}
-
-interface ChartMeta {
-  symbol: string
-  currency?: string
-  longName?: string
-  shortName?: string
-  instrumentType?: string
-  fullExchangeName?: string
-  regularMarketPrice?: number
-  regularMarketTime?: number
-  chartPreviousClose?: number
-  previousClose?: number
-  regularMarketChangePercent?: number
-}
-interface ChartResponse {
-  chart?: { result?: { meta: ChartMeta; timestamp?: number[]; indicators?: { quote?: { close?: (number | null)[] }[] } }[] }
-}
-
-async function meta(symbol: string, ctx: Ctx) {
-  const body = (await cached(`${yahoo}/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, 60, ctx)) as ChartResponse | null
-  return body?.chart?.result?.[0]?.meta ?? null
-}
-
-/** quanti euro vale 1 unità della valuta (le sterline di Londra arrivano in pence: GBp) */
-async function eurRate(currency: string | undefined, ctx: Ctx) {
-  if (!currency || currency === 'EUR') return 1
-  const pence = currency === 'GBp' || currency === 'GBX'
-  const cur = pence ? 'GBP' : currency.toUpperCase()
-  const m = await meta(`EUR${cur}=X`, ctx)
-  if (!m?.regularMarketPrice) return null
-  return (pence ? 0.01 : 1) / m.regularMarketPrice
-}
-
-async function quote(symbol: string, ctx: Ctx) {
-  const m = await meta(symbol, ctx)
-  if (!m || typeof m.regularMarketPrice !== 'number') return { symbol, error: 'not_found' }
-  const prev = m.chartPreviousClose ?? m.previousClose
-  const changePct = typeof m.regularMarketChangePercent === 'number' ? m.regularMarketChangePercent / 100 : prev ? m.regularMarketPrice / prev - 1 : 0
-  return {
-    symbol: m.symbol,
-    name: m.longName ?? m.shortName ?? m.symbol,
-    type: m.instrumentType ?? '',
-    exchange: m.fullExchangeName ?? '',
-    currency: m.currency ?? '',
-    price: m.regularMarketPrice,
-    changePct,
-    time: m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString() : null,
-    eurRate: await eurRate(m.currency, ctx),
-  }
-}
-
-const ranges: Record<string, { range: string; interval: string; ttl: number }> = {
-  '1g': { range: '1d', interval: '5m', ttl: 120 },
-  '1m': { range: '1mo', interval: '1d', ttl: 1800 },
-  '6m': { range: '6mo', interval: '1d', ttl: 3600 },
-  '1a': { range: '1y', interval: '1d', ttl: 3600 },
-  '5a': { range: '5y', interval: '1wk', ttl: 21600 },
-}
-
-async function history(symbol: string, r: string, ctx: Ctx) {
-  const opt = ranges[r] ?? ranges['1a']
-  const body = (await cached(`${yahoo}/v8/finance/chart/${encodeURIComponent(symbol)}?range=${opt.range}&interval=${opt.interval}`, opt.ttl, ctx)) as ChartResponse | null
-  const res = body?.chart?.result?.[0]
-  if (!res) return { symbol, points: [] }
-  const close = res.indicators?.quote?.[0]?.close ?? []
-  const points = (res.timestamp ?? [])
-    .map((t, i) => ({ t: t * 1000, c: close[i] }))
-    .filter((p): p is { t: number; c: number } => typeof p.c === 'number')
-  return { symbol, currency: res.meta.currency ?? '', points }
-}
-
-const kinds = new Set(['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', 'INDEX', 'CURRENCY', 'FUTURE'])
-
-async function search(q: string, ctx: Ctx) {
-  const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0&listsCount=0`
-  const body = (await cached(url, 3600, ctx)) as { quotes?: { symbol: string; shortname?: string; longname?: string; exchDisp?: string; quoteType?: string }[] } | null
-  return (body?.quotes ?? [])
-    .filter((x) => x.symbol && kinds.has(x.quoteType ?? ''))
-    .map((x) => ({ symbol: x.symbol, name: x.longname ?? x.shortname ?? x.symbol, exchange: x.exchDisp ?? '', type: x.quoteType ?? '' }))
-}
-
 export default {
-  async fetch(req: Request, env: Env, ctx: Ctx) {
+  async fetch(req: Request, env: Env) {
     const url = new URL(req.url)
     const path = url.pathname
     try {
       if (path.startsWith('/api/sync/')) return await sync(req, env, path.slice('/api/sync/'.length))
       if (path.startsWith('/api/group/')) return await group(req, env, path.slice('/api/group/'.length), url)
-      if (path === '/api/quote') {
-        const symbols = (url.searchParams.get('s') ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40)
-        return json({ quotes: await Promise.all(symbols.map((s) => quote(s, ctx))) })
-      }
-      if (path === '/api/history') return json(await history(url.searchParams.get('s') ?? '', url.searchParams.get('r') ?? '1a', ctx))
-      if (path === '/api/search') {
-        const q = (url.searchParams.get('q') ?? '').trim()
-        return json({ results: q ? await search(q, ctx) : [] })
-      }
       if (path.startsWith('/api/')) return json({ error: 'not_found' }, 404)
     } catch (e) {
       return json({ error: 'server', message: (e as Error).message }, 500)

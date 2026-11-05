@@ -40,7 +40,7 @@ export function SyncPage() {
 
   return (
     <Screen title="Sincronizzazione" back="/impostazioni">
-      <div className="mb-4 flex items-center justify-center gap-3 py-2 text-brand" aria-hidden="true">
+      <div className="mb-4 flex items-center justify-center gap-3 py-2 text-brand-ink" aria-hidden="true">
         <Smartphone className="size-9" />
         <RefreshCw className="size-5 text-muted" />
         <Laptop className="size-10" />

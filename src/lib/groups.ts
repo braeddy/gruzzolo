@@ -12,6 +12,7 @@ import {
   type GroupRecord,
   type GroupRecordRow,
   type GroupRow,
+  type SplitMode,
   type Transaction,
 } from './db'
 import { decryptJson, deriveKeys, encryptJson, newCode, normalizeCode, type Keys } from './crypto'
@@ -44,6 +45,22 @@ export const groupCategories: Record<GroupCategory, { label: string; emoji: stri
 
 export const groupEmojis = ['🏠', '🏖️', '🍕', '✈️', '🎉', '👨‍👩‍👧', '⚽', '💼', '🎓', '🚗']
 
+const categoryWords: [RegExp, GroupCategory][] = [
+  [/supermerc|spesa|conad|coop|esselunga|lidl|carrefour|eurospin|aldi|alimentari/, 'spesa'],
+  [/pizza|ristorante|sushi|cena|pranzo|kebab|burger|trattoria|osteria|aperitivo|spritz|bar\b|caff[eè]|colazione|birra/, 'ristoranti'],
+  [/affitto|condominio|mobili|ikea|pulizie|casa/, 'casa'],
+  [/luce|gas|bolletta|acqua|internet|wifi|fibra|tari/, 'bollette'],
+  [/benzina|diesel|autostrada|treno|bus|metro|taxi|uber|parcheggio|noleggio|traghetto/, 'trasporti'],
+  [/volo|hotel|airbnb|vacanza|viaggio|booking|ostello|campeggio/, 'viaggi'],
+  [/cinema|concerto|discoteca|serata|teatro|museo|regalo|festa|biglietti/, 'svago'],
+]
+
+/** dal titolo di una spesa indovina il tipo: se non è sicuro non dice niente */
+export function guessGroupCategory(title: string): GroupCategory | null {
+  const t = title.toLowerCase()
+  return categoryWords.find(([re]) => re.test(t))?.[1] ?? null
+}
+
 const prefixOf = (groupId: string) => `g-${groupId.slice(0, 12)}-`
 export const groupAccountId = (groupId: string) => `grp-${groupId.slice(0, 16)}`
 const recIdOf = (r: GroupRecord) => (r.type === 'info' ? 'info' : r.id)
@@ -61,17 +78,38 @@ export interface Transfer {
   amount: number
 }
 
+export interface MemberStat {
+  id: string
+  name: string
+  /** quanto ha tirato fuori lui per le spese del gruppo */
+  paid: number
+  /** quanto gli toccava davvero */
+  share: number
+  /** quanto gli devono (+) o deve (−), contando anche i soldi già restituiti */
+  balance: number
+}
+
 export interface GroupState {
   info: GroupInfo
+  /** le persone che si possono scegliere (senza quelle tolte dal gruppo) */
   members: GroupMember[]
+  /** tutte, anche quelle tolte */
+  allMembers: GroupMember[]
   /** nome di ogni persona (anche se il record non è ancora arrivato) */
   name: (id: string) => string
+  /** il nome vero, anche per te (name scrive "Tu") */
+  fullName: (id: string) => string
   expenses: GroupExpense[]
   payments: GroupPayment[]
   balances: Map<string, number>
   transfers: Transfer[]
   myBalance: number
+  /** tutto quello che il gruppo ha speso */
   total: number
+  /** la tua parte di tutte le spese */
+  myShare: number
+  /** persona per persona: quanto ha pagato, quanto le toccava, a che punto è */
+  stats: MemberStat[]
   lastActivity: number
 }
 
@@ -91,10 +129,16 @@ export function groupState(records: GroupRecord[], me: string): GroupState {
   members.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name))
   const names = new Map(members.map((m) => [m.id, m.name]))
   const balances = new Map<string, number>(members.map((m) => [m.id, 0]))
+  const paid = new Map<string, number>()
+  const owed = new Map<string, number>()
   const add = (id: string, v: number) => balances.set(id, (balances.get(id) ?? 0) + v)
   for (const e of expenses) {
     add(e.paidBy, e.amount)
-    for (const [id, share] of Object.entries(e.shares)) add(id, -share)
+    paid.set(e.paidBy, (paid.get(e.paidBy) ?? 0) + e.amount)
+    for (const [id, share] of Object.entries(e.shares)) {
+      add(id, -share)
+      owed.set(id, (owed.get(id) ?? 0) + share)
+    }
   }
   // chi dà soldi a un altro riduce il suo debito (o aumenta il suo credito)
   for (const p of payments) {
@@ -104,16 +148,25 @@ export function groupState(records: GroupRecord[], me: string): GroupState {
   const newest = (a: { date: string; at: number }, b: { date: string; at: number }) => b.date.localeCompare(a.date) || b.at - a.at
   expenses.sort(newest)
   payments.sort(newest)
+  const active = members.filter((m) => !m.left)
+  const fullName = (id: string) => names.get(id) ?? 'Qualcuno'
   return {
     info,
-    members,
-    name: (id) => (id === me ? 'Tu' : (names.get(id) ?? 'Qualcuno')),
+    members: active,
+    allMembers: members,
+    name: (id) => (id === me ? 'Tu' : fullName(id)),
+    fullName,
     expenses,
     payments,
     balances,
     transfers: settle(balances),
     myBalance: balances.get(me) ?? 0,
     total: expenses.reduce((s, e) => s + e.amount, 0),
+    myShare: owed.get(me) ?? 0,
+    stats: members
+      // chi è stato tolto dal gruppo resta in elenco solo se c'è ancora qualcosa da sistemare
+      .filter((m) => !m.left || (balances.get(m.id) ?? 0) !== 0)
+      .map((m) => ({ id: m.id, name: m.name, paid: paid.get(m.id) ?? 0, share: owed.get(m.id) ?? 0, balance: balances.get(m.id) ?? 0 })),
     lastActivity,
   }
 }
@@ -149,6 +202,57 @@ export function splitEqually(amount: number, ids: string[]): Record<string, numb
     if (rest > 0) rest--
   }
   return out
+}
+
+/** divide in proporzione (percentuali o quote): i centesimi che avanzano vanno a chi ha perso di più arrotondando, così il totale torna sempre */
+export function splitByWeights(amount: number, weights: Record<string, number>): Record<string, number> {
+  const ids = Object.keys(weights).filter((id) => weights[id] > 0)
+  const total = ids.reduce((s, id) => s + weights[id], 0)
+  const out: Record<string, number> = {}
+  if (!ids.length || total <= 0) return out
+  const exact = ids.map((id) => ({ id, value: (amount * weights[id]) / total }))
+  for (const x of exact) out[x.id] = Math.floor(x.value)
+  let rest = amount - ids.reduce((s, id) => s + out[id], 0)
+  for (const x of [...exact].sort((a, b) => b.value - Math.floor(b.value) - (a.value - Math.floor(a.value)))) {
+    if (rest <= 0) break
+    out[x.id]++
+    rest--
+  }
+  return out
+}
+
+export interface SplitResult {
+  shares: Record<string, number>
+  /** cosa non torna, detto in italiano (null se è tutto a posto) */
+  problem: string | null
+}
+
+const euro = (c: number) => `${(c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+
+/**
+ * Da quello che l'utente ha scritto a quanto tocca a ciascuno.
+ * values: con "cifre" i centesimi di ognuno, con "percentuali" i punti percentuali, con "quote" il numero di quote.
+ */
+export function computeSplit(amount: number, mode: SplitMode, ids: string[], values: Record<string, number>): SplitResult {
+  if (!ids.length) return { shares: {}, problem: 'Scegli tra chi va divisa la spesa.' }
+  if (mode === 'uguale') return { shares: splitEqually(amount, ids), problem: null }
+  const picked = Object.fromEntries(ids.map((id) => [id, Math.max(0, values[id] ?? 0)]))
+  const total = ids.reduce((s, id) => s + picked[id], 0)
+  if (mode === 'cifre') {
+    if (total < amount) return { shares: picked, problem: `Mancano ${euro(amount - total)}: le cifre devono fare in tutto ${euro(amount)}.` }
+    if (total > amount) return { shares: picked, problem: `Le cifre superano il totale di ${euro(total - amount)}.` }
+    return { shares: picked, problem: null }
+  }
+  if (mode === 'percentuali') {
+    const left = Math.round((100 - total) * 100) / 100
+    if (Math.abs(left) >= 0.01) {
+      const text = Math.abs(left).toLocaleString('it-IT', { maximumFractionDigits: 2 })
+      return { shares: splitByWeights(amount, picked), problem: left > 0 ? `Manca il ${text}%: le percentuali devono fare 100.` : `Le percentuali superano 100 del ${text}%.` }
+    }
+    return { shares: splitByWeights(amount, picked), problem: null }
+  }
+  if (total <= 0) return { shares: {}, problem: 'Dai almeno una quota a qualcuno.' }
+  return { shares: splitByWeights(amount, picked), problem: null }
 }
 
 // ---------- stato della connessione (pallino "in tempo reale") ----------
@@ -592,6 +696,49 @@ async function cleanupOrphans() {
   await db.groupRecords.filter((r) => !ids.has(r.groupId)).delete()
 }
 
+// ---------- per il consulente ----------
+
+/** un gruppo riassunto per l'AI: solo nomi e cifre, mai il codice segreto */
+export interface GroupBrief {
+  id: string
+  name: string
+  emoji: string
+  me: string
+  members: { id: string; name: string }[]
+  myBalance: number
+  total: number
+  myShare: number
+  /** chi deve a chi, già con i nomi */
+  transfers: { from: string; to: string; amount: number; mine: boolean }[]
+  /** le ultime spese */
+  recent: { title: string; amount: number; paidBy: string; myShare: number; date: string }[]
+}
+
+export function briefOf(id: string, state: GroupState, me: string): GroupBrief {
+  return {
+    id,
+    name: state.info.name,
+    emoji: state.info.emoji,
+    me,
+    members: state.members.map((m) => ({ id: m.id, name: m.name })),
+    myBalance: state.myBalance,
+    total: state.total,
+    myShare: state.myShare,
+    transfers: state.transfers.map((t) => ({ from: state.name(t.from), to: state.name(t.to), amount: t.amount, mine: t.from === me || t.to === me })),
+    recent: state.expenses.slice(0, 5).map((e) => ({ title: e.title, amount: e.amount, paidBy: state.name(e.paidBy), myShare: e.shares[me] ?? 0, date: e.date })),
+  }
+}
+
+export async function groupBriefs(): Promise<GroupBrief[]> {
+  const groups = await db.groups.toArray()
+  return Promise.all(
+    groups.map(async (g) => {
+      const rows = await db.groupRecords.where('groupId').equals(g.id).toArray()
+      return briefOf(g.id, groupState(rows.map((r) => r.data), g.memberId), g.memberId)
+    }),
+  )
+}
+
 // ---------- per le pagine ----------
 
 export interface GroupView {
@@ -635,11 +782,21 @@ export function useGroup(id: string | undefined) {
   }, [id])
 }
 
+/** l'indirizzo che porta dritto nel gruppo: il codice sta dopo il #, quindi non arriva nemmeno al server */
+export function inviteLink(formatted: string) {
+  return `${location.origin}/gruppi/entra#${formatted}`
+}
+
 /** testo pronto da mandare su WhatsApp per invitare qualcuno */
 export function inviteText(g: Pick<GroupRow, 'code' | 'name' | 'emoji'>, formatted: string) {
   return `Ti invito nel gruppo «${g.emoji} ${g.name}» su Gruzzolo, per dividere le spese.
 
-1. Apri Gruzzolo: ${location.origin}
-2. Vai su Gruppi → «Ho un codice»
-3. Scrivi il codice: ${formatted}`
+Entra da qui: ${inviteLink(formatted)}
+
+Se hai già Gruzzolo installato sul telefono, aprilo, vai su Gruppi → «Ho un codice» e scrivi: ${formatted}`
+}
+
+/** testo pronto per ricordare a qualcuno che ti deve dei soldi */
+export function reminderText(who: string, amount: number, g: Pick<GroupRow, 'name' | 'emoji'>) {
+  return `Ciao ${who}! Nel gruppo «${g.emoji} ${g.name}» su Gruzzolo mi devi ${euro(amount)}. Quando riesci me li passi? Grazie!`
 }

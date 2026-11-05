@@ -1,13 +1,13 @@
 import type { ToolDef } from './ai'
-import { db, newId, nowIso, setSetting, type ChatCard, type TxKind } from './db'
-import { today } from './dates'
-import { affordability, monthTotals, simulate, type AffordInput, type AffordResult, type Data, type Need } from './finance'
+import { db, newId, nowIso, setSetting, type ChatCard, type GroupCategory, type TxKind } from './db'
+import { monthOf, today } from './dates'
+import { affordability, loadData, monthFlow, type AffordInput, type AffordResult, type Data, type Need } from './finance'
 import { accountKinds, verdicts } from './labels'
 import { createAccount, saveTransaction } from './ops'
 import { proposeBudgets } from './budgetPlan'
 import { calculate, debtPlan, savingOpportunities, scenario } from './advisor'
-import { fetchQuotes, formatPrice, priceEur, searchSymbols, typeLabels } from './markets'
 import { normText, parseAmount } from './aiContext'
+import { guessGroupCategory, saveRecords, splitEqually, type GroupBrief } from './groups'
 
 // Gli strumenti dell'AI: tutti i conti li fa l'app, l'AI li chiede. Descrizioni brevi perché vanno mandate a ogni richiesta.
 
@@ -28,9 +28,9 @@ const allTools: ToolDef[] = [
     al: str('AAAA-MM-GG'),
     categoria: str('nome anche parziale'),
     testo: str('parola nella nota'),
-    tipo: { type: 'string', enum: ['uscita', 'entrata', 'trasferimento', 'investimento', 'disinvestimento'] },
+    tipo: { type: 'string', enum: ['uscita', 'entrata', 'trasferimento'] },
   }),
-  def('riepilogo_mese', 'Entrate, spese e spese per categoria di un mese.', { mese: str('AAAA-MM') }, ['mese']),
+  def('riepilogo_mese', 'Di un mese: entrate, uscite, quanto resta e spese per categoria.', { mese: str('AAAA-MM') }, ['mese']),
   def('valuta_spesa', 'Verdetto dell’app su un acquisto. Sempre per "posso permettermi X?".', { cosa: str('cosa'), prezzo: num('euro'), rate: num('numero di rate, 1 se subito'), necessita: { type: 'string', enum: ['necessario', 'utile', 'desiderio'] } }, ['cosa', 'prezzo']),
   def('proponi_budget', 'Budget mensile consigliato, partendo dalle entrate.'),
   def('dove_risparmiare', 'Le voci dove conviene tagliare, in ordine di quanto valgono.'),
@@ -40,9 +40,14 @@ const allTools: ToolDef[] = [
     { entrate_in_piu: num('al mese'), spese_in_meno: num('al mese'), spese_in_piu: num('al mese'), entrata_una_tantum: num('una volta'), spesa_una_tantum: num('una volta') },
   ),
   def('piano_debiti', 'I debiti dal più caro e quanto si risparmia aggiungendo una cifra alla rata.', { extra_mensile: num('euro al mese in più') }),
-  def('simula', 'Crescita di un investimento o PAC con interesse composto, tasse e inflazione.', { capitale_iniziale: num('euro'), versamento_mensile: num('euro'), anni: num('anni'), rendimento_annuo: num('% lorda, es. 5'), tasse: num('% plusvalenze: 26, o 12.5 titoli di Stato') }, ['versamento_mensile', 'anni', 'rendimento_annuo']),
-  def('quotazione', 'Prezzo attuale di ETF, azione, crypto, indice o cambio.', { cerca: str('codice o nome') }, ['cerca']),
   def('aggiungi_movimento', 'Registra una spesa o entrata GIÀ fatta che l’utente ha raccontato.', { tipo: { type: 'string', enum: ['uscita', 'entrata'] }, importo: num('euro'), categoria: str('nome categoria'), conto: str('nome conto'), data: str('AAAA-MM-GG, se non detto oggi'), nota: str('descrizione breve') }, ['tipo', 'importo']),
+  def(
+    'aggiungi_spesa_gruppo',
+    'Segna in un gruppo una spesa GIÀ fatta da dividere con gli amici.',
+    { gruppo: str('nome del gruppo'), titolo: str('per cosa'), importo: num('euro, il totale'), pagato_da: str('nome di chi ha pagato; vuoto se è stato lui'), tra_chi: { type: 'array', items: { type: 'string' }, description: 'nomi; vuoto se tra tutti' }, data: str('AAAA-MM-GG, se non detto oggi') },
+    ['titolo', 'importo'],
+  ),
+  def('segna_pagamento_gruppo', 'Segna soldi restituiti tra due persone di un gruppo.', { gruppo: str('nome del gruppo'), da: str('chi ha dato i soldi; vuoto se è stato lui'), a: str('chi li ha ricevuti; vuoto se è stato lui'), importo: num('euro') }, ['importo']),
   def('salva_memoria', 'Ricorda un fatto importante e duraturo sull’utente.', { testo: str('una frase') }, ['testo']),
   def('crea_salvadanaio', 'Crea un obiettivo di risparmio, se l’utente lo chiede.', { nome: str('nome'), obiettivo: num('euro'), scadenza: str('AAAA-MM-GG'), emoji: str('emoji') }, ['nome', 'obiettivo']),
   def('imposta_budget', 'Imposta il budget del mese (senza categoria) o il limite di una categoria, solo se l’utente lo chiede.', { categoria: str('vuoto per il budget generale'), importo_mensile: num('euro') }, ['importo_mensile']),
@@ -58,9 +63,9 @@ export const toolLabels: Record<string, string> = {
   dove_risparmiare: 'Cerco dove risparmiare…',
   scenario: 'Provo a cambiare i conti…',
   piano_debiti: 'Guardo i debiti…',
-  simula: 'Simulo l’investimento…',
-  quotazione: 'Controllo il prezzo…',
   aggiungi_movimento: 'Registro il movimento…',
+  aggiungi_spesa_gruppo: 'Segno la spesa nel gruppo…',
+  segna_pagamento_gruppo: 'Segno il pagamento…',
   salva_memoria: 'Me lo segno…',
   crea_salvadanaio: 'Creo il salvadanaio…',
   imposta_budget: 'Imposto il budget…',
@@ -131,11 +136,13 @@ export interface ToolContext {
   dryRun?: boolean
   /** quanti movimenti restituire al massimo */
   maxItems: number
+  /** i gruppi di cui fa parte, con le persone e i conti */
+  groups?: GroupBrief[]
 }
 
 /** frase ipotetica: "se spendessi 30 euro", "posso spendere 30 euro?" */
 const hypothetical = /\b(se|posso|potrei|dovrei|vorrei|conviene|quanto costa|e se|immagina)\b/
-const factual = /\bho (speso|pagato|comprato|preso|ricevuto|incassato|fatto)\b|\bmi hanno\b|\bscontrino\b|\bregistra\b|\bsegna\b|\baggiungi\b/
+const factual = /\bho (speso|pagato|comprato|preso|ricevuto|incassato|fatto|dato|restituito)\b|\bmi hanno\b|\bmi ha (dato|pagato|restituito)\b|\bha pagato\b|\bscontrino\b|\bregistra\b|\bsegna\b|\baggiungi\b|\bdividi\b/
 
 /** l'AI non può registrare movimenti da sola: la cifra deve essere nelle parole dell'utente (o nella foto) */
 function movementGuard(ctx: ToolContext, cents: number): string | null {
@@ -147,6 +154,24 @@ function movementGuard(ctx: ToolContext, cents: number): string | null {
   if (said === null && !digits.length) return null // cifra scritta a parole: "trenta euro"
   return said === cents || digits.includes(cents) ? null : `L’utente non ha detto questa cifra (${e(cents)}): chiedi conferma prima di registrare.`
 }
+
+/** il gruppo di cui si parla: se ce n'è uno solo è per forza quello */
+function findGroup(groups: GroupBrief[], name: unknown) {
+  const n = typeof name === 'string' ? normText(name) : ''
+  if (!n) return groups.length === 1 ? groups[0] : null
+  return groups.find((g) => normText(g.name) === n) ?? groups.find((g) => normText(g.name).includes(n) || n.includes(normText(g.name))) ?? null
+}
+
+/** una persona del gruppo dal nome; "io", "tu" o niente vogliono dire chi sta scrivendo */
+function findMember(g: GroupBrief, name: unknown) {
+  const n = typeof name === 'string' ? normText(name) : ''
+  if (!n || /^(io|me|tu|te|utente|lui|lei)$/.test(n)) return g.me
+  return g.members.find((m) => normText(m.name) === n)?.id ?? g.members.find((m) => normText(m.name).includes(n) || n.includes(normText(m.name)))?.id ?? null
+}
+
+const groupNames = (groups: GroupBrief[]) => groups.map((g) => g.name)
+/** gli altri del gruppo: il nome di chi scrive all'AI non serve */
+const others = (g: GroupBrief) => g.members.filter((m) => m.id !== g.me).map((m) => m.name)
 
 export async function runTool(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
   const { d, dryRun } = ctx
@@ -182,14 +207,19 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       }
     }
     case 'riepilogo_mese': {
-      const m = monthTotals(d, String(args.mese))
-      if (!m.count) return { result: { nessun_movimento: true, mese: String(args.mese) } }
+      const month = String(args.mese)
+      const f = monthFlow(d, month)
+      if (!f.count && !f.current) return { result: { nessun_movimento: true, mese: month } }
       return {
         result: {
-          entrate: m.income / 100,
-          spese: m.expense / 100,
-          investito: m.invested / 100,
-          per_categoria: [...m.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, v]) => ({ categoria: d.categories.find((c) => c.id === id)?.name ?? 'senza categoria', euro: v / 100 })),
+          entrate_arrivate: f.received / 100,
+          entrate_ancora_in_arrivo: f.expectedIncome / 100,
+          uscite: f.expense / 100,
+          messi_da_parte: f.saved / 100,
+          restano: f.left / 100,
+          quota_uscite_sulle_entrate: `${Math.round(f.share * 100)}%`,
+          ...(f.current ? { spese_fisse_in_arrivo: f.fixedToCome / 100, restano_a_fine_mese_a_questo_ritmo: f.forecastLeft / 100 } : {}),
+          per_categoria: [...f.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, v]) => ({ categoria: d.categories.find((c) => c.id === id)?.name ?? 'senza categoria', euro: v / 100 })),
         },
       }
     }
@@ -259,51 +289,6 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         },
       }
     }
-    case 'simula': {
-      const s = simulate({
-        initial: toCents(args.capitale_iniziale ?? 0),
-        monthly: toCents(args.versamento_mensile),
-        years: Number(args.anni),
-        annualRate: Number(args.rendimento_annuo),
-        taxRate: args.tasse !== undefined ? Number(args.tasse) : 26,
-      })
-      return {
-        result: {
-          versato: s.contributed / 100,
-          valore_lordo: s.final / 100,
-          tasse: s.tax / 100,
-          valore_netto: s.net / 100,
-          netto_in_euro_di_oggi: s.real / 100,
-          nota: `rendimento costante ipotetico, i mercati oscillano. "In euro di oggi" tiene conto del ${s.inflation}% di inflazione.`,
-        },
-      }
-    }
-    case 'quotazione': {
-      const q = String(args.cerca ?? '').trim()
-      if (!q) return { result: { errore: 'cosa cerco?' } }
-      let symbol = q.toUpperCase()
-      let found = (await fetchQuotes([symbol])).get(symbol)
-      if (!found || found.error) {
-        const first = (await searchSymbols(q))[0]
-        if (!first) return { result: { errore: 'nessun titolo trovato' } }
-        symbol = first.symbol
-        found = (await fetchQuotes([symbol])).get(symbol)
-      }
-      if (!found || found.error) return { result: { errore: 'prezzo non disponibile' } }
-      const inEur = priceEur(found)
-      return {
-        result: {
-          nome: found.name,
-          codice: found.symbol,
-          tipo: typeLabels[found.type] ?? found.type,
-          prezzo: formatPrice(found),
-          prezzo_in_euro: inEur && found.currency !== 'EUR' && found.type !== 'INDEX' ? Math.round(inEur * 100) / 100 : undefined,
-          variazione_oggi_percento: Math.round(found.changePct * 10000) / 100,
-          aggiornato: found.time,
-        },
-        card: { type: 'info', text: `${found.name}: ${formatPrice(found)} (${found.changePct >= 0 ? '+' : ''}${(found.changePct * 100).toFixed(2).replace('.', ',')}% oggi)` },
-      }
-    }
     case 'aggiungi_movimento': {
       const kind: TxKind = args.tipo === 'entrata' ? 'entrata' : 'uscita'
       const amount = toCents(args.importo)
@@ -318,7 +303,58 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       const label = `${kind === 'entrata' ? '+' : '−'}${e(amount)} · ${category?.emoji ?? ''} ${note || category?.name || ''} · ${account.name}`
       if (dryRun) return { result: { ok: true, registrato: label } }
       const tx = await saveTransaction({ kind, amount, accountId: account.id, categoryId: category?.id, date, note })
-      return { result: { ok: true, registrato: label }, card: { type: 'movimento', transactionId: tx.id, label } }
+      // così può dire subito a che punto è il mese
+      const f = monthFlow(await loadData(), monthOf(today()))
+      return { result: { ok: true, registrato: label, questo_mese: { uscite: f.expense / 100, restano: f.left / 100 } }, card: { type: 'movimento', transactionId: tx.id, label } }
+    }
+    case 'aggiungi_spesa_gruppo': {
+      const groups = ctx.groups ?? []
+      if (!groups.length) return { result: { errore: 'Non è in nessun gruppo: può crearne uno dalla sezione Gruppi.' } }
+      const g = findGroup(groups, args.gruppo)
+      if (!g) return { result: { errore: 'Quale gruppo? Chiediglielo.', gruppi: groupNames(groups) } }
+      const amount = toCents(args.importo)
+      if (!(amount > 0)) return { result: { errore: 'importo non valido' } }
+      const stop = movementGuard(ctx, amount)
+      if (stop) return { result: { errore: stop } }
+      const paidBy = findMember(g, args.pagato_da)
+      if (!paidBy) return { result: { errore: 'Nel gruppo non trovo chi ha pagato: chiedi chi è.', persone: others(g) } }
+      const asked = Array.isArray(args.tra_chi) ? args.tra_chi.filter((x) => typeof x === 'string' && x.trim()) : []
+      const everyone = !asked.length || asked.some((x) => /^tutt[ie]$/.test(normText(String(x))))
+      const ids = everyone ? g.members.map((m) => m.id) : asked.map((x) => findMember(g, x))
+      if (ids.some((x) => !x)) return { result: { errore: 'Non trovo una delle persone tra cui dividere: chiedi chi è.', persone: others(g) } }
+      const order = g.members.map((m) => m.id).filter((id) => ids.includes(id))
+      const shares = splitEqually(amount, order)
+      const title = String(args.titolo ?? '').trim() || 'Spesa'
+      const label = `${g.emoji} ${g.name} · ${title} · ${e(amount)}`
+      const mine = shares[g.me] ?? 0
+      const owed = paidBy === g.me ? amount - mine : 0
+      const summary = { ok: true, registrato: label, tra_quanti: order.length, a_testa: (shares[order[0]] ?? 0) / 100, tua_parte: mine / 100, ti_devono: owed / 100 }
+      if (dryRun) return { result: summary }
+      const recordId = newId()
+      const date = typeof args.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.data) && args.data <= today() ? args.data : today()
+      const category: GroupCategory = guessGroupCategory(title) ?? 'altro'
+      await saveRecords(g.id, [{ type: 'expense', id: recordId, title, amount, paidBy, shares, date, category }])
+      return { result: summary, card: { type: 'gruppo', groupId: g.id, recordId, label } }
+    }
+    case 'segna_pagamento_gruppo': {
+      const groups = ctx.groups ?? []
+      if (!groups.length) return { result: { errore: 'Non è in nessun gruppo.' } }
+      const g = findGroup(groups, args.gruppo)
+      if (!g) return { result: { errore: 'Quale gruppo? Chiediglielo.', gruppi: groupNames(groups) } }
+      const amount = toCents(args.importo)
+      if (!(amount > 0)) return { result: { errore: 'importo non valido' } }
+      const stop = movementGuard(ctx, amount)
+      if (stop) return { result: { errore: stop } }
+      const from = findMember(g, args.da)
+      const to = findMember(g, args.a)
+      if (!from || !to) return { result: { errore: 'Non trovo una delle due persone: chiedi chi è.', persone: others(g) } }
+      if (from === to) return { result: { errore: 'Chi dà i soldi e chi li riceve devono essere persone diverse: chiedi chi è l’altra.' } }
+      const nameOf = (id: string) => (id === g.me ? 'tu' : (g.members.find((m) => m.id === id)?.name ?? '?'))
+      const label = `${g.emoji} ${g.name} · ${nameOf(from)} → ${nameOf(to)} · ${e(amount)}`
+      if (dryRun) return { result: { ok: true, registrato: label } }
+      const recordId = newId()
+      await saveRecords(g.id, [{ type: 'payment', id: recordId, from, to, amount, date: today() }])
+      return { result: { ok: true, registrato: label }, card: { type: 'gruppo', groupId: g.id, recordId, label } }
     }
     case 'salva_memoria': {
       const text = String(args.testo ?? '').trim()

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, ErrorMessage, MoneyField, Segmented, SelectField, TextField, Toggle } from '../../components/ui'
+import { Button, ErrorMessage, MoneyField, Notice, Segmented, SelectField, TextField, Toggle } from '../../components/ui'
 import { mainAccount } from '../../lib/assistant'
 import { db, newId, nowIso, type Frequency, type FrequencyUnit, type TxKind } from '../../lib/db'
 import { addDays, shortDate, today } from '../../lib/dates'
@@ -24,7 +24,7 @@ function upcoming(rule: Parameters<typeof nextOccurrence>[0], start: string, end
 }
 import { useData } from '../../lib/useData'
 
-type Mode = 'uscita' | 'entrata' | 'trasferimento' | 'investimento'
+type Mode = 'uscita' | 'entrata' | 'trasferimento'
 
 export function RecurringEditPage() {
   const { id } = useParams()
@@ -37,7 +37,8 @@ export function RecurringEditPage() {
   const [categoryId, setCategoryId] = useState('')
   const [accountId, setAccountId] = useState('')
   const [toAccountId, setToAccountId] = useState(params.get('verso') ?? '')
-  const [holdingId, setHoldingId] = useState(params.get('investimento') ?? '')
+  // un vecchio versamento verso un investimento: si può ancora cambiare o eliminare, ma non se ne creano di nuovi
+  const [oldInvest, setOldInvest] = useState(false)
   const [note, setNote] = useState('')
   const [frequency, setFrequency] = useState<Frequency>('mensile')
   const [every, setEvery] = useState('2')
@@ -53,12 +54,12 @@ export function RecurringEditPage() {
     if (!data || loaded) return
     const r = data.recurring.find((x) => x.id === id)
     if (r) {
-      setKind(r.kind === 'disinvestimento' ? 'investimento' : (r.kind as Mode))
+      setOldInvest(r.kind === 'investimento' || r.kind === 'disinvestimento')
+      setKind(r.kind as Mode)
       setAmount(centsToInput(r.amount))
       setCategoryId(r.categoryId ?? '')
       setAccountId(r.accountId)
       setToAccountId(r.toAccountId ?? '')
-      setHoldingId(r.holdingId ?? '')
       setNote(r.note)
       setFrequency(r.frequency)
       if (r.frequency === 'personalizzata') {
@@ -98,7 +99,6 @@ export function RecurringEditPage() {
     if (!cents) return setError('Scrivi un importo valido.')
     if (!accountId) return setError('Scegli il conto.')
     if (kind === 'trasferimento' && (!toAccountId || toAccountId === accountId)) return setError('Scegli dove spostare i soldi.')
-    if (kind === 'investimento' && !holdingId) return setError('Scegli l’investimento.')
     if (nextDate < today()) return setError('La prossima data non può essere nel passato.')
     if (frequency === 'personalizzata' && !(everyN >= 1 && everyN <= 999)) return setError('Scrivi ogni quanto si ripete, per esempio ogni 10 giorni.')
     if (end === 'volte' && !(timesN >= 1)) return setError('Scrivi quante volte, per esempio 12.')
@@ -108,7 +108,6 @@ export function RecurringEditPage() {
       amount: cents,
       accountId,
       toAccountId: kind === 'trasferimento' ? toAccountId : undefined,
-      holdingId: kind === 'investimento' ? holdingId : undefined,
       categoryId: kind === 'uscita' || kind === 'entrata' ? categoryId || undefined : undefined,
       note: note.trim(),
       ...rule,
@@ -130,19 +129,22 @@ export function RecurringEditPage() {
   }
 
   return (
-    <Screen title={id ? 'Modifica ricorrente' : 'Nuovo ricorrente'} back="/impostazioni/ricorrenti">
+    <Screen title={id ? 'Modifica' : 'Nuova spesa o entrata fissa'} back="/impostazioni/ricorrenti">
       <form onSubmit={submit} className="space-y-4">
-        <Segmented<Mode>
-          label="Tipo"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'uscita', label: 'Uscita' },
-            { value: 'entrata', label: 'Entrata' },
-            { value: 'trasferimento', label: 'Risparmio' },
-            { value: 'investimento', label: 'PAC' },
-          ]}
-        />
+        {oldInvest ? (
+          <Notice>È un vecchio versamento verso un investimento: l’app non segue più gli investimenti e lo conta tra i soldi messi da parte. Se non ti serve, eliminalo.</Notice>
+        ) : (
+          <Segmented<Mode>
+            label="Tipo"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'uscita', label: 'Uscita' },
+              { value: 'entrata', label: 'Entrata' },
+              { value: 'trasferimento', label: 'Da parte' },
+            ]}
+          />
+        )}
         <TextField
           label="Nome"
           value={note}
@@ -176,18 +178,6 @@ export function RecurringEditPage() {
               .map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.emoji} {a.name}
-                </option>
-              ))}
-          </SelectField>
-        )}
-        {kind === 'investimento' && (
-          <SelectField label="Investimento" value={holdingId} onChange={(e) => setHoldingId(e.target.value)}>
-            <option value="">Scegli…</option>
-            {data.holdings
-              .filter((h) => !h.archived)
-              .map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name}
                 </option>
               ))}
           </SelectField>

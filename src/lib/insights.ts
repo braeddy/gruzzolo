@@ -1,21 +1,18 @@
 import type { Transaction } from './db'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth, today } from './dates'
 import {
-  activeAccounts,
+  balances,
   budgetStatus,
   debtTotals,
   emergency,
   goalStatus,
   incomeRatios,
   monthBudget,
+  monthFlow,
   monthSaved,
   monthTotals,
   monthlyEquivalent,
-  occurrences,
   pots,
-  portfolio,
-  safeToSpend,
-  totals,
   typical,
   type Data,
 } from './finance'
@@ -47,18 +44,27 @@ export function insights(d: Data): Insight[] {
   const day = Number(t.slice(8))
   const typ = typical(d)
   const cur = monthTotals(d, month)
-  const safe = safeToSpend(d)
+  const flow = monthFlow(d, month)
   const em = emergency(d)
-  const tot = totals(d)
+  const bal = balances(d)
   const cat = (id: string) => d.categories.find((c) => c.id === id)
 
-  // spendibile negativo
-  if (safe.amount < 0)
+  // il mese non torna: già adesso, oppure a questo ritmo
+  if (flow.income > 0 && flow.room < 0)
     out.push({
       id: 'sotto-zero',
       tone: 'bad',
-      title: `Mancano ${r(-safe.amount)} fino alle prossime entrate`,
-      text: 'Con le spese fisse in arrivo e quelle di tutti i giorni non ci stai dentro: rimanda tutto ciò che non è necessario.',
+      title: `Questo mese escono ${r(-flow.room)} più di quanti ne entrano`,
+      text: flow.fixedToCome > 0 ? `Contando anche i ${r(flow.fixedToCome)} di spese fisse ancora da pagare. Rimanda tutto ciò che non è necessario.` : 'Rimanda tutto ciò che non è necessario fino al mese prossimo.',
+      to: '/movimenti',
+    })
+  else if (flow.income > 0 && day >= 5 && flow.forecastLeft < 0)
+    out.push({
+      id: 'fine-mese',
+      tone: 'warn',
+      title: `A questo ritmo a fine mese vai sotto di ${r(-flow.forecastLeft)}`,
+      text: `Per arrivarci in pari puoi spendere circa ${r(flow.perDay)} al giorno fino a fine mese.`,
+      to: '/movimenti',
     })
 
   // ritmo di spesa del mese
@@ -233,7 +239,7 @@ export function insights(d: Data): Insight[] {
       id: 'debito-caro',
       tone: 'bad',
       title: `Debito caro: ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%`,
-      text: `Ti costa ${r(dt.worst.status.monthlyInterest)} al mese di soli interessi. Nessun investimento rende con sicurezza quanto questo debito ti toglie: chiudere prima questo è il guadagno più sicuro che hai.`,
+      text: `Ti costa ${r(dt.worst.status.monthlyInterest)} al mese di soli interessi: chiudere prima questo è il risparmio più sicuro che hai.`,
       to: `/debiti/${dt.worst.debt.id}`,
     })
   if (dt.open.some((x) => x.status.stuck))
@@ -262,8 +268,8 @@ export function insights(d: Data): Insight[] {
       out.push({
         id: 'emergenza',
         tone: 'warn',
-        title: 'Non hai un fondo emergenza',
-        text: `È la prima cosa da costruire: obiettivo ${em.targetMonths} mesi di spese, cioè circa ${r(em.target)}.`,
+        title: 'Nei salvadanai non c’è un fondo emergenza',
+        text: `Se non ce l’hai è la prima cosa da costruire: obiettivo ${em.targetMonths} mesi di spese, cioè circa ${r(em.target)}.`,
         to: '/conti/nuovo?tipo=salvadanaio&emergenza=1',
       })
     else if (!em.ok)
@@ -272,31 +278,10 @@ export function insights(d: Data): Insight[] {
         tone: em.months < 1 ? 'bad' : 'warn',
         title: `Fondo emergenza: ${em.months.toFixed(1).replace('.', ',')} mesi su ${em.targetMonths}`,
         text: `Mancano circa ${r(em.target - em.fund)} per essere tranquillo.`,
-        to: '/patrimonio',
+        to: '/obiettivi',
       })
     else out.push({ id: 'emergenza', tone: 'good', title: 'Fondo emergenza completo', text: `Copre ${Number.isFinite(em.months) ? Math.floor(em.months) : 'molti'} mesi di spese.` })
   }
-
-  // soldi fermi: tanta liquidità oltre il necessario
-  if (typ.expense > 0 && em.ok) {
-    const idle = tot.liquid - typ.expense * 2
-    if (idle > 300000)
-      out.push({
-        id: 'liquidita',
-        tone: 'info',
-        title: `${r(idle)} fermi sul conto`,
-        text: "Oltre due mesi di spese e con il fondo emergenza a posto: un conto deposito, BTP o un ETF a basso costo li farebbero rendere più dell'inflazione.",
-        to: '/patrimonio/investimenti',
-      })
-  }
-  const bigCurrent = activeAccounts(d).filter((a) => a.kind === 'conto' && (tot.balances.get(a.id) ?? 0) > 500000)
-  if (bigCurrent.length)
-    out.push({
-      id: 'bollo',
-      tone: 'info',
-      title: 'Imposta di bollo sul conto corrente',
-      text: `${bigCurrent.map((a) => a.name).join(', ')} supera i 5.000 €: se la giacenza media annua resta sopra, paghi 34,20 € l'anno.`,
-    })
 
   // obiettivi in ritardo
   for (const p of pots(d)) {
@@ -311,26 +296,23 @@ export function insights(d: Data): Insight[] {
       })
   }
 
-  // uscite in arrivo più grandi dei soldi disponibili
-  const next14 = occurrences(d, addDays(t, 1), addDays(t, 14)).filter((o) => o.recurring.kind !== 'entrata').reduce((s, o) => s + o.recurring.amount, 0)
-  if (next14 > tot.liquid && next14 > 0)
-    out.push({
-      id: 'scadenze',
-      tone: 'bad',
-      title: `Nei prossimi 14 giorni escono ${r(next14)}`,
-      text: `Su conti e contanti hai ${r(tot.liquid)}: sposta dei soldi in tempo o rimanda qualcosa.`,
-      to: '/impostazioni/ricorrenti',
-    })
-
-  // debiti con gli amici dei gruppi
+  // i conti con gli amici dei gruppi
   for (const g of d.groups) {
-    const v = tot.balances.get(groupAccountId(g.id)) ?? 0
+    const v = bal.get(groupAccountId(g.id)) ?? 0
     if (v <= -500)
       out.push({
         id: `gruppo-${g.id}`,
         tone: 'info',
         title: `Devi ${r(-v)} nel gruppo ${g.emoji} ${g.name}`,
-        text: 'Quando restituisci i soldi, segnalo nel gruppo con «Segna pagato»: si aggiorna anche il tuo conto.',
+        text: 'Quando restituisci i soldi, segnalo nel gruppo con «Ho pagato».',
+        to: `/gruppi/${g.id}`,
+      })
+    else if (v >= 2000)
+      out.push({
+        id: `gruppo-${g.id}`,
+        tone: 'info',
+        title: `Ti devono ${r(v)} nel gruppo ${g.emoji} ${g.name}`,
+        text: 'Sono soldi che hai anticipato: dal gruppo puoi ricordarlo a chi te li deve.',
         to: `/gruppi/${g.id}`,
       })
   }
@@ -344,39 +326,6 @@ export function insights(d: Data): Insight[] {
       text: `${tx.tx.note || cat(tx.tx.categoryId ?? '')?.name || 'Spesa'}: di solito in questa categoria spendi circa ${r(tx.median)} alla volta.`,
       to: `/movimento/${tx.tx.id}`,
     })
-
-  // investimenti
-  const port = portfolio(d)
-  if (port.value > 0) {
-    const biggest = [...port.list].sort((a, b) => b.holding.currentValue - a.holding.currentValue)[0]
-    const share = biggest.holding.currentValue / port.value
-    if (port.list.length > 1 && share > 0.6 && biggest.holding.kind !== 'etf' && biggest.holding.kind !== 'fondi' && biggest.holding.kind !== 'previdenza')
-      out.push({
-        id: 'concentrazione',
-        tone: 'warn',
-        title: `${biggest.holding.name} pesa il ${Math.round(share * 100)}% degli investimenti`,
-        text: 'Tanti soldi su un solo titolo aumentano il rischio: la diversificazione lo riduce.',
-        to: `/investimenti/${biggest.holding.id}`,
-      })
-    const crypto = port.list.filter((x) => x.holding.kind === 'crypto').reduce((s, x) => s + x.holding.currentValue, 0)
-    if (crypto / port.value > 0.2)
-      out.push({
-        id: 'crypto',
-        tone: 'warn',
-        title: `Le crypto sono il ${Math.round((crypto / port.value) * 100)}% degli investimenti`,
-        text: 'Sono molto volatili: possono perdere metà del valore in pochi mesi. Tienile a una quota che puoi permetterti di perdere.',
-        to: '/patrimonio/investimenti',
-      })
-    const stale = port.list.filter((x) => !x.holding.symbol && x.holding.valueUpdatedAt < addDays(t, -30))
-    if (stale.length)
-      out.push({
-        id: 'valori-vecchi',
-        tone: 'info',
-        title: `${stale.length === 1 ? '1 investimento non è aggiornato' : `${stale.length} investimenti non sono aggiornati`}`,
-        text: 'Collegali a una quotazione e il valore si aggiornerà da solo.',
-        to: '/patrimonio/investimenti',
-      })
-  }
 
   return out.sort((a, b) => toneOrder[a.tone] - toneOrder[b.tone])
 }

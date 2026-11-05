@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
-import { Pencil, Plus } from 'lucide-react'
+import { Pencil, Plus, UserRoundX } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { InviteCard } from '../../components/groupParts'
+import { Avatar, InviteCard } from '../../components/groupParts'
 import { Button, ErrorMessage, SelectField, TextField, Toggle } from '../../components/ui'
 import { newId, nowIso } from '../../lib/db'
 import { isLiquid, ownAccounts } from '../../lib/finance'
@@ -61,6 +61,21 @@ export function GroupSettingsPage() {
     setRenaming(null)
   }
 
+  /** si può togliere solo chi è in pari: altrimenti i conti degli altri non tornerebbero più */
+  async function removePerson(memberId: string) {
+    const m = state.members.find((x) => x.id === memberId)
+    if (!m) return
+    const balance = state.balances.get(memberId) ?? 0
+    if (balance !== 0) {
+      setError(`${m.name} non è in pari: prima bisogna sistemare i suoi conti. Le spese vecchie restano.`)
+      return
+    }
+    if (!confirm(`Togliere ${m.name} dal gruppo? Il nome resta sulle spese vecchie.`)) return
+    setError('')
+    await saveRecords(id, [{ ...m, left: true }])
+    done('Persona tolta')
+  }
+
   return (
     <Screen title="Persone e impostazioni" back={`/gruppi/${id}`}>
       <div className="space-y-8">
@@ -80,7 +95,8 @@ export function GroupSettingsPage() {
                   <Button onClick={rename}>Salva</Button>
                 </div>
               ) : (
-                <div key={m.id} className="flex items-center gap-3 p-4">
+                <div key={m.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
+                  <Avatar name={m.name} me={m.id === me} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-base font-semibold">
                     {m.name}
                     {m.id === me && <span className="font-normal text-muted"> (tu)</span>}
@@ -93,10 +109,30 @@ export function GroupSettingsPage() {
                   >
                     <Pencil className="size-5" />
                   </button>
+                  {m.id !== me && (
+                    <button type="button" onClick={() => removePerson(m.id)} aria-label={`Togli ${m.name} dal gruppo`} className="grid size-11 place-items-center rounded-full text-muted hover:bg-fill">
+                      <UserRoundX className="size-5" />
+                    </button>
+                  )}
                 </div>
               ),
             )}
           </div>
+          {state.allMembers.some((m) => m.left) && (
+            <div className="mt-2 rounded-2xl border border-line bg-card p-4 text-base shadow-card">
+              <p className="font-semibold">Tolte dal gruppo</p>
+              {state.allMembers
+                .filter((m) => m.left)
+                .map((m) => (
+                  <div key={m.id} className="mt-1 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-muted">{m.name}</span>
+                    <button type="button" onClick={() => saveRecords(id, [{ ...m, left: false }])} className="min-h-11 shrink-0 px-1 font-semibold text-brand-ink">
+                      Rimetti
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
           <div className="mt-2 flex gap-2">
             <input
               value={newPerson}
@@ -112,6 +148,9 @@ export function GroupSettingsPage() {
           </div>
         </section>
 
+        {saved && <p className="rounded-xl bg-brand-soft p-3 text-base text-good-ink">✓ {saved}</p>}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+
         <section id="invita">
           <InviteCard group={group} />
         </section>
@@ -124,7 +163,7 @@ export function GroupSettingsPage() {
                 checked={group.mirror}
                 onChange={(v) => updateGroupPrefs(id, { mirror: v, accountId: group.accountId ?? accounts[0]?.id })}
                 label="Metti la mia parte tra i miei movimenti"
-                hint="Così «Quanto puoi spendere» sa anche delle spese fatte con il gruppo e di quello che devi agli altri."
+                hint="Così le spese fatte con il gruppo contano nel tuo mese, insieme alle altre."
               />
               {group.mirror && (
                 <SelectField label="Quando pago io, i soldi escono da" value={group.accountId ?? accounts[0]?.id} onChange={(e) => updateGroupPrefs(id, { accountId: e.target.value })}>
@@ -161,9 +200,6 @@ export function GroupSettingsPage() {
             </Button>
           </div>
         </section>
-
-        {saved && <p className="rounded-xl bg-brand-soft p-3 text-base text-good-ink">✓ {saved}</p>}
-        {error && <ErrorMessage>{error}</ErrorMessage>}
 
         <section className="space-y-2">
           <Button

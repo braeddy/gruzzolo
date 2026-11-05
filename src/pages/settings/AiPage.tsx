@@ -41,7 +41,7 @@ function GoogleHelp({ onGroq }: { onGroq: () => void }) {
             </li>
             <li>
               Nel tuo account Google controlla che la <strong>data di nascita</strong> dica che hai almeno 18 anni. Se Google non ne è sicuro ti chiede di{' '}
-              <a href="https://myaccount.google.com/age-verification" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">
+              <a href="https://myaccount.google.com/age-verification" target="_blank" rel="noreferrer" className="font-semibold text-brand-ink underline">
                 verificare l’età
               </a>{' '}
               (lo fai tu, sul sito di Google).
@@ -176,11 +176,11 @@ export function AiPage() {
           <div className="rounded-2xl border border-line bg-card p-4 text-base">
             <p className="font-bold">Cosa riceve l’AI quando la usi</p>
             <p className="mt-1">
-              Solo quello che serve alla domanda: saldi, spese per categoria, obiettivi, debiti, scadenze, investimenti, la tua età e le cose che le chiedi di ricordare.
+              Solo quello che serve alla domanda: entrate e spese del mese, categorie, obiettivi, debiti, scadenze, la tua età e le cose che le chiedi di ricordare. Se chiedi dei gruppi, anche i nomi degli amici e le spese del gruppo.
             </p>
             <p className="mt-1">
               <strong>Non riceve</strong> il tuo nome, il tuo lavoro e i codici segreti.{' '}
-              <Link to="/impostazioni/privacy" className="font-semibold text-brand">
+              <Link to="/impostazioni/privacy" className="font-semibold text-brand-ink">
                 Dove finiscono i dati
               </Link>
             </p>

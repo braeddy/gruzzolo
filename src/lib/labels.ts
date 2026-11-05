@@ -1,4 +1,4 @@
-import type { AccountKind, Category, CategoryGroup, DebtKind, Frequency, FrequencyUnit, HoldingKind, Recurring, SavingMethod, TxKind, Verdict } from './db'
+import type { AccountKind, Category, CategoryGroup, DebtKind, Frequency, FrequencyUnit, Recurring, SavingMethod, TxKind, Verdict } from './db'
 
 export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
   conto: { label: 'Conto corrente', emoji: '🏦', liquid: true },
@@ -79,20 +79,6 @@ export const groups: Record<CategoryGroup, string> = {
   entrata: 'Entrate',
 }
 
-/** ordine fisso: è anche l'ordine dei colori nei grafici (vedi charts.tsx) */
-export const holdingKinds: Record<HoldingKind, { label: string; emoji: string }> = {
-  etf: { label: 'ETF', emoji: '🌍' },
-  azioni: { label: 'Azioni', emoji: '📈' },
-  obbligazioni: { label: 'Obbligazioni', emoji: '📄' },
-  titoli_stato: { label: 'Titoli di Stato (BTP, BOT…)', emoji: '🇮🇹' },
-  fondi: { label: 'Fondi', emoji: '🧺' },
-  crypto: { label: 'Crypto', emoji: '🪙' },
-  deposito: { label: 'Conto deposito', emoji: '🔒' },
-  oro: { label: 'Oro e metalli', emoji: '🥇' },
-  previdenza: { label: 'Fondo pensione', emoji: '🧓' },
-  altro: { label: 'Altro', emoji: '📦' },
-}
-
 export const savingMethods: Record<SavingMethod, { label: string; description: string }> = {
   nessuno: { label: 'Nessun metodo', description: 'Tieni sotto controllo le spese e lascia che l’AI ti consigli.' },
   '50-30-20': {
@@ -163,18 +149,6 @@ export const glossary = {
     word: 'Fondo emergenza',
     text: 'soldi messi da parte solo per gli imprevisti (auto rotta, dentista, lavoro perso). Di solito si consiglia di avere da 3 a 6 mesi di spese.',
   },
-  etf: {
-    word: 'ETF',
-    text: 'un “paniere” con dentro tante aziende o obbligazioni, che compri tutto insieme come un unico titolo. Costa poco e divide il rischio.',
-  },
-  pac: {
-    word: 'PAC',
-    text: 'piano di accumulo: investi la stessa cifra ogni mese, in automatico. Così non devi indovinare il momento giusto.',
-  },
-  plusvalenze: {
-    word: 'Plusvalenze',
-    text: 'il guadagno quando vendi un investimento a più di quanto l’hai pagato. In Italia ci paghi di norma il 26% di tasse (12,5% sui titoli di Stato).',
-  },
   interessi: {
     word: 'Interessi',
     text: 'quello che la banca o la finanziaria si tiene per averti prestato i soldi. Non riducono il debito: sono il costo di averlo.',
@@ -182,10 +156,6 @@ export const glossary = {
   taeg: {
     word: 'TAEG',
     text: 'il costo vero di un prestito in un anno, interessi e spese comprese, in percentuale. Più è alto, più il debito costa. Lo trovi nel contratto.',
-  },
-  patrimonio: {
-    word: 'Patrimonio',
-    text: 'tutto quello che hai: soldi sui conti, risparmi, investimenti, meno quello che devi agli altri.',
   },
 } as const
 

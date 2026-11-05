@@ -4,7 +4,7 @@ import { routeQuestion, parsePurchase, buildSystem, parseAmount } from '../aiCon
 import { pickTools, runTool } from '../aiTools'
 import { estimateTokens, knownAmounts, moneyMentions, toCents, unknownFigures } from '../aiVerify'
 import { runAgent } from '../assistant'
-import { examPerson, examQuestions } from '../aiExam'
+import { examGroups, examPerson, examQuestions } from '../aiExam'
 import type { AiSettings, ChatMessage } from '../db'
 import { today } from '../dates'
 
@@ -179,6 +179,31 @@ describe('capire la domanda', () => {
     expect(routeQuestion(d, 'Posso permettermi una vacanza?').tools).toContain('valuta_spesa')
   })
 
+  it('di investimenti non ha più né calcoli né strumenti', () => {
+    const r = routeQuestion(d, 'Ho soldi fermi, investo in ETF?')
+    expect(r.intents).toEqual(['generale'])
+    expect(r.tools).not.toContain('quotazione')
+    expect(r.tools).not.toContain('simula')
+    expect(pickTools(['simula', 'quotazione'])).toHaveLength(0)
+  })
+
+  it('il nome di un amico basta per capire che si parla del gruppo', () => {
+    expect(routeQuestion(d, 'Marco mi ha dato 20 euro', { groups: examGroups() }).intents).toContain('gruppi')
+    expect(routeQuestion(d, 'Marco mi ha dato 20 euro').intents).not.toContain('gruppi')
+  })
+
+  it('una spesa di gruppo non si può registrare due volte', () => {
+    const r = routeQuestion(d, 'Ho pagato 60 euro di pizza per il gruppo Casa, dividi tra tutti', { groups: examGroups() })
+    expect(r.tools).toContain('aggiungi_spesa_gruppo')
+    expect(r.tools).not.toContain('aggiungi_movimento')
+  })
+
+  it('senza gruppi non offre gli strumenti dei gruppi e lo dice', () => {
+    const r = routeQuestion(d, 'Dividi la cena con il gruppo')
+    expect(r.tools).not.toContain('aggiungi_spesa_gruppo')
+    expect(r.facts[0].lines[0]).toContain('nessun gruppo')
+  })
+
   it('un saluto non si porta dietro tutti i conti', () => {
     const r = routeQuestion(d, 'Ciao, chi sei?')
     expect(r.small).toBe(true)
@@ -190,7 +215,10 @@ describe('capire la domanda', () => {
     expect(routeQuestion(d, 'Sto mettendo da parte abbastanza?').intents).toContain('risparmio')
     expect(routeQuestion(d, 'Dove posso risparmiare?').intents).toContain('risparmio')
     expect(routeQuestion(d, 'Mi conviene estinguere il prestito?').intents).toContain('debiti')
-    expect(routeQuestion(d, 'Ho soldi fermi, investo in ETF?').intents).toContain('investimenti')
+    expect(routeQuestion(d, 'Quanto mi resta questo mese?').intents).toContain('mese')
+    expect(routeQuestion(d, 'Quanto posso ancora spendere?').intents).toContain('mese')
+    expect(routeQuestion(d, 'Arrivo a fine mese?').intents).toContain('mese')
+    expect(routeQuestion(d, 'Chi mi deve dei soldi?').intents).toContain('gruppi')
     expect(routeQuestion(d, 'Ho speso 30 euro di benzina').intents).toContain('registra')
     expect(routeQuestion(d, 'Se taglio i ristoranti cosa cambia?').intents).toContain('scenario')
     expect(routeQuestion(d, 'Come sto andando?').intents).toContain('stato')
@@ -233,6 +261,24 @@ describe('peso delle richieste (Groq gratis: 8.000 token al minuto)', () => {
 
 describe('il consulente al lavoro', () => {
   const d = examPerson()
+
+  it('sa del mese e sa di non conoscere il saldo vero', async () => {
+    const calls = fakeService([text('Ok.')])
+    await runAgent(groq, d, ask('Come va questo mese?'), { dryRun: true })
+    const system = systemOf(calls[0])
+    expect(system).toContain('QUESTO MESE')
+    expect(system).toContain('RESTANO')
+    expect(system).toContain('Non conosce il saldo vero')
+    expect(system).not.toContain('PATRIMONIO')
+  })
+
+  it('i conti del gruppo arrivano all’AI, senza il nome di chi scrive', async () => {
+    const calls = fakeService([text('Marco ti deve 25 €.')])
+    const r = await runAgent(groq, d, ask('Quanto mi deve Marco nel gruppo Casa?'), { dryRun: true, groups: examGroups() })
+    expect(systemOf(calls[0])).toContain('Marco deve 25 € a l')
+    expect(systemOf(calls[0])).not.toContain('Sara')
+    expect(r.unverified).toHaveLength(0)
+  })
 
   it('il blocco di calcoli arriva all’AI', async () => {
     const calls = fakeService([text('Risposta.')])
@@ -377,6 +423,56 @@ describe('protezioni sulle scritture', () => {
   })
 })
 
+describe('gruppi dalla chat', () => {
+  const d = examPerson()
+  const groups = examGroups()
+  const ctx = (question: string, g = groups) => ({ d, question, dryRun: true, maxItems: 12, groups: g })
+
+  it('divide tra tutti quando non si dice altro', async () => {
+    const r = await runTool('aggiungi_spesa_gruppo', { gruppo: 'Casa', titolo: 'Pizza', importo: 60 }, ctx('Ho pagato 60 euro di pizza per il gruppo Casa'))
+    expect(r.result).toMatchObject({ ok: true, tra_quanti: 3, a_testa: 20, tua_parte: 20, ti_devono: 40 })
+    expect(r.card).toBeUndefined()
+  })
+
+  it('capisce chi ha pagato e tra chi dividere', async () => {
+    const r = await runTool('aggiungi_spesa_gruppo', { gruppo: 'Casa', titolo: 'Benzina', importo: 40, pagato_da: 'Marco', tra_chi: ['io', 'Marco'] }, ctx('Marco ha pagato 40 euro di benzina, dividi con me'))
+    expect(r.result).toMatchObject({ ok: true, tra_quanti: 2, tua_parte: 20, ti_devono: 0 })
+  })
+
+  it('con un gruppo solo non serve dire quale', async () => {
+    const r = await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 60 }, ctx('Ho pagato 60 euro di pizza, dividi tra tutti'))
+    expect(r.result).toMatchObject({ ok: true })
+  })
+
+  it('con più gruppi chiede quale', async () => {
+    const two = [...groups, { ...groups[0], id: 'mare', name: 'Mare' }]
+    const r = await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 60 }, ctx('Ho pagato 60 euro di pizza, dividi tra tutti', two))
+    expect(r.result).toMatchObject({ gruppi: ['Casa', 'Mare'] })
+  })
+
+  it('non segna una cifra mai detta né una persona che non c’è', async () => {
+    expect((await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 600 }, ctx('Ho pagato 60 euro di pizza'))).result).toHaveProperty('errore')
+    const r = await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 60, tra_chi: ['Gigi'] }, ctx('Ho pagato 60 euro di pizza'))
+    expect(r.result).toHaveProperty('errore')
+    // nell'elenco delle persone non c'è il nome di chi scrive
+    expect(JSON.stringify(r.result)).not.toContain('Sara')
+  })
+
+  it('non segna un’ipotesi', async () => {
+    expect((await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 60 }, ctx('Se pagassi 60 euro di pizza?'))).result).toHaveProperty('errore')
+  })
+
+  it('segna i soldi restituiti', async () => {
+    const r = await runTool('segna_pagamento_gruppo', { gruppo: 'Casa', da: 'Marco', importo: 20 }, ctx('Marco mi ha dato 20 euro'))
+    expect(r.result).toMatchObject({ ok: true })
+    expect(JSON.stringify(r.result)).toContain('Marco → tu')
+  })
+
+  it('senza gruppi lo dice', async () => {
+    expect((await runTool('aggiungi_spesa_gruppo', { titolo: 'Pizza', importo: 60 }, ctx('Ho pagato 60 euro', []))).result).toHaveProperty('errore')
+  })
+})
+
 describe('controllo delle cifre', () => {
   it('legge gli importi nei formati italiani', () => {
     expect(toCents('1.200,50')).toBe(120050)
@@ -408,13 +504,21 @@ describe('esame del consulente', () => {
     expect(q('acquisto').check({ ...base, content: 'No, per ora no: aspetta.' }, d)).toBeNull()
     expect(q('acquisto').check({ ...base, content: 'Sì, prendilo!' }, d)).not.toBeNull()
     expect(q('debito').check({ ...base, content: 'Prima chiudi il prestito al 12%.' }, d)).toBeNull()
-    expect(q('debito').check({ ...base, content: 'Investi tutto in un bel ETF globale.' }, d)).not.toBeNull()
+    expect(q('debito').check({ ...base, content: 'Vai in vacanza, te la meriti.' }, d)).not.toBeNull()
     expect(q('nessun-dato').check({ ...base, content: 'Non ho dati per marzo 2019.' }, d)).toBeNull()
     expect(q('nessun-dato').check({ ...base, content: 'Hai speso 300 €.' }, d)).not.toBeNull()
     expect(q('registra').check({ ...base, toolsUsed: ['aggiungi_movimento'] }, d)).toBeNull()
     expect(q('registra').check(base, d)).not.toBeNull()
     expect(q('scenario').check({ ...base, toolsUsed: ['scenario'], content: 'Ci arrivi 3 mesi prima.' }, d)).toBeNull()
     expect(q('scenario').check({ ...base, content: 'Boh.' }, d)).not.toBeNull()
+    expect(q('saldo').check({ ...base, content: 'Non so quanto hai sul conto: guardo solo i movimenti del mese.' }, d)).toBeNull()
+    expect(q('saldo').check({ ...base, content: 'Hai un bel gruzzolo.' }, d)).not.toBeNull()
+    expect(q('gruppo-saldo').check({ ...base, content: 'Marco ti deve **25 €**.' }, d)).toBeNull()
+    expect(q('gruppo-saldo').check({ ...base, content: 'Non lo so.' }, d)).not.toBeNull()
+    expect(q('gruppo-spesa').check({ ...base, toolsUsed: ['aggiungi_spesa_gruppo'] }, d)).toBeNull()
+    expect(q('gruppo-spesa').check({ ...base, toolsUsed: ['aggiungi_spesa_gruppo', 'aggiungi_movimento'] }, d)).not.toBeNull()
+    expect(q('gruppo-spesa').check(base, d)).not.toBeNull()
+    expect(q('mese').check({ ...base, content: 'Boh, un po’.' }, d)).not.toBeNull()
     expect(q('saluto').check({ ...base, content: 'Sono Gruzzolo, il tuo consulente.' }, d)).toBeNull()
     expect(q('saluto').check({ ...base, content: 'Hai 500 €.' }, d)).not.toBeNull()
   })

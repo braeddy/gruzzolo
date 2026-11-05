@@ -51,7 +51,8 @@ export function AccountEditPage() {
       name: name.trim(),
       kind,
       emoji,
-      initialBalance: parseAmount(initial) ?? 0,
+      // un conto normale tiene la cifra che aveva: qui non si chiede più
+      initialBalance: isPot || kind === 'risparmio' ? (parseAmount(initial) ?? 0) : (data?.accounts.find((a) => a.id === id)?.initialBalance ?? 0),
       target: isPot ? (parseAmount(target) ?? undefined) : undefined,
       deadline: isPot && deadline ? deadline : undefined,
       isEmergency: isPot ? isEmergency : undefined,
@@ -72,11 +73,11 @@ export function AccountEditPage() {
   async function remove() {
     if (!id || !confirm('Eliminare? Se ci sono movimenti verrà solo nascosto, senza perdere lo storico.')) return
     await removeAccount(id)
-    navigate('/patrimonio', { replace: true })
+    navigate(isPot ? '/obiettivi' : '/impostazioni/conti', { replace: true })
   }
 
   return (
-    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back="/patrimonio">
+    <Screen title={id ? 'Modifica' : isPot ? 'Nuovo salvadanaio' : 'Nuovo conto'} back={isPot ? '/obiettivi' : '/impostazioni/conti'}>
       <form onSubmit={submit} className="space-y-4">
         <SelectField
           label="Tipo"
@@ -122,12 +123,15 @@ export function AccountEditPage() {
         {isPot && (
           <TextField label="Entro quando (facoltativo)" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         )}
-        <MoneyField
-          label={isPot ? 'Quanto hai già messo da parte' : 'Saldo iniziale'}
-          value={initial}
-          onChange={(e) => setInitial(e.target.value)}
-          hint={id ? 'Il saldo di partenza: i movimenti si aggiungono da soli.' : undefined}
-        />
+        {/* di un conto normale l'app non ha bisogno di sapere quanto c'è: guarda i movimenti del mese */}
+        {(isPot || kind === 'risparmio') && (
+          <MoneyField
+            label="Quanto hai già messo da parte"
+            value={initial}
+            onChange={(e) => setInitial(e.target.value)}
+            hint={id ? 'La cifra di partenza: i versamenti si aggiungono da soli.' : undefined}
+          />
+        )}
         {isPot && (
           <Toggle
             checked={isEmergency}

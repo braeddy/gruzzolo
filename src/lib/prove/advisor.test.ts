@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, data, debt, monthly, recurring, tx } from './dati'
-import { calculate, debtPlan, detectSubscriptions, idleCash, moneyPlan, savingOpportunities, scenario } from '../advisor'
+import { calculate, debtPlan, detectSubscriptions, moneyPlan, savingOpportunities, scenario } from '../advisor'
 import { debtStatus, payoff } from '../finance'
 import { addDays, monthOf, shiftMonth, today } from '../dates'
 import { capLines, evaluatePlan, plannedIncome, proposeBudgets, savingTarget } from '../budgetPlan'
@@ -33,7 +33,7 @@ describe('la strada da seguire', () => {
 
   it('un debito caro viene prima del fondo completo, uno leggero dopo', () => {
     const p = moneyPlan(data({ accounts: accounts(0, 100000), transactions: life(), debts: [debt({ id: 'caro', initialBalance: 200000, rate: 12, monthly: 0 }), debt({ id: 'leggero', initialBalance: 200000, rate: 5, monthly: 0 })] }))
-    expect(p.steps.filter((s) => !s.done).map((s) => s.kind)).toEqual(['debito-caro', 'fondo', 'debito', 'investi'])
+    expect(p.steps.filter((s) => !s.done).map((s) => s.kind)).toEqual(['debito-caro', 'fondo', 'debito', 'ritmo'])
   })
 
   it('un debito sotto il 4% non si anticipa', () => {
@@ -53,9 +53,10 @@ describe('la strada da seguire', () => {
     expect(fondo.monthly).toBe(100000)
   })
 
-  it('con le basi a posto consiglia di investire quello che avanza', () => {
+  it('con le basi a posto dice di tenere il ritmo, senza spingere a investire', () => {
     const p = moneyPlan(data({ accounts: accounts(0, 600000), transactions: life() }))
-    expect(p.next?.kind).toBe('investi')
+    expect(p.next?.kind).toBe('ritmo')
+    expect(p.next?.title).not.toMatch(/invest/i)
     expect(p.next?.monthly).toBe(100000)
   })
 
@@ -63,12 +64,6 @@ describe('la strada da seguire', () => {
     const p = moneyPlan(data({ accounts: accounts(0, 0), transactions: life() }))
     const [a, b] = p.steps.filter((s) => s.until)
     expect(a.until! < b.until!).toBe(true)
-  })
-
-  it('riconosce i soldi fermi sul conto', () => {
-    // 3 mesi da 1.000 € in più sul conto, spese da 1.000 € al mese: se ne tengono 1.500
-    expect(idleCash(data({ accounts: accounts(500000, 0), transactions: life() }))).toBe(650000)
-    expect(idleCash(data({ accounts: accounts(-200000, 0), transactions: life() }))).toBe(0)
   })
 })
 

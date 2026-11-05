@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { Plus } from 'lucide-react'
 import { HeaderLink, Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Card, Empty, SectionTitle, Stat } from '../../components/ui'
+import { icons } from '../../components/icons'
+import { Card, Empty, IconTile, SectionTitle, Stat } from '../../components/ui'
 import type { Recurring } from '../../lib/db'
 import { dayLabel } from '../../lib/dates'
 import { monthlyEquivalent, type Data } from '../../lib/finance'
@@ -22,7 +23,7 @@ export function RecurringPage() {
   return (
     <Screen
       title="Spese e entrate fisse"
-      back="/impostazioni"
+      back="/"
       right={
         <HeaderLink to="/impostazioni/ricorrenti/nuovo" label="Nuovo ricorrente">
           <Plus className="size-7" strokeWidth={1.8} />
@@ -30,8 +31,8 @@ export function RecurringPage() {
       }
     >
       {active.length === 0 && inactive.length === 0 ? (
-        <Empty emoji="🔁" title="Niente di ricorrente">
-          Stipendio, affitto, Netflix, bollo auto, PAC: inseriscili una volta e si registreranno da soli alla data giusta.
+        <Empty emoji={icons.fisse} title="Niente di fisso">
+          Stipendio, affitto, Netflix, bollo auto: inseriscili una volta e si registreranno da soli alla data giusta.
         </Empty>
       ) : (
         <>
@@ -42,7 +43,7 @@ export function RecurringPage() {
           </Card>
           <p className="mt-2 text-sm text-muted">Le spese che non sono mensili (bollo, assicurazione, abbonamenti trimestrali) sono divise per mese nei totali.</p>
           <SectionTitle>Prossimi</SectionTitle>
-          <div className="-mx-4">
+          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
             {active.map((r) => (
               <RecurringRow key={r.id} data={data} r={r} />
             ))}
@@ -50,7 +51,7 @@ export function RecurringPage() {
           {inactive.length > 0 && (
             <>
               <SectionTitle>In pausa o finiti</SectionTitle>
-              <div className="-mx-4 opacity-60">
+              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card opacity-70 shadow-card">
                 {inactive.map((r) => (
                   <RecurringRow key={r.id} data={data} r={r} />
                 ))}
@@ -66,22 +67,19 @@ export function RecurringPage() {
 function RecurringRow({ data, r }: { data: Data; r: Recurring }) {
   const cat = data.categories.find((c) => c.id === r.categoryId)
   const to = data.accounts.find((a) => a.id === r.toAccountId)
-  const holding = data.holdings.find((h) => h.id === r.holdingId)
-  const emoji = r.kind === 'investimento' ? '📈' : r.kind === 'trasferimento' ? (to?.emoji ?? '🔁') : (cat?.emoji ?? '🔹')
-  const title = r.note || (r.kind === 'investimento' ? `PAC ${holding?.name ?? ''}` : r.kind === 'trasferimento' ? `Verso ${to?.name ?? ''}` : cat?.name)
+  const emoji = r.kind === 'investimento' ? '📦' : r.kind === 'trasferimento' ? (to?.emoji ?? '🔁') : (cat?.emoji ?? '🔹')
+  const title = r.note || (r.kind === 'investimento' ? 'Versamento' : r.kind === 'trasferimento' ? `Verso ${to?.name ?? ''}` : cat?.name)
   const plus = r.kind === 'entrata'
   return (
-    <Link to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 px-4 py-2.5 active:bg-ink/[.04]">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fill text-xl" aria-hidden="true">
-        {emoji}
-      </span>
+    <Link to={`/impostazioni/ricorrenti/${r.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-fill/60 active:bg-fill">
+      <IconTile icon={emoji} tone={plus ? 'in' : 'neutral'} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-semibold">{title}</span>
         <span className="block truncate text-sm text-muted">
           {frequencyLabel(r)} · {r.active ? dayLabel(r.nextDate) : 'in pausa'}
         </span>
       </span>
-      <span className={`shrink-0 font-semibold tabular-nums ${plus ? 'text-brand' : ''}`}>
+      <span className={`shrink-0 font-bold tabular-nums ${plus ? 'text-in-ink' : ''}`}>
         {plus ? '+' : '−'}
         {eur(r.amount)}
       </span>

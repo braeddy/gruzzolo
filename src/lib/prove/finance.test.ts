@@ -1,27 +1,125 @@
 import { describe, expect, it } from 'vitest'
-import { catId, data, debt, monthly, recurring, tx } from './dati'
-import { affordability, debtStatus, debtTotals, emergency, interestYear, monthTotals, simulate, totals, typical } from '../finance'
-import { monthOf, today } from '../dates'
+import { catId, conto, data, debt, monthly, recurring, tx } from './dati'
+import { affordability, balances, debtStatus, debtTotals, emergency, monthFlow, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 
 // Prove sui calcoli: se un numero cambia senza volerlo, qui si rompe subito qualcosa.
 
-describe('saldi e patrimonio', () => {
+describe('saldi', () => {
   it('toglie le uscite e somma le entrate', () => {
     const d = data({ transactions: [tx({ amount: 20000, date: today() }), tx({ amount: 50000, date: today(), kind: 'entrata' })] })
-    expect(totals(d).liquid).toBe(100000 - 20000 + 50000)
+    expect(balances(d).get('conto')).toBe(100000 - 20000 + 50000)
   })
 
-  it('un trasferimento sposta i soldi senza cambiare il patrimonio', () => {
+  it('un trasferimento sposta i soldi da un conto all’altro', () => {
     const d = data({ transactions: [tx({ amount: 30000, date: today(), kind: 'trasferimento', toAccountId: 'risparmi' })] })
-    const t = totals(d)
-    expect(t.liquid).toBe(70000)
-    expect(t.savings).toBe(30000)
-    expect(t.netWorth).toBe(100000)
+    const bal = balances(d)
+    expect(bal.get('conto')).toBe(70000)
+    expect(bal.get('risparmi')).toBe(30000)
+    expect(setAside(d)).toBe(30000)
+  })
+})
+
+describe('il mese: entrate contro uscite', () => {
+  const now = monthOf(today())
+  const first = `${now}-01`
+
+  it('quello che resta è entrate meno uscite meno quello che è stato messo da parte', () => {
+    const f = monthFlow(
+      data({
+        transactions: [
+          tx({ amount: 150000, date: first, kind: 'entrata', categoryId: catId('Stipendio') }),
+          tx({ amount: 40000, date: first, categoryId: catId('Spesa') }),
+          tx({ amount: 20000, date: first, kind: 'trasferimento', toAccountId: 'risparmi' }),
+        ],
+      }),
+      now,
+    )
+    expect(f.income).toBe(150000)
+    expect(f.expense).toBe(40000)
+    expect(f.saved).toBe(20000)
+    expect(f.left).toBe(90000)
+    expect(f.share).toBeCloseTo(40000 / 150000)
+    expect(f.estimated).toBe(false)
   })
 
-  it('i debiti abbassano il patrimonio netto', () => {
-    const d = data({ debts: [debt({ initialBalance: 40000 })] })
-    expect(totals(d).netWorth).toBe(60000)
+  it('non guarda mai il saldo dei conti: se il saldo è sballato il mese non cambia', () => {
+    const transactions = [tx({ amount: 150000, date: first, kind: 'entrata' }), tx({ amount: 40000, date: first, categoryId: catId('Spesa') })]
+    const a = monthFlow(data({ transactions }), now)
+    const b = monthFlow(data({ transactions, accounts: [{ ...conto, initialBalance: -999999 }] }), now)
+    expect(b.left).toBe(a.left)
+    expect(b.room).toBe(a.room)
+    expect(safeToSpend(data({ transactions, accounts: [{ ...conto, initialBalance: -999999 }] })).amount).toBe(safeToSpend(data({ transactions })).amount)
+  })
+
+  it('prima dello stipendio usa quanto entra di solito, e lo dice', () => {
+    const f = monthFlow(data({ transactions: [...monthly(3, { amount: 180000, kind: 'entrata', categoryId: catId('Stipendio') }), tx({ amount: 5000, date: first, categoryId: catId('Spesa') })] }), now)
+    expect(f.estimated).toBe(true)
+    expect(f.received).toBe(0)
+    expect(f.income).toBe(180000)
+    expect(f.left).toBe(175000)
+  })
+
+  it('uno stipendio programmato per oggi o dopo conta come entrata in arrivo, senza stime', () => {
+    const f = monthFlow(data({ recurring: [recurring({ amount: 120000, kind: 'entrata', nextDate: today() })] }), now)
+    expect(f.expectedIncome).toBe(120000)
+    expect(f.income).toBe(120000)
+    expect(f.estimated).toBe(false)
+  })
+
+  it('un rimborso piccolo non si scambia per lo stipendio', () => {
+    const f = monthFlow(data({ transactions: [...monthly(3, { amount: 180000, kind: 'entrata' }), tx({ amount: 2000, date: first, kind: 'entrata' })] }), now)
+    expect(f.estimated).toBe(true)
+    expect(f.income).toBe(180000)
+  })
+
+  it('le spese fisse ancora da pagare abbassano quello che si può spendere', () => {
+    const f = monthFlow(data({ transactions: [tx({ amount: 150000, date: first, kind: 'entrata' })], recurring: [recurring({ amount: 60000, nextDate: today() })] }), now)
+    expect(f.left).toBe(150000)
+    expect(f.fixedToCome).toBe(60000)
+    expect(f.room).toBe(90000)
+    expect(f.perDay).toBe(Math.round(90000 / f.daysLeft))
+  })
+
+  it('i versamenti automatici in un salvadanaio contano come già messi da parte', () => {
+    const f = monthFlow(data({ transactions: [tx({ amount: 150000, date: first, kind: 'entrata' })], recurring: [recurring({ amount: 10000, kind: 'trasferimento', toAccountId: 'risparmi', nextDate: today() })] }), now)
+    expect(f.savedToCome).toBe(10000)
+    expect(f.room).toBe(140000)
+  })
+
+  it('una spesa grossa una tantum non fa esplodere la previsione', () => {
+    const base = [...monthly(3, { amount: 150000, kind: 'entrata' }), ...monthly(3, { amount: 60000, categoryId: catId('Spesa') })]
+    const senza = monthFlow(data({ transactions: base }), now)
+    const con = monthFlow(data({ transactions: [...base, tx({ amount: 80000, date: first, categoryId: catId('Shopping') })] }), now)
+    expect(con.pace).toBe(senza.pace)
+    expect(con.forecastExpense - senza.forecastExpense).toBe(80000)
+  })
+
+  it('un mese passato racconta solo quello che è successo', () => {
+    const past = shiftMonth(now, -1)
+    const f = monthFlow(data({ transactions: [tx({ amount: 90000, date: `${past}-03`, kind: 'entrata' }), tx({ amount: 100000, date: `${past}-04`, categoryId: catId('Spesa') })], recurring: [recurring({ amount: 50000, nextDate: today() })] }), past)
+    expect(f.current).toBe(false)
+    expect(f.income).toBe(90000)
+    expect(f.left).toBe(-10000)
+    expect(f.fixedToCome).toBe(0)
+    expect(f.day).toBe(daysInMonth(past))
+    expect(f.daysLeft).toBe(0)
+  })
+
+  it('senza nessun dato non inventa niente', () => {
+    const f = monthFlow(data(), now)
+    expect(f.income).toBe(0)
+    expect(f.expense).toBe(0)
+    expect(f.estimated).toBe(false)
+  })
+
+  it('il margine per una spesa toglie anche le spese di ogni giorno e un cuscinetto', () => {
+    const d = data({ transactions: [...monthly(3, { amount: 200000, kind: 'entrata' }), ...monthly(3, { amount: 80000, categoryId: catId('Spesa') })] })
+    const s = safeToSpend(d)
+    expect(s.cushion).toBe(8000)
+    expect(s.amount).toBe(s.room - s.variableRest - s.cushion)
+    expect(s.until.slice(0, 7)).toBe(now)
+    expect(addDays(s.until, 1).slice(0, 7)).not.toBe(now)
   })
 })
 
@@ -100,39 +198,6 @@ describe('debiti', () => {
   })
 })
 
-describe('interessi dei conti deposito', () => {
-  it('toglie tasse e imposta di bollo', () => {
-    const y = interestYear({
-      id: 'h',
-      name: 'Deposito',
-      kind: 'deposito',
-      initialInvested: 1000000,
-      currentValue: 1000000,
-      valueUpdatedAt: today(),
-      rate: 3,
-      createdAt: '2024-01-01',
-    })!
-    expect(y.gross).toBe(30000)
-    expect(y.tax).toBe(7800)
-    expect(y.stamp).toBe(2000)
-    expect(y.net).toBe(20200)
-  })
-
-  it('sui titoli di Stato la tassa è del 12,5%', () => {
-    const y = interestYear({
-      id: 'h',
-      name: 'BTP',
-      kind: 'titoli_stato',
-      initialInvested: 1000000,
-      currentValue: 1000000,
-      valueUpdatedAt: today(),
-      rate: 4,
-      createdAt: '2024-01-01',
-    })!
-    expect(y.tax).toBe(5000)
-  })
-})
-
 describe('posso permettermelo', () => {
   const ricco = () =>
     data({
@@ -164,18 +229,8 @@ describe('spese fisse', () => {
   })
 })
 
-describe('simulazione', () => {
-  it('calcola interesse composto, tasse e valore in euro di oggi', () => {
-    const s = simulate({ initial: 100000, monthly: 10000, years: 10, annualRate: 5 })
-    expect(s.contributed).toBe(100000 + 10000 * 120)
-    expect(s.final).toBeGreaterThan(s.contributed)
-    expect(s.net).toBeLessThan(s.final)
-    expect(s.real).toBeLessThan(s.net)
-  })
-})
-
 describe('totali del mese', () => {
-  it('non conta trasferimenti e investimenti come spesa', () => {
+  it('non conta trasferimenti e vecchi investimenti come spesa', () => {
     const month = monthOf(today())
     const d = data({
       transactions: [
@@ -186,6 +241,7 @@ describe('totali del mese', () => {
     })
     const m = monthTotals(d, month)
     expect(m.expense).toBe(5000)
-    expect(m.invested).toBe(20000)
+    // i vecchi investimenti restano soldi messi da parte in quel mese
+    expect(monthFlow(d, month).saved).toBe(70000)
   })
 })

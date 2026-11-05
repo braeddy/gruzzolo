@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Camera, Sparkles, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Camera, ChevronRight, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { Button, ButtonLink, Chip, ErrorMessage, Notice, Segmented, SelectField, TextField } from '../components/ui'
+import { Button, ButtonLink, Chip, ErrorMessage, IconTile, Notice, Segmented, SelectField, TextField } from '../components/ui'
 import { TxAdvice } from '../components/TxAdvice'
 import { describeTx } from '../components/TxRow'
 import { groupOfTransaction } from '../lib/groups'
@@ -19,7 +19,7 @@ import { deleteTransaction, nextOccurrence, saveTransaction } from '../lib/ops'
 import { quickParse } from '../lib/quickParse'
 import { useData } from '../lib/useData'
 
-type Mode = 'uscita' | 'entrata' | 'trasferimento' | 'investimento'
+type Mode = 'uscita' | 'entrata' | 'trasferimento'
 
 export function TransactionEditPage() {
   const { id } = useParams()
@@ -32,8 +32,6 @@ export function TransactionEditPage() {
   const [categoryId, setCategoryId] = useState<string | undefined>()
   const [accountId, setAccountId] = useState(params.get('conto') ?? '')
   const [toAccountId, setToAccountId] = useState(params.get('verso') ?? '')
-  const [quantity, setQuantity] = useState('')
-  const [holdingId, setHoldingId] = useState(params.get('investimento') ?? '')
   const [date, setDate] = useState(today())
   const [note, setNote] = useState('')
   const [repeat, setRepeat] = useState<Frequency | ''>('')
@@ -55,8 +53,6 @@ export function TransactionEditPage() {
       setCategoryId(t.categoryId)
       setAccountId(t.accountId)
       setToAccountId(t.toAccountId ?? '')
-      setHoldingId(t.holdingId ?? '')
-      setQuantity(t.quantity ? String(t.quantity).replace('.', ',') : '')
       setDate(t.date)
       setNote(t.note)
     } else {
@@ -109,13 +105,35 @@ export function TransactionEditPage() {
     )
   }
 
+  // un movimento di quando l'app seguiva anche gli investimenti: resta in elenco, si può solo eliminare
+  if (id && (kind === 'investimento' || kind === 'disinvestimento')) {
+    const old = data.transactions.find((t) => t.id === id)
+    return (
+      <Screen title="Movimento" back="/movimenti">
+        <div className="rounded-2xl border border-line bg-card p-4 text-center shadow-card">
+          <p className="text-lg font-bold">{old?.note || (kind === 'investimento' ? 'Investimento' : 'Disinvestimento')}</p>
+          <p className="text-[2rem] font-extrabold">{eur(old?.amount ?? 0)}</p>
+          <p className="text-base text-muted">{date}</p>
+        </div>
+        <Notice className="mt-4">L’app non segue più gli investimenti: questo movimento conta tra i soldi messi da parte in quel mese. Se non ti serve puoi eliminarlo.</Notice>
+        <Button
+          variant="danger"
+          className="mt-4 w-full"
+          onClick={async () => {
+            if (!confirm('Eliminare questo movimento?')) return
+            await deleteTransaction(id)
+            navigate(-1)
+          }}
+        >
+          <Trash2 className="size-5" aria-hidden="true" />
+          Elimina movimento
+        </Button>
+      </Screen>
+    )
+  }
+
   const accounts = data.accounts.filter((a) => a.kind !== 'gruppo' && (!a.archived || a.id === accountId || a.id === toAccountId))
-  const holdings = data.holdings.filter((h) => !h.archived || h.id === holdingId)
-  const mode: Mode = kind === 'disinvestimento' ? 'investimento' : (kind as Mode)
-  const holding = data.holdings.find((h) => h.id === holdingId)
-  /** investimento con prezzo automatico: servono le quote */
-  const tracked = (kind === 'investimento' || kind === 'disinvestimento') && !!holding?.symbol
-  const cents = parseAmount(amount)
+  const mode = kind as Mode
   const catGroup = kind === 'entrata' ? 'entrata' : 'uscita'
   const categories = data.categories.filter((c) => !c.archived && (catGroup === 'entrata' ? c.group === 'entrata' : c.group !== 'entrata'))
 
@@ -142,10 +160,6 @@ export function TransactionEditPage() {
     if (!cents) return setError('Scrivi un importo valido, per esempio 12,50.')
     if (!accountId) return setError('Scegli il conto.')
     if (kind === 'trasferimento' && (!toAccountId || toAccountId === accountId)) return setError('Scegli un conto di destinazione diverso.')
-    if ((kind === 'investimento' || kind === 'disinvestimento') && !holdingId) return setError('Scegli l’investimento (o crealo prima in Investimenti).')
-    const qty = quantity.trim() ? Number(quantity.trim().replace(/\./g, '').replace(',', '.')) : undefined
-    if (qty !== undefined && !(qty > 0)) return setError('Il numero di quote non è valido (es. 2 oppure 0,015).')
-    if (tracked && qty === undefined) return setError('Scrivi quante quote hai comprato o venduto: serve per calcolare il valore.')
     setBusy(true)
     const tx: Omit<Transaction, 'id' | 'createdAt'> & { id?: string } = {
       id,
@@ -153,8 +167,6 @@ export function TransactionEditPage() {
       amount: cents,
       accountId,
       toAccountId: kind === 'trasferimento' ? toAccountId : undefined,
-      holdingId: kind === 'investimento' || kind === 'disinvestimento' ? holdingId : undefined,
-      quantity: tracked ? qty : undefined,
       categoryId: kind === 'uscita' || kind === 'entrata' ? (categoryId ?? findCategory(data, kind === 'entrata' ? 'Altre entrate' : 'Altro', kind)?.id) : undefined,
       date,
       note: note.trim(),
@@ -168,7 +180,6 @@ export function TransactionEditPage() {
         amount: tx.amount,
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,
-        holdingId: tx.holdingId,
         categoryId: tx.categoryId,
         note: tx.note,
         frequency: repeat,
@@ -190,13 +201,15 @@ export function TransactionEditPage() {
   }
 
   const liquidFirst = [...accounts].sort((a, b) => Number(isLiquid(b)) - Number(isLiquid(a)))
+  // spese ed entrate passano da conti e contanti: i salvadanai si scelgono solo per spostare i soldi
+  const sources = kind === 'trasferimento' ? liquidFirst : liquidFirst.filter((a) => isLiquid(a) || a.id === accountId)
 
   return (
     <Screen
       title={id ? 'Modifica movimento' : 'Nuovo movimento'}
       back="/"
       right={
-        <button type="button" onClick={() => submit()} disabled={busy} className="px-3 text-lg font-semibold text-brand disabled:opacity-40">
+        <button type="button" onClick={() => submit()} disabled={busy} className="px-3 text-lg font-semibold text-brand-ink disabled:opacity-40">
           Salva
         </button>
       }
@@ -213,7 +226,6 @@ export function TransactionEditPage() {
             { value: 'uscita', label: 'Uscita' },
             { value: 'entrata', label: 'Entrata' },
             { value: 'trasferimento', label: 'Sposta' },
-            { value: 'investimento', label: 'Investi' },
           ]}
         />
 
@@ -231,15 +243,36 @@ export function TransactionEditPage() {
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))}
               autoFocus={!id}
-              className="w-full max-w-[240px] bg-transparent text-center text-5xl font-bold tracking-tight outline-none placeholder:text-fill-strong"
+              style={{ width: `${Math.max(1, amount.length) + 0.6}ch` }}
+              className="max-w-[80%] bg-transparent text-center text-5xl font-extrabold tracking-tight outline-none placeholder:text-muted/40"
             />
             <span className="text-3xl font-bold text-muted">€</span>
           </div>
         </div>
 
+        {/* la scorciatoia per i gruppi: cifra e nota già scritte passano con te */}
+        {!id && kind === 'uscita' && data.groups.length > 0 && (
+          <fieldset>
+            <legend className="mb-2 text-base font-semibold">È da dividere con un gruppo?</legend>
+            <div className="space-y-2">
+              {data.groups.map((g) => (
+                <Link
+                  key={g.id}
+                  to={`/gruppi/${g.id}/spesa?${new URLSearchParams({ importo: amount, titolo: note, data: date })}`}
+                  className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-card px-3 py-2 hover:bg-fill"
+                >
+                  <IconTile icon={g.emoji} tone="friends" size="sm" />
+                  <span className="min-w-0 flex-1 truncate text-base font-semibold">Dividila con {g.name}</span>
+                  <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {(kind === 'uscita' || kind === 'entrata') && (
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold">Categoria</legend>
+            <legend className="mb-2 text-base font-semibold">Categoria</legend>
             <div className="grid grid-cols-4 gap-2">
               {categories.map((c) => (
                 <button
@@ -252,65 +285,30 @@ export function TransactionEditPage() {
                   <span className="text-2xl" aria-hidden="true">
                     {c.emoji}
                   </span>
-                  <span className="line-clamp-2 text-xs leading-tight">{c.name}</span>
+                  <span className="line-clamp-2 text-[0.8125rem] leading-tight">{c.name}</span>
                 </button>
               ))}
             </div>
           </fieldset>
         )}
 
-        {kind === 'investimento' || kind === 'disinvestimento' ? (
-          <>
-            <Segmented
-              label="Compri o vendi"
-              value={kind}
-              onChange={(v) => setKind(v)}
-              options={[
-                { value: 'investimento', label: 'Compro / verso' },
-                { value: 'disinvestimento', label: 'Vendo / ritiro' },
-              ]}
-            />
-            <SelectField label="Investimento" value={holdingId} onChange={(e) => setHoldingId(e.target.value)}>
-              <option value="">Scegli…</option>
-              {holdings.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name}
-                </option>
+        {/* con un conto solo non c'è niente da scegliere: si salta la domanda */}
+        {(sources.length > 1 || kind === 'trasferimento') && (
+          <fieldset>
+            <legend className="mb-2 text-base font-semibold">{kind === 'trasferimento' ? 'Da' : kind === 'entrata' ? 'Sul conto' : 'Dal conto'}</legend>
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+              {sources.map((a) => (
+                <Chip key={a.id} active={accountId === a.id} onClick={() => setAccountId(a.id)}>
+                  {a.emoji} {a.name}
+                </Chip>
               ))}
-            </SelectField>
-            {tracked && (
-              <TextField
-                label={kind === 'investimento' ? 'Quote comprate' : 'Quote vendute'}
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                inputMode="decimal"
-                placeholder="Es. 2 oppure 0,015"
-                hint={
-                  holding?.price
-                    ? `Prezzo attuale ${holding.price.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €${cents ? ` → circa ${(cents / 100 / holding.price).toLocaleString('it-IT', { maximumFractionDigits: 4 })} quote` : ''}`
-                    : undefined
-                }
-              />
-            )}
-          </>
-        ) : null}
-
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold">
-            {kind === 'trasferimento' ? 'Da' : kind === 'entrata' || kind === 'disinvestimento' ? 'Sul conto' : 'Dal conto'}
-          </legend>
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {liquidFirst.map((a) => (
-              <Chip key={a.id} active={accountId === a.id} onClick={() => setAccountId(a.id)}>
-                {a.emoji} {a.name}
-              </Chip>
-            ))}
-          </div>
-        </fieldset>
+            </div>
+          </fieldset>
+        )}
 
         {kind === 'trasferimento' && (
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold">Verso</legend>
+            <legend className="mb-2 text-base font-semibold">Verso</legend>
             <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
               {accounts
                 .filter((a) => a.id !== accountId)
@@ -325,7 +323,7 @@ export function TransactionEditPage() {
         )}
 
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold">Quando</legend>
+          <legend className="mb-2 text-base font-semibold">Quando</legend>
           <div className="flex flex-wrap items-center gap-2">
             <Chip active={date === today()} onClick={() => setDate(today())}>
               Oggi
@@ -338,7 +336,7 @@ export function TransactionEditPage() {
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
               aria-label="Altra data"
-              className="h-9 rounded-full border border-line bg-card px-3 text-base"
+              className="h-11 rounded-full border border-line bg-card px-3 text-base"
             />
           </div>
         </fieldset>
@@ -346,7 +344,7 @@ export function TransactionEditPage() {
         <TextField label="Nota" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Es. Pizza con Marco" />
 
         {!id && (
-          <SelectField label="Ripeti" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | '')} hint="Per stipendio, affitto, abbonamenti, PAC: si registrerà da solo.">
+          <SelectField label="Ripeti" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | '')} hint="Per stipendio, affitto, abbonamenti: si registrerà da solo.">
             <option value="">Mai</option>
             {(Object.keys(frequencies) as Frequency[])
               .filter((f) => f !== 'personalizzata')
@@ -430,9 +428,9 @@ function SmartInput({
   }
 
   return (
-    <div className="mb-5 rounded-2xl bg-gradient-to-br from-brand-soft to-info-soft p-3">
+    <div className="mb-5 rounded-2xl bg-brand-soft p-3">
       <div className="flex items-center gap-2">
-        <Sparkles className="size-4 shrink-0 text-brand" aria-hidden="true" />
+        <Sparkles className="size-4 shrink-0 text-brand-ink" aria-hidden="true" />
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}

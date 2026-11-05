@@ -1,16 +1,15 @@
 import { useState } from 'react'
-import { Bot, Brain, CalendarClock, Info, Landmark, LayoutDashboard, LayoutGrid, Lock, Mic, Moon, PiggyBank, RefreshCw, SaveAll, ShieldCheck, Sun, SunMoon, Tags, UserRound, Wallet } from 'lucide-react'
+import { Bot, Info, LayoutDashboard, Lock, Mic, Moon, RefreshCw, SaveAll, ShieldCheck, Sun, SunMoon, Tags, UserRound, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
+import { icons } from '../../components/icons'
 import { RowLink, Section } from '../../components/ui'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
 import { savingMethods } from '../../lib/labels'
-import { eur } from '../../lib/money'
 import { useSyncState } from '../../lib/sync'
 import { getTextSize, setTextSize, textSizes, type TextSize } from '../../lib/textSize'
 import { getTheme, setTheme, themes, type Theme } from '../../lib/theme'
-import { debtTotals } from '../../lib/finance'
 import { useData } from '../../lib/useData'
 
 // Menu delle impostazioni: gruppi di righe con freccia, dalla più usata alla meno usata
@@ -21,13 +20,12 @@ export function SettingsPage() {
   const [tema, setTema] = useState<Theme>(getTheme)
   if (!data) return <Splash />
   const s = data.settings
-  const debts = debtTotals(data)
   const backupAge = s.lastBackup ? daysBetween(s.lastBackup.slice(0, 10), today()) : null
 
   return (
     <Screen title="Impostazioni" back="/">
       <section className="mb-5">
-        <h2 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">Aspetto</h2>
+        <h2 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">Aspetto</h2>
         <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
           <div className="p-4">
             <p className="mb-2 text-base font-semibold">Grandezza del testo</p>
@@ -83,43 +81,34 @@ export function SettingsPage() {
             <p className="mt-2 text-sm text-muted">{themes.find((t) => t.value === tema)?.hint}</p>
           </div>
           <RowLink to="/impostazioni/home" icon={LayoutDashboard} detail="Scegli i riquadri e il loro ordine">
-            Cosa vedere in Home
+            Cosa vedere nella pagina del mese
           </RowLink>
         </div>
       </section>
       <Section title="Tu">
-        <RowLink to="/impostazioni/profilo" icon={UserRound} detail="Lavoro, entrate, obiettivi, rischio">
-          Profilo finanziario
+        <RowLink to="/impostazioni/profilo" icon={UserRound} tone="brand" detail="Quanto guadagni, obiettivi">
+          Profilo
         </RowLink>
-        <RowLink to="/impostazioni/metodo" icon={PiggyBank} value={savingMethods[s.method].label}>
+        <RowLink to="/impostazioni/metodo" icon={icons.salvadanai} tone="saved" value={savingMethods[s.method].label}>
           Metodo di risparmio
         </RowLink>
       </Section>
-      <Section title="I tuoi soldi">
-        <RowLink to="/impostazioni/conti" icon={Wallet} value={data.accounts.filter((a) => !a.archived && a.kind !== 'gruppo').length}>
-          Conti e salvadanai
-        </RowLink>
-        <RowLink to="/impostazioni/ricorrenti" icon={CalendarClock} detail="Stipendio, affitto, abbonamenti, PAC">
-          Spese e entrate fisse
-        </RowLink>
-        <RowLink to="/impostazioni/budget" icon={LayoutGrid} value={s.monthlyBudget ? eur(s.monthlyBudget, { round: true }) : 'Da impostare'}>
-          Budget del mese
-        </RowLink>
-        <RowLink to="/debiti" icon={Landmark} value={debts.count || 'Nessuno'}>
-          Debiti e rate
-        </RowLink>
+      <Section title="Come registri i movimenti">
         <RowLink to="/impostazioni/categorie" icon={Tags}>
           Categorie
+        </RowLink>
+        <RowLink to="/impostazioni/conti" icon={Wallet} value={data.accounts.filter((a) => !a.archived && a.kind !== 'gruppo' && a.kind !== 'salvadanaio').length}>
+          Conti
         </RowLink>
         <RowLink to="/impostazioni/siri" icon={Mic} detail="Registra una spesa dicendolo a Siri">
           Scorciatoia per Siri
         </RowLink>
       </Section>
       <Section title="Intelligenza artificiale">
-        <RowLink to="/impostazioni/ai" icon={Bot} value={s.ai ? providers[s.ai.provider].label : 'Da collegare'}>
+        <RowLink to="/impostazioni/ai" icon={Bot} tone="brand" value={s.ai ? providers[s.ai.provider].label : 'Da collegare'}>
           Collegamento AI
         </RowLink>
-        <RowLink to="/impostazioni/memorie" icon={Brain} value={data.memories.length}>
+        <RowLink to="/impostazioni/memorie" icon={icons.memorie} tone="brand" value={data.memories.length}>
           Cosa ricorda di te
         </RowLink>
       </Section>

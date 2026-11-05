@@ -1,20 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowUp, Brain, ChevronRight, ClipboardCheck, ListChecks, MessageCircle, RefreshCw, Scale, Sparkles } from 'lucide-react'
+import { ArrowUp, ChevronRight, RefreshCw, Sparkles } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
+import { icons } from '../components/icons'
 import { InsightRow, NextMoveWidget, SavingTipsWidget } from '../components/widgets'
-import { Button, ButtonLink, ErrorMessage, TextLink, Widget } from '../components/ui'
+import { Button, ButtonLink, ErrorMessage, IconTile, TextLink, Widget } from '../components/ui'
 import { checkup } from '../lib/assistant'
 import { nowIso, setSetting } from '../lib/db'
 import { daysBetween, today } from '../lib/dates'
 import { insights } from '../lib/insights'
 import { useData } from '../lib/useData'
 
-const ideas = ['Quanto posso spendere al mese senza rimetterci?', 'Sto mettendo da parte abbastanza?', 'Ho dei soldi fermi: cosa ne faccio?']
+const ideas = ['Come sta andando questo mese?', 'Quanto posso ancora spendere?', 'Dove sto spendendo più del solito?']
 
-// Il consulente: chiedi, valuta un acquisto, fai il check-up. Sotto, i segnali calcolati sui tuoi numeri.
+// Il consulente, dall'alto: chiedi, valuta un acquisto, la prossima mossa, dove risparmiare, il check-up e i segnali.
 export function ConsultantPage() {
   const data = useData()
   const navigate = useNavigate()
@@ -48,9 +49,9 @@ export function ConsultantPage() {
   return (
     <Screen wide title="Consulente" subtitle="Consigli calcolati sui tuoi numeri">
       {!ai && (
-        <div className="mb-4 rounded-2xl border border-brand/30 bg-brand-soft p-4">
-          <p className="text-lg font-semibold">Collega l’AI per chat e check-up</p>
-          <p className="mt-1 text-base text-muted">È gratis e ci vogliono 2 minuti. I segnali qui sotto e «Posso permettermelo?» funzionano già anche senza.</p>
+        <div className="mb-4 rounded-2xl border border-line bg-brand-soft p-4">
+          <p className="text-lg font-semibold">Collega l’AI per la chat e il check-up</p>
+          <p className="mt-1 text-base">È gratis e ci vogliono 2 minuti. La prossima mossa, i segnali e «Posso permettermelo?» funzionano già anche senza.</p>
           <ButtonLink to="/impostazioni/ai" size="sm" className="mt-3">
             Collega l’AI
           </ButtonLink>
@@ -58,10 +59,8 @@ export function ConsultantPage() {
       )}
 
       <div className="gap-4 md:columns-2">
-        <NextMoveWidget data={data} roadmap />
-
-        <Widget title="Chiedi qualsiasi cosa" icon={MessageCircle} action={<TextLink to="/chat">Apri la chat</TextLink>}>
-          <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl border border-line p-1.5 pl-3 focus-within:border-brand">
+        <Widget title="Fai una domanda" icon={icons.chiedi} tone="brand" action={<TextLink to="/chat">La chat</TextLink>}>
+          <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl border border-line bg-field p-1.5 pl-3 focus-within:border-brand">
             <input
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -83,9 +82,7 @@ export function ConsultantPage() {
         </Widget>
 
         <Link to="/posso" className="mb-4 flex break-inside-avoid items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
-            <Scale className="size-6" />
-          </span>
+          <IconTile icon={icons.posso} tone="brand" />
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-bold">Posso permettermelo?</span>
             <span className="block text-base text-muted">Scrivi cosa vuoi comprare e il prezzo: ti dico sì o no, e perché.</span>
@@ -93,14 +90,17 @@ export function ConsultantPage() {
           <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
         </Link>
 
+        <NextMoveWidget data={data} roadmap />
+
         <SavingTipsWidget data={data} />
 
         <Widget
           title="Check-up dei conti"
-          icon={ClipboardCheck}
+          icon={icons.checkup}
+          tone="brand"
           action={
             saved && ai ? (
-              <button type="button" onClick={runCheckup} disabled={busy} className="flex min-h-11 items-center gap-1 text-base font-semibold text-brand disabled:opacity-50">
+              <button type="button" onClick={runCheckup} disabled={busy} className="flex min-h-11 items-center gap-1 text-base font-semibold text-brand-ink disabled:opacity-50">
                 <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
                 Rifai
               </button>
@@ -119,7 +119,7 @@ export function ConsultantPage() {
             </>
           ) : (
             <>
-              <p className="text-base text-muted">L’AI legge i tuoi movimenti e ti dice, senza giri di parole, cosa va bene, cosa sistemare e 3 cose da fare questo mese.</p>
+              <p className="text-base text-muted">L’AI legge entrate e uscite e ti dice, senza giri di parole, cosa va bene, cosa sistemare e 3 cose da fare questo mese.</p>
               <Button onClick={runCheckup} busy={busy} disabled={!ai} className="mt-3 w-full">
                 <Sparkles className="size-5" aria-hidden="true" />
                 Fai il check-up
@@ -134,7 +134,7 @@ export function ConsultantPage() {
           )}
         </Widget>
 
-        <Widget title="Segnali sui tuoi soldi" icon={ListChecks}>
+        <Widget title="Da tenere d’occhio" icon={icons.segnali} tone="warn">
           {list.length ? (
             <div className="divide-y divide-line">
               {list.map((x) => (
@@ -148,8 +148,8 @@ export function ConsultantPage() {
         </Widget>
       </div>
 
-      <Link to="/impostazioni/memorie" className="mt-2 flex min-h-12 w-fit items-center gap-2 rounded-xl px-1 text-base font-semibold text-brand">
-        <Brain className="size-5" aria-hidden="true" />
+      <Link to="/impostazioni/memorie" className="mt-2 flex min-h-12 w-fit items-center gap-2 rounded-xl px-1 text-base font-semibold text-brand-ink">
+        <icons.memorie className="size-5" aria-hidden="true" />
         Cosa ricorda di te
       </Link>
       <p className="mt-2 px-1 text-sm text-muted">

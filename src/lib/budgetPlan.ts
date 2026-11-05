@@ -204,7 +204,7 @@ export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeo
       id: 'emergenza',
       label: 'Fondo emergenza',
       tone: em.months < 1 ? 'bad' : 'warn',
-      detail: `Hai ${r(em.fund)}, cioè ${months1(em.months)} mesi di spese su ${em.targetMonths}. Finché non è pieno viene prima di qualsiasi investimento: con ${r(saving)} al mese messi da parte ci vogliono circa ${Math.ceil(Math.max(0, em.target - em.fund) / Math.max(1, saving))} mesi per completarlo.`,
+      detail: `Hai ${r(em.fund)}, cioè ${months1(em.months)} mesi di spese su ${em.targetMonths}. Finché non è pieno viene prima del resto: con ${r(saving)} al mese messi da parte ci vogliono circa ${Math.ceil(Math.max(0, em.target - em.fund) / Math.max(1, saving))} mesi per completarlo.`,
     })
 
   return { rules, shares, saving }

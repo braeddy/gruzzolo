@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Plus, UserPlus, X } from 'lucide-react'
+import { Copy, Plus, UserPlus, X } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
+import { icons } from '../../components/icons'
 import { BalanceText } from '../../components/groupParts'
-import { Button, ButtonLink, ErrorMessage, TextField } from '../../components/ui'
+import { Button, ButtonLink, ErrorMessage, IconTile, Notice, TextField } from '../../components/ui'
 import { formatCode } from '../../lib/crypto'
 import { isLiquid, ownAccounts } from '../../lib/finance'
 import { createGroup, groupEmojis, joinGroup, previewGroup, useGroupList, type GroupPreview, type GroupView } from '../../lib/groups'
@@ -15,17 +16,31 @@ import { useData } from '../../lib/useData'
 export function GroupsPage() {
   const list = useGroupList()
   if (!list) return <Splash />
+  const credit = list.reduce((s, v) => s + Math.max(0, v.state.myBalance), 0)
+  const debt = list.reduce((s, v) => s + Math.max(0, -v.state.myBalance), 0)
   return (
     <Screen wide title="Gruppi" subtitle="Spese divise con amici e famiglia">
       {list.length === 0 ? (
-        <div className="mx-auto max-w-md rounded-2xl border border-line bg-card p-6 text-center shadow-card">
-          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-soft text-3xl" aria-hidden="true">
-            👥
-          </div>
+        <div className="mx-auto max-w-md rounded-2xl border border-line bg-card p-5 shadow-card">
+          <IconTile icon={icons.gruppi} tone="friends" size="lg" />
           <h2 className="mt-3 text-xl font-bold">Dividete le spese senza fatica</h2>
-          <p className="mt-2 text-base text-muted">
-            Casa, vacanze, cene: ognuno segna quello che paga dalla sua app e tutti vedono le spese in tempo reale. Gruzzolo calcola chi deve quanto a chi.
-          </p>
+          <ol className="mt-3 space-y-3 text-base">
+            {[
+              ['Crea il gruppo', 'Casa, vacanza, cene: un gruppo per ogni giro di spese.'],
+              ['Manda l’invito', 'Un link su WhatsApp: chi lo tocca entra e sceglie il suo nome.'],
+              ['Segnate chi paga', 'Lo vedono tutti subito, e Gruzzolo calcola chi deve quanto a chi.'],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-friends-soft text-sm font-bold text-friends-ink" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span>
+                  <span className="block font-semibold">{title}</span>
+                  <span className="block text-muted">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
           <div className="mt-5 space-y-2">
             <ButtonLink to="/gruppi/nuovo" className="w-full">
               <Plus className="size-5" aria-hidden="true" />
@@ -39,17 +54,29 @@ export function GroupsPage() {
         </div>
       ) : (
         <>
+          {(credit > 0 || debt > 0) && (
+            <dl className="mb-3 grid grid-cols-2 gap-2 md:max-w-md">
+              <div className="rounded-2xl bg-saved-soft p-3.5">
+                <dt className="text-base font-semibold text-saved-ink">Ti devono</dt>
+                <dd className="text-2xl font-extrabold">{eur(credit, { round: true })}</dd>
+              </div>
+              <div className="rounded-2xl bg-out-soft p-3.5">
+                <dt className="text-base font-semibold text-out-ink">Devi</dt>
+                <dd className="text-2xl font-extrabold">{eur(debt, { round: true })}</dd>
+              </div>
+            </dl>
+          )}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {list.map((v) => (
               <GroupCard key={v.group.id} view={v} />
             ))}
           </div>
           <div className="mt-5 grid grid-cols-2 gap-2 md:max-w-md">
-            <ButtonLink to="/gruppi/nuovo">
+            <ButtonLink to="/gruppi/nuovo" size="sm" className="min-h-12 px-2">
               <Plus className="size-5" aria-hidden="true" />
               Nuovo gruppo
             </ButtonLink>
-            <ButtonLink to="/gruppi/entra" variant="secondary">
+            <ButtonLink to="/gruppi/entra" size="sm" variant="secondary" className="min-h-12 px-2">
               Ho un codice
             </ButtonLink>
           </div>
@@ -63,16 +90,14 @@ function GroupCard({ view }: { view: GroupView }) {
   const { group, state, unread, loaded } = view
   return (
     <Link to={`/gruppi/${group.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-card hover:bg-fill/40 active:bg-fill">
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-fill text-2xl" aria-hidden="true">
-        {loaded ? state.info.emoji : group.emoji}
-      </span>
+      <IconTile icon={loaded ? state.info.emoji : group.emoji} tone="friends" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate text-lg font-bold">{loaded ? state.info.name : group.name}</span>
-          {unread > 0 && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">{unread} nuove</span>}
+          {unread > 0 && <span className="shrink-0 rounded-full bg-friends px-2 py-0.5 text-xs font-bold text-white">{unread} nuove</span>}
         </span>
         <span className="block truncate text-sm text-muted">
-          {loaded ? `${state.members.length} persone · spese per ${eur(state.total, { round: true })}` : 'Carico le spese…'}
+          {loaded ? `${state.members.length} ${state.members.length === 1 ? 'persona' : 'persone'} · ${eur(state.total, { round: true })} di spese` : 'Carico le spese…'}
         </span>
       </span>
       {loaded && <BalanceText balance={state.myBalance} />}
@@ -180,16 +205,15 @@ export function GroupJoinPage() {
   const data = useData()
   const navigate = useNavigate()
   const [code, setCode] = useState(() => decodeURIComponent(location.hash.slice(1)))
+  const fromLink = useRef(code.replace(/[^0-9a-z]/gi, '').length === 24)
   const [preview, setPreview] = useState<GroupPreview | null>(null)
   const [choice, setChoice] = useState('')
   const [newName, setNewName] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  if (!data) return <Splash />
-  const name = newName ?? data.settings.profile.name
+  const [copied, setCopied] = useState(false)
 
-  async function find(e: FormEvent) {
-    e.preventDefault()
+  async function look() {
     setBusy(true)
     setError('')
     try {
@@ -199,6 +223,25 @@ export function GroupJoinPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  // arrivando dal link dell'invito il codice c'è già: si passa subito a "chi sei?"
+  useEffect(() => {
+    if (fromLink.current) {
+      fromLink.current = false
+      look()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (!data) return <Splash />
+  const name = newName ?? data.settings.profile.name
+  // su iPhone il link si apre in Safari, che ha dati separati dall'app installata sulla schermata Home
+  const inSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches && !(navigator as { standalone?: boolean }).standalone
+
+  async function find(e: FormEvent) {
+    e.preventDefault()
+    await look()
   }
 
   async function join() {
@@ -237,6 +280,22 @@ export function GroupJoinPage() {
         </form>
       ) : (
         <div className="space-y-5">
+          {inSafari && (
+            <Notice>
+              <strong>Hai già Gruzzolo sulla schermata Home?</strong> Copia il codice e aprilo da lì (Gruppi → «Ho un codice»): Safari e l’app tengono dati separati.
+              <button
+                type="button"
+                className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold underline"
+                onClick={async () => {
+                  await navigator.clipboard?.writeText(formatCode(preview.code)).catch(() => {})
+                  setCopied(true)
+                }}
+              >
+                <Copy className="size-4" aria-hidden="true" />
+                {copied ? 'Codice copiato' : 'Copia il codice'}
+              </button>
+            </Notice>
+          )}
           <div className="rounded-2xl border border-line bg-card p-4 text-center shadow-card">
             <p className="text-sm text-muted">Stai entrando in</p>
             <p className="mt-1 text-2xl font-bold">

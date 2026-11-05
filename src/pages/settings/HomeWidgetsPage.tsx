@@ -30,8 +30,8 @@ export function HomeWidgetsPage() {
   }
 
   return (
-    <Screen title="Cosa vedere in Home" back="/">
-      <p className="mb-4 px-1 text-base text-muted">Accendi solo quello che ti serve e mettilo nell’ordine che preferisci con le frecce.</p>
+    <Screen title="Cosa vedere" back="/">
+      <p className="mb-4 px-1 text-base text-muted">Il riquadro del mese c’è sempre. Sotto, accendi solo quello che ti serve e mettilo nell’ordine che preferisci con le frecce.</p>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">
         {list.map((id) => {
           const on = shown.includes(id)
@@ -64,7 +64,7 @@ export function HomeWidgetsPage() {
         })}
       </div>
       <Button variant="secondary" onClick={() => save(defaultWidgets)} className="mt-4 w-full">
-        Torna alla Home essenziale
+        Torna alla pagina essenziale
       </Button>
     </Screen>
   )

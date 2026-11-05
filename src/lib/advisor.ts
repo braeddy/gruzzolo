@@ -11,7 +11,6 @@ import {
   monthTotals,
   payoff,
   pots,
-  totals,
   typical,
   type Data,
 } from './finance'
@@ -20,6 +19,7 @@ import { eur } from './money'
 // Il ragionamento del consulente, senza AI: che cosa conviene fare adesso, dove si può risparmiare
 // e cosa succede se cambia qualcosa. Sempre gli stessi conti per tutti: funziona anche senza chiave,
 // e quando l'AI c'è riceve questi risultati invece di doverli immaginare.
+// Tutto parte da quanto entra e quanto esce ogni mese, mai da un saldo.
 
 const r = (c: number) => eur(c, { round: true })
 const near5 = (c: number) => Math.round(c / 500) * 500
@@ -27,14 +27,14 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 /** sopra questo tasso un debito viene prima del fondo emergenza completo */
 export const expensiveRate = 8
-/** sotto questo tasso non conviene anticipare: si paga la rata e il resto lavora altrove */
+/** sotto questo tasso non vale la pena anticipare: basta pagare la rata */
 const worthPrepayingRate = 4
 
 // ---------- la strada da seguire ----------
 
 export interface PlanStep {
   id: string
-  kind: 'entrate' | 'perdita' | 'cuscinetto' | 'debito-caro' | 'fondo' | 'debito' | 'obiettivi' | 'investi'
+  kind: 'entrate' | 'perdita' | 'cuscinetto' | 'debito-caro' | 'fondo' | 'debito' | 'obiettivi' | 'ritmo'
   title: string
   why: string
   /** quanto manca per finire questo passo */
@@ -55,8 +55,6 @@ export interface MoneyPlan {
   /** quanto avanza ogni mese */
   room: number
   income: number
-  /** soldi sul conto oltre il necessario, che potrebbero lavorare meglio */
-  idle: number
 }
 
 export interface PlanChange {
@@ -66,18 +64,10 @@ export interface PlanChange {
   cash?: number
 }
 
-/** i soldi sul conto oltre un mese e mezzo di spese: servono solo a perdere valore */
-export function idleCash(d: Data) {
-  const typ = typical(d)
-  if (typ.expense <= 0) return 0
-  const idle = totals(d).liquid - Math.round(typ.expense * 1.5)
-  return idle >= 20000 ? near5(idle) : 0
-}
-
 /**
  * Il piano in ordine di priorità: si fa un passo alla volta, usando tutto quello che avanza.
  * L'ordine è quello classico: smettere di perdere soldi, un mese di spese da parte, debiti cari,
- * fondo emergenza pieno, altri debiti, obiettivi, investimenti. Quando un debito finisce, la sua rata si libera.
+ * fondo emergenza pieno, altri debiti, obiettivi. Quando un debito finisce, la sua rata si libera.
  */
 export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
   const typ = typical(d)
@@ -96,7 +86,7 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
       done: false,
       to: '/impostazioni/profilo',
     }
-    return { steps: [ask], next: ask, room: 0, income: 0, idle: 0 }
+    return { steps: [ask], next: ask, room: 0, income: 0 }
   }
 
   const em = emergency(d)
@@ -141,8 +131,8 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
         id: 'cuscinetto',
         kind: 'cuscinetto',
         title: 'Metti da parte il primo mese di spese',
-        why: `Hai ${r(fund)} da parte e ne spendi ${r(monthCost)} al mese: oggi un imprevisto finirebbe su carta o a debito.`,
-        to: '/patrimonio',
+        why: `Nei salvadanai ci sono ${r(fund)} e ogni mese spendi ${r(monthCost)}: oggi un imprevisto finirebbe su carta o a debito.`,
+        to: '/obiettivi',
       },
       Math.max(0, monthCost - fund) + spent,
     )
@@ -162,8 +152,8 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
         title: kind === 'debito-caro' ? `Chiudi ${x.debt.name}` : `Anticipa ${x.debt.name}`,
         why:
           kind === 'debito-caro'
-            ? `Al ${rate}% ti costa ${r(x.status.monthlyInterest)} al mese di soli interessi: nessun investimento rende altrettanto con la stessa sicurezza.`
-            : `Al ${rate}% restituirlo prima rende quasi quanto investire, ma senza rischi.`,
+            ? `Al ${rate}% ti costa ${r(x.status.monthlyInterest)} al mese di soli interessi: chiuderlo è il risparmio più sicuro che hai.`
+            : `Al ${rate}% restituirlo prima ti fa risparmiare interessi, senza rischi.`,
         to: `/debiti/${x.debt.id}`,
       },
       x.status.balance,
@@ -180,7 +170,7 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
         kind: 'fondo',
         title: `Completa il fondo emergenza (${em.targetMonths} mesi di spese)`,
         why: `L’obiettivo è ${r(em.target)}: è la rete che ti permette di non indebitarti quando succede qualcosa.`,
-        to: '/patrimonio',
+        to: '/obiettivi',
       },
       Math.max(0, em.target - Math.max(fund, monthCost)),
     )
@@ -200,7 +190,7 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
         kind: 'obiettivi',
         title: goals.length === 1 ? `Riempi «${goals[0].pot.name}»` : 'Riempi i salvadanai',
         why: `Mancano ${r(remaining)}${required > Math.max(0, room) ? `: per le scadenze che hai dato servirebbero ${r(required)} al mese, più di quello che avanza` : ''}.`,
-        to: '/patrimonio',
+        to: '/obiettivi',
       },
       remaining,
     )
@@ -208,19 +198,19 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
 
   if (room > 0)
     steps.push({
-      id: 'investi',
-      kind: 'investi',
-      title: 'Investi per il lungo periodo',
-      why: `Con le basi a posto, ${r(room)} al mese possono lavorare per te invece di perdere valore con l’inflazione.`,
+      id: 'ritmo',
+      kind: 'ritmo',
+      title: 'Tieni questo ritmo',
+      why: `Le basi sono a posto e ogni mese ti avanzano ${r(room)}: spostali appena arriva lo stipendio, così non si sciolgono nelle spese.`,
       gap: 0,
       monthly: room,
       months: null,
       until: null,
       done: false,
-      to: '/patrimonio/investimenti',
+      to: '/obiettivi',
     })
 
-  return { steps, next: steps.find((s) => !s.done) ?? null, room: startRoom, income, idle: idleCash(d) }
+  return { steps, next: steps.find((s) => !s.done) ?? null, room: startRoom, income }
 }
 
 // ---------- abbonamenti nascosti ----------
@@ -414,7 +404,7 @@ export function scenario(d: Data, input: ScenarioInput) {
     rateAfter: rate(after.room, incomeAfter),
     /** quando finisce ogni passo del piano, prima e dopo */
     steps: before.steps
-      .filter((s) => !s.done && s.kind !== 'investi' && s.kind !== 'perdita')
+      .filter((s) => !s.done && s.kind !== 'ritmo' && s.kind !== 'perdita')
       .map((s) => ({ title: s.title, before: s.until, after: byId.get(s.id)?.until ?? null, monthsBefore: s.months, monthsAfter: byId.get(s.id)?.months ?? null })),
     nextAfter: after.next,
   }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, MoneyField, SelectField, TextArea, TextField } from '../../components/ui'
-import { setSetting, type IncomeType, type Profile, type Risk } from '../../lib/db'
+import { setSetting, type IncomeType, type Profile } from '../../lib/db'
 import { centsToInput, parseAmount } from '../../lib/money'
 import { useData } from '../../lib/useData'
 
@@ -33,7 +33,7 @@ export function ProfileEditPage() {
   }
 
   return (
-    <Screen title="Profilo finanziario" back="/impostazioni">
+    <Screen title="Profilo" back="/impostazioni">
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted">Più l’AI ti conosce, più i consigli sono su misura. Tutto resta sul tuo telefono.</p>
         <TextField label="Nome" value={p.name} onChange={(e) => set('name', e.target.value)} />
@@ -54,18 +54,8 @@ export function ProfileEditPage() {
           <option value="pensione">Pensione</option>
           <option value="nessuno">Al momento nessuna</option>
         </SelectField>
-        <MoneyField label="Entrate nette mensili (stima)" value={income} onChange={(e) => setIncome(e.target.value)} hint="Usate finché non ci sono 2 mesi di movimenti." />
+        <MoneyField label="Entrate nette mensili (stima)" value={income} onChange={(e) => setIncome(e.target.value)} hint="È il metro su cui si misurano le spese, finché non ci sono 2 mesi di movimenti." />
         <MoneyField label="Spese mensili (stima)" value={expenses} onChange={(e) => setExpenses(e.target.value)} />
-        <SelectField
-          label="Propensione al rischio negli investimenti"
-          value={p.risk}
-          onChange={(e) => set('risk', e.target.value as Risk)}
-          hint="Bassa: non sopporti di vedere i soldi scendere. Alta: accetti cali forti per guadagnare di più nel lungo periodo."
-        >
-          <option value="bassa">Bassa</option>
-          <option value="media">Media</option>
-          <option value="alta">Alta</option>
-        </SelectField>
         <SelectField
           label="Fondo emergenza desiderato"
           value={String(p.emergencyMonths)}

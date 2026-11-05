@@ -106,6 +106,8 @@ export interface Recurring {
   createdAt: string
 }
 
+// L'app non gestisce più gli investimenti. Tabelle e movimenti vecchi restano nel database, nella sincronizzazione e nei
+// backup, così a chi li aveva inseriti non si perde niente: semplicemente non si vedono più.
 export type HoldingKind = 'etf' | 'azioni' | 'obbligazioni' | 'titoli_stato' | 'fondi' | 'crypto' | 'deposito' | 'oro' | 'previdenza' | 'altro'
 
 export interface Holding {
@@ -188,6 +190,7 @@ export interface Decision {
 
 export type ChatCard =
   | { type: 'movimento'; transactionId: string; label: string; undone?: boolean }
+  | { type: 'gruppo'; groupId: string; recordId: string; label: string; undone?: boolean }
   | { type: 'memoria'; text: string }
   | { type: 'verdetto'; verdict: Verdict; item: string; price: number }
   | { type: 'info'; text: string }
@@ -251,7 +254,12 @@ export interface GroupMember extends GroupRecordBase {
   id: string
   name: string
   joinedAt: string
+  /** tolta dal gruppo: non si può più scegliere, ma il nome resta sulle spese vecchie */
+  left?: boolean
 }
+
+/** come è stata divisa una spesa: serve a riaprirla nello stesso modo */
+export type SplitMode = 'uguale' | 'cifre' | 'percentuali' | 'quote'
 
 export interface GroupExpense extends GroupRecordBase {
   type: 'expense'
@@ -261,6 +269,8 @@ export interface GroupExpense extends GroupRecordBase {
   paidBy: string
   /** quanto tocca a ciascuno (centesimi): la somma è sempre uguale ad amount */
   shares: Record<string, number>
+  /** percentuali o quote scritte da chi l'ha inserita (assente: parti uguali o cifre) */
+  split?: { mode: SplitMode; values: Record<string, number> }
   date: string
   category: GroupCategory
   deleted?: boolean
@@ -385,7 +395,6 @@ export function nowIso() {
 // ---------- impostazioni ----------
 
 export type IncomeType = 'fisso' | 'variabile' | 'studente' | 'pensione' | 'nessuno'
-export type Risk = 'bassa' | 'media' | 'alta'
 export type SavingMethod = 'nessuno' | '50-30-20' | 'buste' | 'paga-prima-te'
 
 export interface Profile {
@@ -398,7 +407,6 @@ export interface Profile {
   /** spese mensili stimate, idem */
   declaredExpenses: number
   dependents: number
-  risk: Risk
   /** mesi di spese che il fondo emergenza dovrebbe coprire */
   emergencyMonths: number
   goals: string
@@ -411,7 +419,6 @@ export const defaultProfile: Profile = {
   declaredIncome: 0,
   declaredExpenses: 0,
   dependents: 0,
-  risk: 'media',
   emergencyMonths: 6,
   goals: '',
   notes: '',
@@ -435,8 +442,6 @@ export interface Settings {
   lastBackup: string | null
   /** widget della Home, nell'ordine scelto (quelli assenti sono nascosti) */
   homeWidgets: WidgetId[] | null
-  /** quotazioni da tenere d'occhio nella sezione Mercati */
-  watchlist: string[]
   /** ultimo check-up dei conti fatto dall'AI */
   checkup: { text: string; createdAt: string } | null
   /** commento dell'AI sulla chiusura di un mese */
@@ -447,28 +452,25 @@ export interface Settings {
   payFirstPct: number
 }
 
-/** 'spendibile' è il riquadro principale (patrimonio + budget del mese): il nome resta per chi l'ha già nella Home */
+/** i riquadri sotto a quello del mese, che in cima c'è sempre */
 export type WidgetId =
-  | 'spendibile'
   | 'chiusura'
-  | 'mossa'
-  | 'mese'
-  | 'segnali'
+  | 'movimenti'
+  | 'categorie'
+  | 'andamento'
   | 'gruppi'
-  | 'metodo'
+  | 'segnali'
+  | 'scadenze'
+  | 'gestisci'
+  | 'mossa'
   | 'salvadanai'
   | 'debiti'
-  | 'scadenze'
-  | 'investimenti'
-  | 'mercati'
-  | 'movimenti'
+  | 'metodo'
 
-export const allWidgets: WidgetId[] = ['spendibile', 'chiusura', 'mossa', 'segnali', 'mese', 'gruppi', 'movimenti', 'scadenze', 'debiti', 'salvadanai', 'metodo', 'investimenti', 'mercati']
+export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'segnali', 'scadenze', 'gestisci', 'andamento', 'mossa', 'salvadanai', 'debiti', 'metodo']
 
 /** Home essenziale: il resto si accende in Impostazioni → Cosa vedere in Home */
-export const defaultWidgets: WidgetId[] = ['spendibile', 'chiusura', 'segnali', 'mese', 'gruppi', 'debiti', 'movimenti']
-
-export const defaultWatchlist = ['FTSEMIB.MI', '^GSPC', 'SWDA.MI', 'BTC-EUR', 'GC=F', 'EURUSD=X']
+export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'segnali', 'scadenze', 'gestisci']
 
 export const defaultSettings: Settings = {
   onboarded: false,
@@ -478,7 +480,6 @@ export const defaultSettings: Settings = {
   lockCredential: null,
   lastBackup: null,
   homeWidgets: null,
-  watchlist: defaultWatchlist,
   checkup: null,
   monthReview: null,
   monthlyBudget: null,

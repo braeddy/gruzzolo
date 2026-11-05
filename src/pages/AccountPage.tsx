@@ -5,9 +5,9 @@ import { HeaderLink, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { ProgressRing } from '../components/ProgressRing'
 import { TxRow } from '../components/TxRow'
-import { Button, ButtonLink, Card, MoneyField, SectionTitle, Stat } from '../components/ui'
+import { Button, ButtonLink, Card, IconTile, MoneyField, SectionTitle, Stat } from '../components/ui'
 import { db } from '../lib/db'
-import { fullDate } from '../lib/dates'
+import { fullDate, monthLabel, monthOf, today } from '../lib/dates'
 import { balances, goalStatus } from '../lib/finance'
 import { accountKinds } from '../lib/labels'
 import { centsToInput, eur, parseAmount, pct } from '../lib/money'
@@ -20,13 +20,18 @@ export function AccountPage() {
   const [real, setReal] = useState('')
   if (!data) return <Splash />
   const a = data.accounts.find((x) => x.id === id)
-  if (!a) return <Navigate to="/patrimonio" replace />
+  if (!a) return <Navigate to="/impostazioni/conti" replace />
   // il conto di un gruppo si guarda dalla pagina del gruppo
   if (a.kind === 'gruppo') return <Navigate to="/gruppi" replace />
   const balance = balances(data).get(a.id) ?? 0
   const txs = data.transactions.filter((t) => t.accountId === a.id || t.toAccountId === a.id)
   const isPot = a.kind === 'salvadanaio'
   const g = isPot ? goalStatus(data, a) : null
+  // di un conto si guarda il mese: il saldo calcolato dai movimenti è solo un'informazione in più, e si può correggere
+  const month = monthOf(today())
+  const inMonth = txs.filter((t) => monthOf(t.date) === month)
+  const monthIn = inMonth.filter((t) => t.kind === 'entrata').reduce((s, t) => s + t.amount, 0)
+  const monthOut = inMonth.filter((t) => t.kind === 'uscita').reduce((s, t) => s + t.amount, 0)
 
   async function fixBalance() {
     const cents = parseAmount(real)
@@ -39,7 +44,7 @@ export function AccountPage() {
   return (
     <Screen
       title={a.name}
-      back="/patrimonio"
+      back={isPot ? '/obiettivi' : '/impostazioni/conti'}
       right={
         <HeaderLink to={`/conti/${a.id}/modifica`} label="Modifica">
           <Pencil className="size-5" strokeWidth={1.8} />
@@ -57,22 +62,29 @@ export function AccountPage() {
               di {eur(g.target)} · {pct(g.progress)}
             </p>
           )}
-          {a.isEmergency && <p className="mt-1 text-sm font-semibold text-brand">🛟 Fondo emergenza</p>}
+          {a.isEmergency && <p className="mt-1 text-sm font-semibold text-brand-ink">🛟 Fondo emergenza</p>}
         </div>
       ) : (
         <>
-          <p className="text-sm text-muted">
-            {a.emoji} {accountKinds[a.kind].label}
-          </p>
-          <p className="mt-1 text-[2.5rem] leading-tight font-bold tracking-tight">{eur(balance)}</p>
+          <div className="flex items-center gap-3">
+            <IconTile icon={a.emoji} />
+            <p className="text-base text-muted">{accountKinds[a.kind].label}</p>
+          </div>
+          <Card className="mt-3 p-4">
+            <p className="text-base font-semibold capitalize">{monthLabel(month)}</p>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <Stat label="Entrate" value={eur(monthIn, { round: true })} />
+              <Stat label="Uscite" value={eur(monthOut, { round: true })} />
+            </div>
+          </Card>
         </>
       )}
 
       {isPot ? (
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <ButtonLink to={`/nuovo?tipo=trasferimento&verso=${a.id}`}>Versa</ButtonLink>
+          <ButtonLink to={`/nuovo?tipo=trasferimento&verso=${a.id}`}>Metti dentro</ButtonLink>
           <ButtonLink to={`/nuovo?tipo=trasferimento&conto=${a.id}`} variant="secondary">
-            Preleva
+            Togli
           </ButtonLink>
         </div>
       ) : (
@@ -113,7 +125,7 @@ export function AccountPage() {
 
       {fixing ? (
         <Card className="mt-5 space-y-3 p-4">
-          <MoneyField label="Quanto c’è davvero adesso?" value={real} onChange={(e) => setReal(e.target.value)} autoFocus hint="Correggo il saldo senza toccare i movimenti." />
+          <MoneyField label="Quanto c’è davvero adesso?" value={real} onChange={(e) => setReal(e.target.value)} autoFocus hint="Correggo la cifra senza toccare i movimenti." />
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setFixing(false)} className="flex-1">
               Annulla
@@ -130,14 +142,22 @@ export function AccountPage() {
             setReal(centsToInput(balance))
             setFixing(true)
           }}
-          className="mt-4 text-sm font-semibold text-brand"
+          className="mt-3 flex min-h-11 items-center text-base font-semibold text-brand-ink"
         >
-          Il saldo non torna? Correggilo
+          {isPot ? 'La cifra non torna? Correggila' : `Secondo i movimenti: ${eur(balance)} · Correggi`}
         </button>
       )}
 
       <SectionTitle>Movimenti</SectionTitle>
-      {txs.length ? txs.slice(0, 100).map((t) => <TxRow key={t.id} data={data} tx={t} />) : <p className="text-sm text-muted">Ancora nessun movimento.</p>}
+      {txs.length ? (
+        <div className="rounded-2xl border border-line bg-card px-4 py-1 shadow-card">
+          {txs.slice(0, 100).map((t) => (
+            <TxRow key={t.id} data={data} tx={t} withDay />
+          ))}
+        </div>
+      ) : (
+        <p className="px-1 text-base text-muted">Ancora nessun movimento.</p>
+      )}
     </Screen>
   )
 }

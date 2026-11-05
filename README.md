@@ -1,22 +1,17 @@
 # Gruzzolo
 
-Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone come app (PWA) e da usare anche dal PC. Gratis, senza account.
+Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese divise tra amici e un consulente da chiamare quando serve. Da installare sull'iPhone come app (PWA) e da usare anche dal PC. Gratis, senza account.
 
 ## Cosa fa
 
-- **Home a riquadri** (scegli tu quali e in che ordine): quanto puoi spendere, segnali, mese, salvadanai, scadenze, patrimonio, investimenti, mercati
-- **Consulente**: chat, «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), check-up dei conti, segnali oggettivi, parere su ogni spesa
-- **Gruppi**: spese divise con amici e famiglia, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi»
-- **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
-- **Prezzi automatici** di ETF, azioni, crypto e indici (Yahoo Finance, ~15 min di ritardo)
-- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, ricorrenti automatici, analisi per categoria
-- **Investimenti**: ETF, azioni, BTP, crypto, conti deposito, fondo pensione, PAC
-- **Patrimonio**: conti, salvadanai e fondo emergenza, investimenti, proiezione a 12 mesi
-- **Per tutti**: testo ingrandibile, parole difficili spiegate toccandole, backup con password
-- **Budget del mese** scritto a mano o proposto dall'app/dall'AI, da rivedere prima di applicarlo
+- **Il mese**: quanto hai speso rispetto a quanto è entrato, quanto resta, cosa deve ancora uscire e come finisci il mese a questo ritmo. Si può tornare ai mesi passati
+- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, ricorrenti automatici, grafici per categoria rispetto alle entrate
+- **Gruppi**: spese divise con amici e famiglia in parti uguali, a cifre, in percentuale o a quote, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi», invito con un link e promemoria
+- **Consulente**: chat (registra anche le spese e quelle dei gruppi), «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), la prossima mossa, dove risparmiare, check-up, parere su ogni spesa
+- **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, debiti con gli interessi veri
 - **Metodi di risparmio** (50/30/20, buste, paga prima te stesso) con i loro grafici mese per mese
-- **Movimenti programmati** con frequenze libere (ogni 10 giorni, ogni 3 mesi…) e fine dopo N volte (rate)
-- Fondo emergenza, blocco con Face ID, backup
+- **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
+- **Per tutti**: testo ingrandibile, tema chiaro e scuro, parole difficili spiegate toccandole, blocco con Face ID, backup con password
 
 ## Comandi
 
@@ -30,14 +25,13 @@ Il tuo consulente per spese, risparmi e investimenti, da installare sull'iPhone 
 ## Dove sta cosa
 
 - `src/pages/` – le schermate (`settings/` per le impostazioni)
-- `src/components/` – pezzi riutilizzabili (barra, grafici, storie)
-- `src/lib/finance.ts` – tutti i calcoli
+- `src/components/` – pezzi riutilizzabili (barra, grafici, riquadri); in `icons.ts` la gerarchia delle icone
+- `src/lib/finance.ts` – tutti i calcoli, a partire da `monthFlow`: il mese come entrate contro uscite
 - `src/lib/advisor.ts` – il ragionamento del consulente, senza AI
 - `src/lib/ai.ts`, `aiContext.ts`, `aiTools.ts`, `aiVerify.ts`, `assistant.ts` – collegamento, cosa sa e cosa può fare l'AI, controllo delle cifre
 - `src/lib/db.ts` – struttura dei dati sul telefono
 - `src/lib/sync.ts` – sincronizzazione cifrata tra dispositivi
 - `src/lib/groups.ts` – gruppi di spese condivise
 - `src/lib/crypto.ts` – cifratura (codici, AES, password)
-- `src/lib/markets.ts` – prezzi degli investimenti
 - `src/lib/insights.ts` – segnali oggettivi sui conti
-- `worker/index.ts` – il piccolo server (sincronizzazione, gruppi e prezzi)
+- `worker/index.ts` – il piccolo server (sincronizzazione e gruppi)

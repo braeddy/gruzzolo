@@ -2,10 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App'
-import { ensureCategories, migrateMonthlyBudget, runRecurring } from './lib/ops'
+import { ensureCategories, migrateHome, migrateMonthlyBudget, runRecurring } from './lib/ops'
 import { loadData, typical } from './lib/finance'
 import { startAutoSync } from './lib/sync'
-import { startPriceUpdates } from './lib/markets'
 import { startGroupSync } from './lib/groups'
 import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
@@ -22,13 +21,13 @@ async function start() {
   await ensureCategories()
   await runRecurring()
   await migrateMonthlyBudget(typical(await loadData()).expense)
-  // al ritorno nell'app (anche giorni dopo) registra stipendio, affitto, PAC... arrivati a scadenza
+  await migrateHome()
+  // al ritorno nell'app (anche giorni dopo) registra stipendio, affitto... arrivati a scadenza
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') runRecurring().catch(() => {})
   })
-  // dati uguali su telefono e PC; prezzi degli investimenti aggiornati
+  // dati uguali su telefono e PC
   startAutoSync()
-  startPriceUpdates()
   startGroupSync()
 }
 

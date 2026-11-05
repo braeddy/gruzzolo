@@ -78,13 +78,13 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<unknown>
         style={{ opacity: pulling ? Math.min(1, pull / threshold) : 1 }}
       >
         {state.kind === 'busy' ? (
-          <LoaderCircle className="size-5 animate-spin text-brand" aria-hidden="true" />
+          <LoaderCircle className="size-5 animate-spin text-brand-ink" aria-hidden="true" />
         ) : state.kind === 'done' ? (
           <Check className="size-5 text-good-ink" aria-hidden="true" />
         ) : state.kind === 'error' ? (
           <CloudOff className="size-5 text-warn-ink" aria-hidden="true" />
         ) : (
-          <ArrowDown className={`size-5 text-brand transition-transform ${ready ? 'rotate-180' : ''}`} aria-hidden="true" />
+          <ArrowDown className={`size-5 text-brand-ink transition-transform ${ready ? 'rotate-180' : ''}`} aria-hidden="true" />
         )}
         {state.kind === 'busy'
           ? 'Aggiorno…'

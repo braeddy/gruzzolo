@@ -71,11 +71,11 @@ function Split503020Charts({ data }: { data: Data }) {
   })
   return (
     <>
-      <Widget title="Questo mese" icon={Gauge}>
+      <Widget title="Questo mese" icon={Gauge} tone="brand">
         <SplitRows data={data} />
       </Widget>
       {columns.length > 0 && (
-        <Widget title="Mese per mese" icon={CalendarRange}>
+        <Widget title="Mese per mese" icon={CalendarRange} tone="brand">
           <StackedColumns
             columns={columns}
             series={splitSeries}
@@ -102,7 +102,7 @@ function EnvelopeCharts({ data }: { data: Data }) {
   const env = envelopeTotals(data, month)
   if (!budgets.length)
     return (
-      <Widget title="Le tue buste" icon={Mail}>
+      <Widget title="Le tue buste" icon={Mail} tone="brand">
         <p className="text-base text-muted">Ogni busta è un budget mensile per una categoria (spesa, ristoranti, svago…). Quando è vuota, per quel mese basta.</p>
         <ButtonLink to="/impostazioni/budget" className="mt-3 w-full">
           Prepara le buste
@@ -120,7 +120,7 @@ function EnvelopeCharts({ data }: { data: Data }) {
   const left = Math.max(0, env.left)
   return (
     <>
-      <Widget title="Le tue buste" icon={Mail} action={<ButtonLink to="/impostazioni/budget" size="sm" variant="secondary">Modifica</ButtonLink>}>
+      <Widget title="Le tue buste" icon={Mail} tone="brand" action={<ButtonLink to="/impostazioni/budget" size="sm" variant="secondary">Modifica</ButtonLink>}>
         {env.total > 0 && (
           <p className="mb-4 rounded-xl bg-fill p-3 text-base">
             {env.left >= 0 ? (
@@ -145,7 +145,7 @@ function EnvelopeCharts({ data }: { data: Data }) {
         />
       </Widget>
       {columns.length > 1 && (
-        <Widget title="Mese per mese" icon={CalendarRange}>
+        <Widget title="Mese per mese" icon={CalendarRange} tone="brand">
           <TargetColumns
             columns={columns}
             target={total}
@@ -175,7 +175,7 @@ function PayFirstCharts({ data }: { data: Data }) {
   })
   return (
     <>
-      <Widget title="Questo mese" icon={PiggyBank}>
+      <Widget title="Questo mese" icon={PiggyBank} tone="saved">
         <p className="text-base text-muted">Messi da parte</p>
         <p className="text-[2rem] leading-tight font-bold tabular-nums">{r(now.saved)}</p>
         {target > 0 && (
@@ -207,10 +207,10 @@ function PayFirstCharts({ data }: { data: Data }) {
             Imposta il versamento automatico
           </ButtonLink>
         )}
-        <p className="mt-2 text-sm text-muted">Conta i soldi spostati nei salvadanai e nei conti di risparmio, più quelli investiti.</p>
+        <p className="mt-2 text-sm text-muted">Conta i soldi spostati nei salvadanai e nei conti di risparmio.</p>
       </Widget>
       {columns.length > 0 && (
-        <Widget title="Mese per mese" icon={CalendarRange}>
+        <Widget title="Mese per mese" icon={CalendarRange} tone="brand">
           <TargetColumns columns={columns} target={pct} targetLabel={`${pct}%`} label="Parte delle entrate messa da parte, mese per mese" format={percent} />
           <p className="mt-2 text-sm text-muted">Tocca un mese per le cifre. La linea è il tuo obiettivo.</p>
         </Widget>
@@ -224,7 +224,7 @@ function SavingsRateChart({ data }: { data: Data }) {
     m.income > 0 ? [{ label: monthShort(m.month), value: ((m.income - m.expense) / m.income) * 100, detail: `Entrate ${r(m.income)}, uscite ${r(m.expense)}` }] : [],
   )
   return (
-    <Widget title="Quanto riesci a risparmiare" icon={PiggyBank}>
+    <Widget title="Quanto riesci a risparmiare" icon={PiggyBank} tone="saved">
       {columns.length ? (
         <>
           <TargetColumns columns={columns} target={20} targetLabel="20%" label="Parte delle entrate risparmiata, mese per mese" format={percent} />

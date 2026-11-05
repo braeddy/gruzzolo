@@ -7,7 +7,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link, type LinkProps } from 'react-router'
-import { ChevronRight, Info, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Info, LoaderCircle, type LucideIcon } from 'lucide-react'
 
 type Variant = 'primary' | 'secondary' | 'brand' | 'danger'
 type Size = 'md' | 'sm'
@@ -16,13 +16,13 @@ type Look = { variant?: Variant; size?: Size }
 // Pulsante principale verde; secondario grigio chiaro
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
-  secondary: 'border border-line bg-card text-ink hover:bg-fill active:bg-fill-strong',
-  brand: 'bg-ink text-white active:bg-black',
+  secondary: 'bg-fill text-ink hover:bg-fill-strong active:bg-fill-strong',
+  brand: 'bg-ink text-canvas active:opacity-90',
   danger: 'bg-bad-soft text-bad-ink active:bg-bad-soft',
 }
 
 const sizes: Record<Size, string> = {
-  md: 'min-h-13 rounded-xl px-6 py-2 text-lg',
+  md: 'min-h-13 rounded-2xl px-6 py-2 text-lg',
   sm: 'min-h-11 rounded-xl px-4 py-1.5 text-base',
 }
 
@@ -48,7 +48,7 @@ export function ButtonLink({ variant, size, className, ...props }: LinkProps & L
 // ---------- campi ----------
 
 const inputClass =
-  'h-12 w-full rounded-xl border border-line bg-field px-4 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15'
+  'h-12 w-full rounded-xl border border-line bg-field px-4 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20'
 
 function Field({ id, label, hint, className, children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
   return (
@@ -156,7 +156,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-fill-strong/70 p-1">
+    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-xl bg-fill-strong/80 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -179,10 +179,44 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-base font-semibold transition ${active ? 'border-brand bg-brand text-white' : 'border-line bg-card hover:bg-fill active:bg-fill'}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-semibold transition ${active ? 'bg-brand text-white' : 'bg-fill hover:bg-fill-strong active:bg-fill-strong'}`}
     >
       {children}
     </button>
+  )
+}
+
+// ---------- piastrine ----------
+
+/** di cosa parla un riquadro: il colore è sempre lo stesso per la stessa cosa (vedi index.css) */
+export type Tone = 'brand' | 'in' | 'out' | 'saved' | 'friends' | 'warn' | 'bad' | 'neutral'
+
+const tileTones: Record<Tone, string> = {
+  brand: 'bg-brand-soft text-brand-ink',
+  in: 'bg-in-soft text-in-ink',
+  out: 'bg-out-soft text-out-ink',
+  saved: 'bg-saved-soft text-saved-ink',
+  friends: 'bg-friends-soft text-friends-ink',
+  warn: 'bg-warn-soft text-warn-ink',
+  bad: 'bg-bad-soft text-bad-ink',
+  neutral: 'bg-fill text-ink',
+}
+
+const tileSizes = {
+  sm: { box: 'size-8 rounded-[0.625rem] text-lg', icon: 'size-[18px]' },
+  md: { box: 'size-11 rounded-xl text-[1.375rem]', icon: 'size-[22px]' },
+  lg: { box: 'size-14 rounded-2xl text-3xl', icon: 'size-7' },
+}
+
+export type TileIcon = LucideIcon | string
+
+/** la piastrina con dentro un'icona o un'emoji: tutta la gerarchia delle icone passa da qui (vedi icons.ts) */
+export function IconTile({ icon: Icon, tone = 'neutral', size = 'md', className = '' }: { icon: TileIcon; tone?: Tone; size?: keyof typeof tileSizes; className?: string }) {
+  const look = tileSizes[size]
+  return (
+    <span className={`grid shrink-0 place-items-center leading-none ${look.box} ${tileTones[tone]} ${className}`} aria-hidden="true">
+      {typeof Icon === 'string' ? Icon : <Icon className={look.icon} strokeWidth={2.2} />}
+    </span>
   )
 }
 
@@ -191,7 +225,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
 export function Notice({ children, className = '', tone = 'brand' }: { children: ReactNode; className?: string; tone?: 'brand' | 'warn' }) {
   return (
     <div className={`flex gap-3 rounded-xl p-3 text-base ${tone === 'warn' ? 'bg-warn-soft' : 'bg-brand-soft'} ${className}`}>
-      <Info className={`mt-0.5 size-5 shrink-0 ${tone === 'warn' ? 'text-warn-ink' : 'text-brand'}`} aria-hidden="true" />
+      <Info className={`mt-0.5 size-5 shrink-0 ${tone === 'warn' ? 'text-warn-ink' : 'text-brand-ink'}`} aria-hidden="true" />
       <div className="min-w-0">{children}</div>
     </div>
   )
@@ -212,7 +246,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 /** titolo di una sezione della pagina, con link facoltativo a destra ("Vedi tutti") */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mt-6 mb-2 flex items-baseline justify-between px-1">
+    <div className="mt-6 mb-2 flex items-baseline justify-between gap-3 px-1">
       <h2 className="text-lg font-bold">{children}</h2>
       {action}
     </div>
@@ -221,7 +255,7 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 
 export function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-sm font-semibold text-brand">
+    <Link to={to} className="shrink-0 py-1 text-[0.9375rem] font-semibold text-brand-ink">
       {children}
     </Link>
   )
@@ -231,7 +265,7 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
 export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="mb-5">
-      {title && <h2 className="px-1 pb-1.5 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h2>}
+      {title && <h2 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">{title}</h2>}
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-card">{children}</div>
     </section>
   )
@@ -239,22 +273,12 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 
 const rowClass = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-base'
 
-type RowIcon = LucideIcon | string
+type RowIcon = TileIcon
 
-function RowContent({ icon: Icon, children, detail, trailing }: { icon?: RowIcon; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
+function RowContent({ icon, tone, children, detail, trailing }: { icon?: RowIcon; tone?: Tone; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
   return (
     <>
-      {typeof Icon === 'string' ? (
-        <span className="grid size-6 shrink-0 place-items-center text-xl" aria-hidden="true">
-          {Icon}
-        </span>
-      ) : (
-        Icon && (
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand" aria-hidden="true">
-            <Icon className="size-[18px]" strokeWidth={2} />
-          </span>
-        )
-      )}
+      {icon && <IconTile icon={icon} tone={tone ?? 'neutral'} size="sm" />}
       {/* niente testo tagliato: con il testo grande le righe vanno a capo */}
       <span className="min-w-0 flex-1">
         <span className="block break-words">{children}</span>
@@ -265,25 +289,26 @@ function RowContent({ icon: Icon, children, detail, trailing }: { icon?: RowIcon
   )
 }
 
-export function Row({ icon, children, detail, trailing }: { icon?: RowIcon; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
+export function Row({ icon, tone, children, detail, trailing }: { icon?: RowIcon; tone?: Tone; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
   return (
     <div className={rowClass}>
-      <RowContent icon={icon} detail={detail} trailing={trailing}>
+      <RowContent icon={icon} tone={tone} detail={detail} trailing={trailing}>
         {children}
       </RowContent>
     </div>
   )
 }
 
-export function RowLink({ to, icon, children, detail, value }: { to: string; icon?: RowIcon; children: ReactNode; detail?: ReactNode; value?: ReactNode }) {
+export function RowLink({ to, icon, tone, children, detail, value }: { to: string; icon?: RowIcon; tone?: Tone; children: ReactNode; detail?: ReactNode; value?: ReactNode }) {
   return (
     <Link to={to} className={`${rowClass} hover:bg-fill/60 active:bg-fill`}>
       <RowContent
         icon={icon}
+        tone={tone}
         detail={detail}
         trailing={
           <>
-            {value !== undefined && <span className="shrink-0 text-base text-muted">{value}</span>}
+            {value !== undefined && <span className="shrink-0 text-base text-muted tabular-nums">{value}</span>}
             <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
           </>
         }
@@ -294,26 +319,24 @@ export function RowLink({ to, icon, children, detail, value }: { to: string; ico
   )
 }
 
-type RowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: RowIcon; trailing?: ReactNode; detail?: ReactNode }
+type RowButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: RowIcon; tone?: Tone; trailing?: ReactNode; detail?: ReactNode }
 
-export function RowButton({ icon, trailing, detail, className = '', children, ...props }: RowButtonProps) {
+export function RowButton({ icon, tone, trailing, detail, className = '', children, ...props }: RowButtonProps) {
   return (
     <button type="button" className={`${rowClass} hover:bg-fill/60 active:bg-fill ${className}`} {...props}>
-      <RowContent icon={icon} detail={detail} trailing={trailing}>
+      <RowContent icon={icon} tone={tone} detail={detail} trailing={trailing}>
         {children}
       </RowContent>
     </button>
   )
 }
 
-export function Empty({ emoji, title, children }: { emoji: string; title: string; children?: ReactNode }) {
+export function Empty({ emoji, title, tone = 'brand', children }: { emoji: TileIcon; title: string; tone?: Tone; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
-      <div className="mb-3 grid size-16 place-items-center rounded-2xl bg-brand-soft text-3xl" aria-hidden="true">
-        {emoji}
-      </div>
+      <IconTile icon={emoji} tone={tone} size="lg" className="mb-3" />
       <p className="text-lg font-bold">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted">{children}</div>}
+      {children && <div className="mt-1 max-w-sm text-base text-muted">{children}</div>}
     </div>
   )
 }
@@ -340,27 +363,29 @@ export function Stat({ label, value, detail }: { label: string; value: ReactNode
 }
 
 /**
- * riquadro della Home e dei cruscotti: titolo con icona, link facoltativo a destra.
+ * riquadro della Home e dei cruscotti: titolo con piastrina colorata, link facoltativo a destra.
  * break-inside-avoid: su schermi larghi i riquadri si dispongono in colonne
  */
 export function Widget({
   title,
-  icon: Icon,
+  icon,
+  tone = 'neutral',
   action,
   children,
   className = '',
 }: {
   title: ReactNode
   icon?: LucideIcon
+  tone?: Tone
   action?: ReactNode
   children: ReactNode
   className?: string
 }) {
   return (
     <section className={`mb-4 break-inside-avoid rounded-2xl border border-line bg-card p-4 shadow-card ${className}`}>
-      <div className="mb-3 flex items-center gap-2">
-        {Icon && <Icon className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />}
-        <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h2>
+      <div className="mb-3 flex items-center gap-2.5">
+        {icon && <IconTile icon={icon} tone={tone} size="sm" />}
+        <h2 className="min-w-0 flex-1 text-lg leading-tight font-bold">{title}</h2>
         {action}
       </div>
       {children}
@@ -368,12 +393,20 @@ export function Widget({
   )
 }
 
-/** variazione con freccia, segno e colore (mai solo colore) */
-export function Change({ value, children, className = '' }: { value: number; children: ReactNode; className?: string }) {
-  const up = value >= 0
+/** il mese da guardare, con le frecce per andare avanti e indietro (mai oltre il mese in corso) */
+export function MonthSwitch({ label, canGoForward, onBack, onForward, light = false }: { label: string; canGoForward: boolean; onBack: () => void; onForward: () => void; light?: boolean }) {
+  const button = `grid size-11 place-items-center rounded-full disabled:opacity-25 ${light ? 'text-white hover:bg-white/10 active:bg-white/15' : 'hover:bg-fill active:bg-fill'}`
   return (
-    <span className={`font-semibold tabular-nums ${up ? 'text-good-ink' : 'text-bad-ink'} ${className}`}>
-      {up ? '▲' : '▼'} {children}
-    </span>
+    <div className="flex items-center justify-between">
+      <button type="button" onClick={onBack} aria-label="Mese precedente" className={button}>
+        <ChevronLeft className="size-6" aria-hidden="true" />
+      </button>
+      <p className="text-lg font-bold capitalize" aria-live="polite">
+        {label}
+      </p>
+      <button type="button" onClick={onForward} disabled={!canGoForward} aria-label="Mese successivo" className={button}>
+        <ChevronRight className="size-6" aria-hidden="true" />
+      </button>
+    </div>
   )
 }

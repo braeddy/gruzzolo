@@ -123,7 +123,7 @@ export function AffordPage() {
           )}
 
           <Card className="grid grid-cols-2 gap-4 p-4">
-            <Stat label="Spendibile ora" value={eur(result.safe, { round: true })} detail="fino alla prossima entrata" />
+            <Stat label="Margine del mese" value={eur(result.safe, { round: true })} detail="oltre alle spese normali" />
             <Stat label="Dopo l’acquisto" value={eur(result.safeAfter, { round: true })} detail={result.monthly ? 'con la prima rata' : undefined} />
             {result.workHours !== null && <Stat label="Ore di lavoro" value={`${Math.round(result.workHours)} ore`} detail="che ti costa" />}
             {result.pctIncome !== null && <Stat label="Del tuo mese" value={pct(result.pctIncome)} detail="delle entrate mensili" />}
@@ -139,7 +139,7 @@ export function AffordPage() {
             <Notice>
               <strong>Piano:</strong> metti da parte {eur(result.monthlySave, { round: true })} al mese per {result.monthsToSave}{' '}
               {result.monthsToSave === 1 ? 'mese' : 'mesi'} in un salvadanaio dedicato.{' '}
-              <Link to="/conti/nuovo?tipo=salvadanaio" className="font-semibold underline">
+              <Link to={`/conti/nuovo?tipo=salvadanaio`} className="font-semibold underline">
                 Crealo
               </Link>
             </Notice>
@@ -189,7 +189,7 @@ export function AffordPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-muted">Ti rispondo con franchezza, guardando entrate, spese fisse, scadenze, obiettivi e fondo emergenza.</p>
+          <p className="text-muted">Ti rispondo con franchezza, guardando quanto entra e quanto è già uscito questo mese, le spese fisse, gli obiettivi e il fondo emergenza.</p>
           <TextField label="Cosa vuoi comprare?" value={item} onChange={(e) => setItem(e.target.value)} placeholder="Es. iPhone 17, weekend a Parigi, bici" />
           <MoneyField label="Prezzo" value={price} onChange={(e) => setPrice(e.target.value)} />
           <div>

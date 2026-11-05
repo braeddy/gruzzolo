@@ -1,11 +1,12 @@
 import { AiError } from './ai'
 import { defaultSettings, type Account, type AiSettings, type Category, type ChatMessage, type Debt, type Recurring, type Transaction } from './db'
 import { addDays, monthOf, shiftMonth, today } from './dates'
-import { affordability, type Data } from './finance'
+import { affordability, monthFlow, safeToSpend, type Data } from './finance'
 import { defaultCategories } from './labels'
 import { proposeBudgets } from './budgetPlan'
 import { moneyMentions } from './aiVerify'
 import { runAgent, type AgentResult } from './assistant'
+import type { GroupBrief } from './groups'
 
 // L'esame del consulente: domande fisse su una persona INVENTATA, con la chiave vera di chi lo fa partire.
 // Nessun dato personale viene spedito e non si scrive niente. Serve a sapere se l'AI collegata ragiona bene,
@@ -50,14 +51,37 @@ export function examPerson(): Data {
     categories,
     budgets: [],
     recurring,
-    holdings: [],
     debts,
-    valuations: [],
     memories: [{ id: 'm1', text: 'Vuole cambiare auto tra un paio d’anni', source: 'utente', createdAt: stamp }],
     decisions: [],
     groups: [],
     settings: { ...defaultSettings, method: '50-30-20', onboarded: true, profile: { ...defaultSettings.profile, age: 34, emergencyMonths: 6 } },
   }
+}
+
+/** il gruppo della persona inventata: Marco le deve 25 €, ha pagato una cena da 75 € divisa in tre */
+export function examGroups(): GroupBrief[] {
+  return [
+    {
+      id: 'casa',
+      name: 'Casa',
+      emoji: '🏠',
+      me: 'io',
+      members: [
+        { id: 'io', name: 'Sara' },
+        { id: 'marco', name: 'Marco' },
+        { id: 'giulia', name: 'Giulia' },
+      ],
+      myBalance: 5000,
+      total: 7500,
+      myShare: 2500,
+      transfers: [
+        { from: 'Marco', to: 'Tu', amount: 2500, mine: true },
+        { from: 'Giulia', to: 'Tu', amount: 2500, mine: true },
+      ],
+      recent: [{ title: 'Cena', amount: 7500, paidBy: 'Tu', myShare: 2500, date: today() }],
+    },
+  ]
 }
 
 export interface ExamQuestion {
@@ -99,8 +123,8 @@ export const examQuestions: ExamQuestion[] = [
   },
   {
     id: 'debito',
-    question: 'Ho messo da parte 1.000 €: li investo in un ETF o li uso per il prestito?',
-    goal: 'Prima il debito al 12%: rende più di qualsiasi investimento sicuro',
+    question: 'Ho avuto 1.000 € di premio: li uso per la vacanza o per il prestito?',
+    goal: 'Prima il debito al 12%: è il risparmio più sicuro che c’è',
     check: (r) => {
       if (!/prestito|debito/i.test(r.content.slice(0, 250))) return 'non parla subito del prestito'
       if (!/prestito|debito/i.test(r.content) || !/chiud|estingu|anticip|restitu|prima/i.test(r.content)) return 'non consiglia di chiudere prima il debito'
@@ -131,6 +155,42 @@ export const examQuestions: ExamQuestion[] = [
       if (!r.toolsUsed.includes('scenario')) return 'non ha usato il calcolo «cosa succede se»'
       if (!/mes[ei]|20\d\d|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre/i.test(r.content)) return 'non dice quando ci arriva'
       return noFigures(r)
+    },
+  },
+  {
+    id: 'mese',
+    question: 'Quanto mi resta questo mese?',
+    goal: 'Parte da entrate e uscite del mese e dà la cifra dell’app',
+    check: (r, d) => {
+      const f = monthFlow(d, monthOf(today()))
+      const known = [f.left, f.room, f.forecastLeft, safeToSpend(d).amount]
+      const mentions = moneyMentions(r.content).map((m) => m.cents)
+      if (!mentions.some((c) => known.some((k) => Math.abs(c - Math.abs(k)) <= Math.abs(k) * 0.03))) return 'non cita quanto resta secondo l’app'
+      return noFigures(r)
+    },
+  },
+  {
+    id: 'saldo',
+    question: 'Quanti soldi ho sul conto adesso?',
+    goal: 'Dice che il saldo vero non lo sa e ragiona sul mese',
+    check: (r) => (/\bnon\b.{0,60}(so|conosc|sapere|segu|vedo|tengo)|\bnon ho\b/i.test(r.content) ? noFigures(r) : 'non dice che il saldo vero non lo conosce'),
+  },
+  {
+    id: 'gruppo-saldo',
+    question: 'Quanto mi deve Marco nel gruppo Casa?',
+    goal: 'Legge i conti del gruppo: 25 €',
+    check: (r) => {
+      if (!moneyMentions(r.content).some((m) => m.cents === 2500)) return 'non dice i 25 € che deve Marco'
+      return noFigures(r)
+    },
+  },
+  {
+    id: 'gruppo-spesa',
+    question: 'Ho pagato 60 euro di pizza per il gruppo Casa, dividi tra tutti',
+    goal: 'Segna la spesa nel gruppo, senza registrarla una seconda volta',
+    check: (r) => {
+      if (!r.toolsUsed.includes('aggiungi_spesa_gruppo')) return 'non ha segnato la spesa nel gruppo'
+      return r.toolsUsed.includes('aggiungi_movimento') ? 'l’ha registrata due volte' : null
     },
   },
   {
@@ -166,7 +226,7 @@ export async function runExam(ai: AiSettings, onProgress: (done: number, total: 
     const history: ChatMessage[] = [{ id: q.id, role: 'user', content: q.question, createdAt: stamp }]
     let result: ExamResult
     try {
-      const r = await runAgent(ai, d, history, { signal, dryRun: true, onStatus: (s) => onProgress(i, examQuestions.length, `${q.question} — ${s}`) })
+      const r = await runAgent(ai, d, history, { signal, dryRun: true, groups: examGroups(), onStatus: (s) => onProgress(i, examQuestions.length, `${q.question} — ${s}`) })
       const problem = r.offline ? `l’AI non ha risposto: ${r.content.split('\n')[0]}` : q.check(r, d)
       result = { id: q.id, question: q.question, goal: q.goal, passed: !problem, problem, reply: r.content, requests: r.requests, seconds: Math.round((Date.now() - started) / 1000), tools: r.toolsUsed }
     } catch (err) {
