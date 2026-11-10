@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, Card, ErrorMessage, Notice, SelectField, TextField } from '../../components/ui'
-import { listModels, providers } from '../../lib/ai'
+import { forgetResting, listModels, providers } from '../../lib/ai'
 import { setSetting, type AiProviderId } from '../../lib/db'
 import { useData } from '../../lib/useData'
 import { ConnectionCheck, ExamCard } from './AiChecks'
@@ -83,6 +83,8 @@ export function AiPage() {
       setModels(list)
       const model = [p.defaultModel, ...p.fallbackModels].find((m) => list.includes(m)) ?? list[0] ?? p.defaultModel
       await setSetting('ai', { provider: chosen, apiKey: k, model })
+      // chiave nuova, limiti nuovi: i modelli messi a riposo con la vecchia si possono riprovare
+      forgetResting()
       setKey('')
       setJustConnected(true)
     } catch (e) {

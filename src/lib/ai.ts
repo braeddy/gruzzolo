@@ -1,4 +1,5 @@
 import type { AiProviderId, AiSettings } from './db'
+import { readSetting, writeSetting } from './storage'
 
 // Collegamento all'AI senza server: il telefono chiama direttamente il servizio con la chiave
 // gratuita della persona. Gemini e Groq parlano lo stesso "formato OpenAI", quindi il codice è uno solo.
@@ -186,6 +187,64 @@ function sleep(ms: number, signal?: AbortSignal) {
 const requestTimeout = 45_000
 /** oltre questa attesa non ha senso far aspettare: meglio un altro modello */
 const maxWait = 45
+/** un'attesa così breve conviene farla anche se c'è un altro modello libero */
+const shortWait = 3
+
+// Modelli «a riposo»: uno che ha appena finito il limite (al minuto o del giorno), che non esiste più o che non risponde
+// si salta per un po', invece di riprovarlo a ogni richiesta (una domanda ne fa anche 3 o 4). Si ricorda anche
+// chiudendo l'app, perché il limite del giorno dura ore.
+const restKey = 'ai-modelli-a-riposo'
+let resting: Record<string, number> | null = null
+
+function restMap() {
+  if (!resting) {
+    try {
+      resting = JSON.parse(readSetting(restKey) ?? '{}') as Record<string, number>
+    } catch {
+      resting = {}
+    }
+  }
+  return resting
+}
+
+const restId = (ai: AiSettings, model: string) => `${ai.provider}:${model}`
+
+/** quanto lasciare a riposo un modello dopo un errore (in secondi); 0 = non serve */
+function restFor(e: AiError) {
+  switch (e.kind) {
+    case 'limite':
+      return Math.max(20, e.wait ?? 60)
+    case 'limite-giorno':
+      return e.wait ?? 6 * 3600
+    case 'modello':
+      return 24 * 3600
+    case 'tempo':
+      return 10 * 60
+    case 'servizio':
+    case 'vuota':
+    case 'strumento':
+    case 'altro':
+      return 2 * 60
+    default:
+      return 0
+  }
+}
+
+function rest(ai: AiSettings, model: string, seconds: number) {
+  const map = restMap()
+  const now = Date.now()
+  for (const [k, until] of Object.entries(map)) if (until <= now) delete map[k]
+  map[restId(ai, model)] = now + seconds * 1000
+  writeSetting(restKey, JSON.stringify(map))
+}
+
+const isResting = (ai: AiSettings, model: string) => (restMap()[restId(ai, model)] ?? 0) > Date.now()
+
+/** per le prove: dimentica i modelli a riposo */
+export function forgetResting() {
+  resting = {}
+  writeSetting(restKey, '{}')
+}
 
 /** una sola chiamata, con un tempo massimo: un servizio che non risponde non deve bloccare la chat */
 async function post(url: string, apiKey: string, body: unknown, signal?: AbortSignal) {
@@ -229,7 +288,7 @@ function tuning(ai: AiSettings, model: string, opts: ChatOptions, maxTokens: num
 }
 
 /** prova un solo modello, gestendo tutto quello che si può risolvere restando su quel modello */
-async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], opts: ChatOptions): Promise<Omit<ChatReply, 'modelGone'>> {
+async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], opts: ChatOptions, canSwitch = false): Promise<Omit<ChatReply, 'modelGone'>> {
   const p = providers[ai.provider]
   let json = !!opts.json
   let extras = true
@@ -259,8 +318,10 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
       const err = classifyError(res.status, text)
 
       if (err.kind === 'limite') {
-        // limite al minuto: se l'attesa è breve si aspetta qui, senza far fallire la domanda
+        // limite al minuto: se c'è un altro modello libero conviene passare a quello (ognuno ha il suo limite) invece di
+        // far aspettare; si aspetta qui solo un attimo, o quando non c'è alternativa
         const wait = err.wait ?? 15
+        if (canSwitch && wait > shortWait) throw err
         if (wait <= maxWait && !retried.has('limite')) {
           retried.add('limite')
           opts.onStatus?.(`Limite gratuito al minuto: riprendo tra ${humanWait(wait + 1)}…`)
@@ -333,20 +394,25 @@ const hasImage = (messages: ApiMessage[]) => messages.some((m) => m.role === 'us
 
 export async function chatCompletion(ai: AiSettings, messages: ApiMessage[], opts: ChatOptions = {}): Promise<ChatReply> {
   const image = hasImage(messages)
-  const chain = modelChain(ai, image)
+  const full = modelChain(ai, image)
+  // prima i modelli liberi; se sono tutti a riposo si prova lo stesso, nell'ordine di sempre
+  const free = full.filter((m) => !isResting(ai, m))
+  const chain = free.length ? free : full
+  const chosen = ai.model || providers[ai.provider].defaultModel
   let first: AiError | null = null
   let modelGone = false
   for (const [i, model] of chain.entries()) {
     try {
-      return { ...(await tryModel(ai, model, messages, opts)), modelGone }
+      return { ...(await tryModel(ai, model, messages, opts, i < chain.length - 1)), modelGone }
     } catch (e) {
       if (!(e instanceof AiError)) throw e
       // il primo errore è quello più utile da raccontare, a meno che fosse solo un modello sparito
       if (!first || first.kind === 'modello') first = e
       // con una foto il primo modello non è quello scelto dall'utente: non va ricordato al suo posto
-      if (i === 0 && e.kind === 'modello' && chain[0] === (ai.model || providers[ai.provider].defaultModel)) modelGone = true
+      if (e.kind === 'modello' && model === chosen) modelGone = true
       if (!nextModelHelps.has(e.kind)) throw e
-      if (i < chain.length - 1 && e.kind !== 'modello') opts.onStatus?.('Provo con un altro modello…')
+      const seconds = restFor(e)
+      if (seconds) rest(ai, model, seconds)
     }
   }
   throw first ?? new AiError('L’AI non ha dato una risposta. Riprova.')

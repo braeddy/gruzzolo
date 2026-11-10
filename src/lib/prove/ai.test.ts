@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chatCompletion, classifyError, cleanReply, modelChain, providers, waitFromBody, type ApiMessage } from '../ai'
+import { chatCompletion, classifyError, cleanReply, forgetResting, modelChain, providers, waitFromBody, type ApiMessage } from '../ai'
 import { routeQuestion, parsePurchase, buildSystem, parseAmount } from '../aiContext'
 import { pickTools, runTool } from '../aiTools'
 import { estimateTokens, knownAmounts, moneyMentions, toCents, unknownFigures } from '../aiVerify'
@@ -46,7 +46,10 @@ function fakeService(answers: Answer[] | ((call: Call, i: number) => Answer)) {
 const ask = (content: string): ChatMessage[] => [{ id: 'd', role: 'user', content, createdAt: '2026-01-01T00:00:00Z' }]
 const systemOf = (c: Call) => String(c.body.messages[0].content)
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  forgetResting()
+})
 
 describe('capire gli errori del servizio', () => {
   it('legge quanto aspettare dal testo dell’errore', () => {
@@ -89,12 +92,38 @@ describe('collegamento che regge', () => {
     expect(status[0]).toMatch(/riprendo/)
   })
 
-  it('finiti i messaggi del giorno passa a un altro modello', async () => {
+  it('finiti i messaggi del giorno passa a un altro modello, e dopo non riprova quello finito', async () => {
     const calls = fakeService((c) => (c.body.model === 'openai/gpt-oss-120b' ? fail(429, 'on tokens per day (TPD). Please try again in 2h') : text('altro modello')))
-    const reply = await chatCompletion(groq, [{ role: 'user', content: 'ciao' }])
+    const status: string[] = []
+    const reply = await chatCompletion(groq, [{ role: 'user', content: 'ciao' }], { onStatus: (s) => status.push(s) })
     expect(reply.content).toBe('altro modello')
     expect(reply.model).toBe(providers.groq.fallbackModels[0])
     expect(calls).toHaveLength(2)
+    // niente «provo con un altro modello»: chi aspetta non deve vedere il cambio
+    expect(status).toEqual([])
+    // la richiesta dopo (anche nella stessa domanda) va dritta al modello libero
+    await chatCompletion(groq, [{ role: 'user', content: 'ancora' }])
+    expect(calls).toHaveLength(3)
+    expect(calls[2].body.model).toBe(providers.groq.fallbackModels[0])
+  })
+
+  it('al limite del minuto con un altro modello libero non fa aspettare', async () => {
+    const calls = fakeService((c) => (c.body.model === 'openai/gpt-oss-120b' ? fail(429, 'tokens per minute (TPM). Please try again in 40s') : text('subito')))
+    const status: string[] = []
+    const started = Date.now()
+    const reply = await chatCompletion(groq, [{ role: 'user', content: 'ciao' }], { onStatus: (s) => status.push(s) })
+    expect(reply.content).toBe('subito')
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(status).toEqual([])
+    expect(calls.map((c) => c.body.model)).toEqual(['openai/gpt-oss-120b', providers.groq.fallbackModels[0]])
+  })
+
+  it('se tutti i modelli sono a riposo li riprova lo stesso', async () => {
+    fakeService([fail(429, 'on tokens per day (TPD). Please try again in 2h')])
+    await expect(chatCompletion(groq, [{ role: 'user', content: 'ciao' }])).rejects.toMatchObject({ kind: 'limite-giorno' })
+    const calls = fakeService([text('di nuovo')])
+    expect((await chatCompletion(groq, [{ role: 'user', content: 'ciao' }])).content).toBe('di nuovo')
+    expect(calls[0].body.model).toBe('openai/gpt-oss-120b')
   })
 
   it('se il modello scelto non esiste più lo sostituisce e lo segnala', async () => {
