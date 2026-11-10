@@ -1,6 +1,10 @@
 # Gruzzolo – note per lo sviluppo
 
-PWA per tenere sotto controllo il mese, cioè **quanto si spende rispetto al budget, che nasce da quanto entra**, con spese divise tra amici e un consulente AI (React + TypeScript + Vite, Tailwind 4, Dexie/IndexedDB) più un piccolo server Cloudflare Worker (`worker/index.ts`). La usano l'utente e i suoi amici, su iPhone e anche dal PC. Chi la commissiona è alle prime armi: Claude scrive tutto il codice e spiega in italiano semplice.
+PWA per tenere sotto controllo il mese, cioè **quanto si spende rispetto al budget, che nasce da quanto entra**, con spese divise tra amici e un consulente AI (React + TypeScript + Vite, Tailwind 4, Dexie/IndexedDB) più un piccolo server Cloudflare Worker (`worker/index.ts`). La usano l'utente e i suoi amici, su iPhone e anche dal PC. Chi l'ha commissionata era alle prime armi: Claude scriveva tutto il codice e spiegava in italiano semplice.
+
+## Passaggio di consegne (novembre 2026)
+
+Il progetto è passato a un nuovo proprietario, che lo pubblica sul suo account Cloudflare: prima della prima pubblicazione `wrangler.jsonc` (`database_id`) e `vite.config.ts` (`online`) vanno collegati al suo account, come spiega il README. «L'utente», nelle note qui sotto, è chi ha commissionato l'app all'inizio: le sue scelte restano valide finché chi la porta avanti adesso non decide diversamente. Prima di cambiarne una, chiederlo. Chiedere anche come preferisce lavorare.
 
 ## Vincoli decisi con l'utente
 
@@ -55,11 +59,11 @@ PWA per tenere sotto controllo il mese, cioè **quanto si spende rispetto al bud
 
 ## Prove in locale
 
-`npm run dev` (oppure la configurazione `gruzzolo` di `.claude/launch.json`, porta 5174). Le chiamate `/api` vanno al worker già pubblicato (proxy in `vite.config.ts`): dopo modifiche a `worker/index.ts` serve `npm run pubblica`. Nella console del browser si possono importare i moduli (`await import('/src/lib/ops.ts')`) per inserire dati di prova; ricordarsi di cancellarli (`indexedDB.deleteDatabase('gruzzolo')`). Per provare i gruppi sostituire `window.fetch` per `/api/group/`: creare un gruppo vero scriverebbe sul database pubblicato.
+`npm run dev`. Le chiamate `/api` vanno al worker già pubblicato (proxy in `vite.config.ts`): dopo modifiche a `worker/index.ts` serve `npm run pubblica`. Nella console del browser si possono importare i moduli (`await import('/src/lib/ops.ts')`) per inserire dati di prova; ricordarsi di cancellarli (`indexedDB.deleteDatabase('gruzzolo')`). Per provare i gruppi sostituire `window.fetch` per `/api/group/`: creare un gruppo vero scriverebbe sul database pubblicato.
 
 ## Pubblicazione
 
-`npm run pubblica` → Cloudflare Workers (`wrangler.jsonc`): file statici + worker per `/api/*` + database D1 `gruzzolo` (tabelle in `migrations/`, si applicano con `npx wrangler d1 migrations apply gruzzolo --remote`). Stesso account di Tappa.
+`npm run pubblica` → Cloudflare Workers (`wrangler.jsonc`): file statici + worker per `/api/*` + database D1 `gruzzolo` (tabelle in `migrations/`, si applicano con `npx wrangler d1 migrations apply gruzzolo --remote`). 
 
 Le app installate su iPhone restano sospese e non cercano da sole la versione nuova: `watchUpdates` in `main.tsx` la cerca ogni volta che si rientra e ricarica la pagina appena è pronta. Chi aveva una versione precedente alla 2.2 vede quella nuova solo alla seconda apertura.
 
