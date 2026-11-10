@@ -18,7 +18,7 @@ Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con
 Se hai appena ricevuto il progetto:
 
 1. Installa [Node.js](https://nodejs.org) (la versione LTS) e [Git](https://git-scm.com).
-2. Apri un terminale nella cartella del progetto e scrivi `npm install`: scarica le librerie, la prima volta ci vuole qualche minuto.
+2. Apri un terminale nella cartella del progetto e scrivi `npm install`: scarica le librerie, la prima volta ci vuole qualche minuto. Se npm avvisa che gli script di installazione di `esbuild` e `workerd` sono bloccati, va bene così: per provare e pubblicare l'app non servono.
 3. `npm run dev` apre l'app sul PC per provarla: l'indirizzo compare nel terminale.
 4. `npm run prove` fa le prove automatiche dei calcoli. Prima di pubblicare devono passare, insieme a `npm run build`.
 
