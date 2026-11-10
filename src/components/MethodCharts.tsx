@@ -66,7 +66,7 @@ function Split503020Charts({ data }: { data: Data }) {
     if (!s.income) return []
     const needs = (s.needs / s.income) * 100
     const wants = (s.wants / s.income) * 100
-    return [{ label: monthShort(m.month), values: [needs, wants, Math.max(0, 100 - needs - wants)] }]
+    return [{ label: monthShort(m.month), values: [needs, wants, (s.saved / s.income) * 100] }]
   })
   return (
     <>

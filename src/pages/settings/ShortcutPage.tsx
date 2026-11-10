@@ -6,7 +6,8 @@ import { Button, Card, Notice, SectionTitle } from '../../components/ui'
 // Come dire a Siri "aggiungi una spesa": l'app si apre con il modulo già compilato.
 // Funziona perché la pagina del nuovo movimento legge importo, nota, categoria e data dall'indirizzo.
 
-const base = typeof location !== 'undefined' ? location.origin : 'https://gruzzolo.tappa.workers.dev'
+// l'indirizzo dell'app, qualunque sia l'account su cui è pubblicata
+const base = typeof location !== 'undefined' ? location.origin : ''
 const url = `${base}/movimenti/nuovo?importo=IMPORTO&nota=NOTA`
 
 const steps = [

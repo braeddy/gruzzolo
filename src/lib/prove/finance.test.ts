@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { catId, conto, data, debt, monthly, recurring, tx } from './dati'
 import { affordability, balances, debtStatus, debtTotals, emergency, monthFlow, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
+import { eur } from '../money'
 
 // Prove sui calcoli: se un numero cambia senza volerlo, qui si rompe subito qualcosa.
 
@@ -106,6 +107,77 @@ describe('il mese: entrate contro uscite', () => {
     expect(f.daysLeft).toBe(0)
   })
 
+  it('il conto del riquadro si somma sempre, riga per riga, al centesimo', () => {
+    const accounts = [
+      conto,
+      { id: 'fondo', name: 'Fondo', kind: 'salvadanaio' as const, emoji: '', initialBalance: 0, order: 2, createdAt: '2020-01-01' },
+      { id: 'grp', name: 'Casa', kind: 'gruppo' as const, emoji: '', initialBalance: 0, order: 3, createdAt: '2020-01-01' },
+    ]
+    const f = monthFlow(
+      data({
+        accounts,
+        transactions: [
+          tx({ amount: 150033, date: first, kind: 'entrata' }),
+          tx({ amount: 4017, date: first, categoryId: catId('Spesa') }),
+          tx({ amount: 2099, date: first, kind: 'trasferimento', toAccountId: 'fondo' }),
+          // ha pagato 100 € per il gruppo: 25 sono la sua parte, 75 glieli devono
+          tx({ amount: 2500, date: first, categoryId: catId('Ristoranti') }),
+          tx({ amount: 7500, date: first, kind: 'trasferimento', toAccountId: 'grp' }),
+        ],
+        recurring: [recurring({ amount: 55050, nextDate: today() }), recurring({ amount: 3000, kind: 'trasferimento', toAccountId: 'fondo', nextDate: today() })],
+      }),
+      now,
+    )
+    expect(f.income - f.expense - f.saved - f.savedToCome - f.advanced - f.fixedToCome).toBe(f.room)
+    expect(f.expense).toBe(6517)
+    expect(f.advanced).toBe(7500)
+  })
+
+  it('con gli amici: quello che anticipi esce davvero, quando te lo restituiscono rientra', () => {
+    const accounts = [conto, { id: 'grp', name: 'Casa', kind: 'gruppo' as const, emoji: '', initialBalance: 0, order: 2, createdAt: '2020-01-01' }]
+    const paid = [tx({ amount: 100000, date: first, kind: 'entrata' }), tx({ amount: 2500, date: first, categoryId: catId('Ristoranti') }), tx({ amount: 7500, date: first, kind: 'trasferimento', toAccountId: 'grp' })]
+    // ha tirato fuori 100 €, in tutto
+    expect(monthFlow(data({ accounts, transactions: paid }), now).left).toBe(100000 - 10000)
+    // gli amici restituiscono i loro 75 €: la spesa vera resta 25 €
+    const back = [...paid, tx({ amount: 7500, date: first, kind: 'trasferimento', accountId: 'grp', toAccountId: 'conto' })]
+    expect(monthFlow(data({ accounts, transactions: back }), now).left).toBe(100000 - 2500)
+  })
+
+  it('con gli amici: se ha pagato un altro, non è ancora uscito niente; quando restituisci sì', () => {
+    const accounts = [conto, { id: 'grp', name: 'Casa', kind: 'gruppo' as const, emoji: '', initialBalance: 0, order: 2, createdAt: '2020-01-01' }]
+    const share = [tx({ amount: 100000, date: first, kind: 'entrata' }), tx({ amount: 2500, date: first, accountId: 'grp', categoryId: catId('Ristoranti') })]
+    const f = monthFlow(data({ accounts, transactions: share }), now)
+    expect(f.expense).toBe(2500)
+    expect(f.left).toBe(100000)
+    const repaid = [...share, tx({ amount: 2500, date: first, kind: 'trasferimento', toAccountId: 'grp' })]
+    expect(monthFlow(data({ accounts, transactions: repaid }), now).left).toBe(100000 - 2500)
+  })
+
+  it('le cifre del conto si mostrano sempre al centesimo, anche sopra i 10.000 €', () => {
+    expect(eur(1234567, { exact: true })).toBe('12.345,67\u00a0€')
+    expect(eur(1234567)).toBe('12.346\u00a0€')
+  })
+
+  it('la rata di un debito senza movimento programmato deve ancora uscire, finché non è segnata', () => {
+    const prestito = debt({ id: 'p', monthly: 15000, initialBalance: 300000, rate: 0 })
+    expect(monthFlow(data({ debts: [prestito] }), now).fixedToCome).toBe(15000)
+    expect(monthFlow(data({ debts: [prestito] }), now).debtsToCome).toBe(15000)
+    const pagata = tx({ amount: 15000, date: first, debtId: 'p', categoryId: catId('Altro') })
+    expect(monthFlow(data({ debts: [prestito], transactions: [pagata] }), now).fixedToCome).toBe(0)
+    // con il movimento programmato non si conta due volte
+    const programmata = monthFlow(data({ debts: [prestito], recurring: [recurring({ amount: 15000, debtId: 'p', nextDate: today() })] }), now)
+    expect(programmata.fixedToCome).toBe(15000)
+    expect(programmata.debtsToCome).toBe(0)
+    // debito finito o rata libera: niente da pagare
+    expect(monthFlow(data({ debts: [{ ...prestito, initialBalance: 0 }] }), now).fixedToCome).toBe(0)
+    expect(monthFlow(data({ debts: [{ ...prestito, monthly: 0 }] }), now).fixedToCome).toBe(0)
+  })
+
+  it('dice quando arriva lo stipendio', () => {
+    const f = monthFlow(data({ recurring: [recurring({ amount: 120000, kind: 'entrata', nextDate: today() })] }), now)
+    expect(f.expectedOn).toBe(today())
+  })
+
   it('senza nessun dato non inventa niente', () => {
     const f = monthFlow(data(), now)
     expect(f.income).toBe(0)
@@ -114,7 +186,8 @@ describe('il mese: entrate contro uscite', () => {
   })
 
   it('il margine per una spesa toglie anche le spese di ogni giorno e un cuscinetto', () => {
-    const d = data({ transactions: [...monthly(3, { amount: 200000, kind: 'entrata' }), ...monthly(3, { amount: 80000, categoryId: catId('Spesa') })] })
+    // con un budget altissimo a comandare sono le entrate
+    const d = data({ transactions: [...monthly(3, { amount: 200000, kind: 'entrata' }), ...monthly(3, { amount: 80000, categoryId: catId('Spesa') })], settings: { monthlyBudget: 900000 } as never })
     const s = safeToSpend(d)
     expect(s.cushion).toBe(8000)
     expect(s.amount).toBe(s.room - s.variableRest - s.cushion)
@@ -136,6 +209,31 @@ describe('mese tipico', () => {
     expect(t.income).toBe(120000)
     expect(t.expense).toBe(60000)
     expect(t.surplus).toBe(60000)
+  })
+
+  it('un mese senza entrate segnate non abbassa la media: è uno stipendio dimenticato', () => {
+    const now = monthOf(today())
+    const d = data({
+      transactions: [
+        ...monthly(2, { amount: 150000, kind: 'entrata', categoryId: catId('Stipendio') }),
+        ...monthly(3, { amount: 60000, categoryId: catId('Spesa') }),
+      ],
+    })
+    expect(monthOf(today())).toBe(now)
+    expect(typical(d).income).toBe(150000)
+  })
+
+  it('con movimenti ma senza nessuna entrata segnata usa quella del profilo', () => {
+    const d = data({ transactions: monthly(3, { amount: 60000, categoryId: catId('Spesa') }), settings: { profile: { declaredIncome: 140000 } } as never })
+    expect(typical(d).income).toBe(140000)
+  })
+
+  it('con entrate variabili un mese a zero può essere vero: resta nella media', () => {
+    const d = data({
+      transactions: [...monthly(2, { amount: 150000, kind: 'entrata' }), ...monthly(3, { amount: 60000, categoryId: catId('Spesa') })],
+      settings: { profile: { incomeType: 'variabile' } } as never,
+    })
+    expect(typical(d).income).toBe(100000)
   })
 
   it('senza storico usa quello che hai dichiarato nel profilo', () => {

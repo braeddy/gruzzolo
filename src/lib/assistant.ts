@@ -416,7 +416,7 @@ Rispondi SOLO con JSON: {"budget":[{"categoria":"nome esatto","importo":euro int
   const commento = String(parsed?.commento ?? '').slice(0, 400)
   const note = `${commento || auto.note}${trimmed ? ' (Ho abbassato la proposta dell’AI: superava quello che le tue entrate permettono.)' : ''}`
   // i controlli si rifanno sulle cifre dell'AI, altrimenti racconterebbero la proposta automatica
-  return { ...auto, ...evaluatePlan(d, lines, inc, target), lines, total, note, source: 'ai' }
+  return { ...auto, ...evaluatePlan(d, lines, inc, target), lines, total, margin: 0, note, source: 'ai' }
 }
 
 // ---------- inserimento rapido con l'AI ----------

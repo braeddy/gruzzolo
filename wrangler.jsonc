@@ -1,5 +1,5 @@
 // Pubblicazione su Cloudflare (piano gratuito): l'app (cartella dist creata da `npm run build`)
-// più un piccolo server in worker/index.ts per sincronizzazione cifrata e prezzi degli investimenti.
+// più un piccolo server in worker/index.ts per la sincronizzazione cifrata e i gruppi.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gruzzolo",
@@ -17,6 +17,7 @@
     {
       "binding": "DB",
       "database_name": "gruzzolo",
+      // l'id del database del proprio account: lo dà `npx wrangler d1 create gruzzolo`
       "database_id": "f1ce716c-a339-4356-8c1f-9287dcb39624",
       "migrations_dir": "migrations"
     }

@@ -1,7 +1,7 @@
 import type { ToolDef } from './ai'
 import { db, newId, nowIso, setSetting, type ChatCard, type GroupCategory, type TxKind } from './db'
 import { monthOf, today } from './dates'
-import { affordability, loadData, monthFlow, type AffordInput, type AffordResult, type Data, type Need } from './finance'
+import { affordability, loadData, monthSpending, type AffordInput, type AffordResult, type Data, type Need } from './finance'
 import { accountKinds, verdicts } from './labels'
 import { createAccount, saveTransaction } from './ops'
 import { proposeBudgets } from './budgetPlan'
@@ -208,7 +208,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
     }
     case 'riepilogo_mese': {
       const month = String(args.mese)
-      const f = monthFlow(d, month)
+      const { flow: f, limit, free, forecastFree } = monthSpending(d, month)
       if (!f.count && !f.current) return { result: { nessun_movimento: true, mese: month } }
       return {
         result: {
@@ -216,9 +216,9 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
           entrate_ancora_in_arrivo: f.expectedIncome / 100,
           uscite: f.expense / 100,
           messi_da_parte: f.saved / 100,
-          restano: f.left / 100,
+          ...(limit ? { budget: limit.amount / 100, budget_scelto_dall_utente: limit.chosen, restano_del_budget: free / 100 } : {}),
           quota_uscite_sulle_entrate: `${Math.round(f.share * 100)}%`,
-          ...(f.current ? { spese_fisse_in_arrivo: f.fixedToCome / 100, restano_a_fine_mese_a_questo_ritmo: f.forecastLeft / 100 } : {}),
+          ...(f.current ? { spese_fisse_in_arrivo: f.fixedToCome / 100, ...(limit ? { avanzano_del_budget_a_fine_mese_a_questo_ritmo: forecastFree / 100 } : {}) } : {}),
           per_categoria: [...f.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, v]) => ({ categoria: d.categories.find((c) => c.id === id)?.name ?? 'senza categoria', euro: v / 100 })),
         },
       }
@@ -242,6 +242,7 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         result: {
           entrate: plan.income / 100,
           tetto_di_spesa: plan.total / 100,
+          liberi_per_imprevisti: plan.margin / 100,
           da_parte: plan.saving / 100,
           quote: { necessita: Math.round(plan.shares.needs * 100), desideri: Math.round(plan.shares.wants * 100), risparmio: Math.round(plan.shares.saving * 100) },
           avvisi: plan.rules.filter((x) => x.tone === 'warn' || x.tone === 'bad').map((x) => `${x.label}: ${x.detail}`),
@@ -304,8 +305,8 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
       if (dryRun) return { result: { ok: true, registrato: label } }
       const tx = await saveTransaction({ kind, amount, accountId: account.id, categoryId: category?.id, date, note })
       // così può dire subito a che punto è il mese
-      const f = monthFlow(await loadData(), monthOf(today()))
-      return { result: { ok: true, registrato: label, questo_mese: { uscite: f.expense / 100, restano: f.left / 100 } }, card: { type: 'movimento', transactionId: tx.id, label } }
+      const { flow: f, limit, free } = monthSpending(await loadData(), monthOf(today()))
+      return { result: { ok: true, registrato: label, questo_mese: { uscite: f.expense / 100, ...(limit ? { restano_del_budget: free / 100 } : {}) } }, card: { type: 'movimento', transactionId: tx.id, label } }
     }
     case 'aggiungi_spesa_gruppo': {
       const groups = ctx.groups ?? []

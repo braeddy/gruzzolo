@@ -9,9 +9,8 @@ import {
   goalStatus,
   history,
   incomeRatios,
-  monthBudget,
-  monthFlow,
   monthlyEquivalent,
+  monthSpending,
   monthTotals,
   occurrences,
   safeToSpend,
@@ -40,7 +39,7 @@ export const normText = (s: string) => s.toLowerCase().normalize('NFD').replace(
 export const systemRules = `Sei Gruzzolo, il consulente personale dell'utente dentro un'app: un amico esperto, franco e concreto, mai giudicante. Parli italiano e dai del tu. Puoi chiacchierare anche di altro, ma il tuo valore è conoscere i suoi numeri.
 
 COSA CONOSCI
-- L'app segue i MOVIMENTI di ogni mese rispetto alle ENTRATE, i salvadanai, i debiti e i gruppi con gli amici. Non conosce il saldo vero del conto né gli investimenti: non parlarne come se li sapessi. Se te li chiede dillo e ragiona sul mese.
+- L'app segue i MOVIMENTI di ogni mese rispetto al BUDGET e alle ENTRATE, i salvadanai, i debiti e i gruppi con gli amici. Non conosce il saldo vero del conto né gli investimenti: non parlarne come se li sapessi. Se te li chiede dillo e ragiona sul mese.
 - Se chiede di borsa o investimenti rispondi in generale in poche righe, senza cifre: l'app non se ne occupa.
 
 LE CIFRE
@@ -49,7 +48,7 @@ LE CIFRE
 
 COME RAGIONI
 1. Capisci la vera domanda e rispondi nella prima frase, con una posizione netta.
-2. Guarda il mese: quanto è entrato, quanto è uscito, quanto resta, cosa deve ancora uscire. Misura sulle entrate, non sulle abitudini: necessità al massimo 50%, desideri 30%, risparmio almeno 20%, casa al massimo 30%. "Come al solito" non è un obiettivo.
+2. Guarda il mese: quanto è entrato, quanto è uscito, quanto resta del budget, cosa deve ancora uscire. Si può spendere il BUDGET, non le entrate: i soldi che entrano non sono tutti da spendere. Misura sulle entrate, non sulle abitudini: necessità al massimo 50%, desideri 30%, risparmio almeno 20%, casa al massimo 30%. "Come al solito" non è un obiettivo.
 3. Ordine delle priorità: smettere di spendere più di quanto entra → un mese di spese da parte → debiti sopra l'8% → fondo emergenza pieno → obiettivi. Il risparmio si toglie appena arriva lo stipendio, non è quello che avanza.
 4. Pesa per impatto: casa, auto e debiti valgono più di dieci caffè. Fai vedere il costo in un anno.
 5. Collega tutto ai SUOI obiettivi, memorie, scadenze e decisioni passate.
@@ -73,9 +72,9 @@ export function coreContext(d: Data) {
   const typ = typical(d)
   const safe = safeToSpend(d)
   const f = safe.flow
+  const spending = monthSpending(d, month)
   const em = emergency(d)
   const ratios = incomeRatios(d)
-  const mb = monthBudget(d, month)
   const dt = debtTotals(d)
   const plan = moneyPlan(d)
   const friends = friendsBalance(d)
@@ -86,10 +85,12 @@ export function coreContext(d: Data) {
   if (p.notes) lines.push(`NOTE: ${p.notes.slice(0, 240)}`)
   if (f.income > 0 || f.expense > 0) {
     const source = f.estimated ? ' (stima: non sono ancora arrivate)' : f.expectedIncome > 0 ? ` (arrivate ${e(f.received)}, in arrivo ${e(f.expectedIncome)})` : ''
-    lines.push(`QUESTO MESE (${monthLabel(month)}, giorno ${f.day} di ${f.days}): entrate ${e(f.income)}${source}, uscite ${e(f.expense)} (${pc(f.share)} delle entrate)${f.saved ? `, messi da parte ${e(f.saved)}` : ''}. RESTANO ${e(f.left)}.`)
-    lines.push(`ANCORA DA USCIRE: spese fisse ${e(f.fixedToCome)}${f.savedToCome ? `, versamenti ${e(f.savedToCome)}` : ''}. A QUESTO RITMO a fine mese restano circa ${e(f.forecastLeft)}. Si può spendere circa ${e(f.perDay)} al giorno. Margine per una spesa in più: ${e(safe.amount)}.`)
+    lines.push(`QUESTO MESE (${monthLabel(month)}, giorno ${f.day} di ${f.days}): entrate ${e(f.income)}${source}, uscite ${e(f.expense)} (${pc(f.share)} delle entrate)${f.saved ? `, messi da parte ${e(f.saved)}` : ''}${f.advanced ? `, anticipati agli amici al netto ${e(f.advanced)}` : ''}, spese fisse ancora da pagare ${e(f.fixedToCome)}${f.savedToCome ? `, versamenti ancora da fare ${e(f.savedToCome)}` : ''}.`)
+    if (spending.limit) {
+      lines.push(`BUDGET DEL MESE: ${e(spending.limit.amount)}, ${spending.limit.chosen ? "scelto dall'utente" : "consigliato dall'app (entrate meno la quota da mettere da parte): l'utente non ne ha scelto uno"}. ${spending.free >= 0 ? `RESTANO ${e(spending.free)} da spendere, circa ${e(spending.perDay)} al giorno` : `È OLTRE IL BUDGET di ${e(-spending.free)}`} (budget meno uscite e spese fisse da pagare): è la cifra che l'utente vede nell'app.`)
+      lines.push(`A QUESTO RITMO (${e(f.pace)} al giorno) ${spending.forecastFree >= 0 ? `a fine mese avanzano circa ${e(spending.forecastFree)} del budget` : `supera il budget di circa ${e(-spending.forecastFree)}`}. Margine per una spesa in più: ${e(safe.amount)}.`)
+    } else lines.push(`Senza sapere quanto entra non c'è un budget: chiedi lo stipendio prima di dire quanto può spendere.`)
   } else lines.push('QUESTO MESE: nessun movimento registrato.')
-  if (mb.total > 0) lines.push(`BUDGET DEL MESE: ${e(mb.total)}, restano ${e(mb.left)} per ${mb.daysLeft} giorni.`)
   if (typ.income > 0 || typ.expense > 0)
     lines.push(`MESE TIPICO (${typ.source === 'storico' ? `media ${typ.monthsOfData} mesi` : 'in parte dichiarato'}): entrate ${e(typ.income)}, spese ${e(typ.expense)} (fisse ${e(typ.fixed)}), avanzo ${e(typ.surplus)}.`)
   else lines.push('ENTRATE E SPESE: non ancora registrate. Chiedile prima di dare cifre.')
@@ -274,7 +275,7 @@ function budgetFact(d: Data): Fact {
     `Entrate ${e(plan.income)} → tetto di spesa consigliato ${e(plan.total)}, da parte ${e(plan.saving)} (${pc(plan.shares.saving)}).`,
     `Necessità ${pc(plan.shares.needs)}, desideri ${pc(plan.shares.wants)} delle entrate.`,
     ...plan.rules.filter((x) => x.tone === 'warn' || x.tone === 'bad').map((x) => `${x.label}: ${x.detail}`),
-    `Per categoria: ${plan.lines.slice(0, 8).map((l) => `${name(l.categoryId)} ${e(l.amount)} (di solito ${e(l.usual)})`).join(', ')}.`,
+    `Per categoria: ${plan.lines.slice(0, 8).map((l) => `${name(l.categoryId)} ${e(l.amount)} (di solito ${e(l.usual)})`).join(', ')}.${plan.margin > 0 ? ` Liberi per imprevisti e sfizi: ${e(plan.margin)}.` : ''}`,
   ]
   if (d.settings.monthlyBudget) lines.push(`Budget impostato oggi: ${e(d.settings.monthlyBudget)}.`)
   return { title: 'budget del mese, partendo dalle entrate', lines }
@@ -310,14 +311,16 @@ function planFact(d: Data): Fact {
 /** il mese in corso visto bene: quanto è entrato, quanto è uscito, cosa manca, dove stanno andando i soldi */
 function monthFact(d: Data): Fact {
   const month = monthOf(today())
-  const f = monthFlow(d, month)
+  const { flow: f, limit, free, forecastFree, perDay } = monthSpending(d, month)
   const name = (id: string) => d.categories.find((c) => c.id === id)?.name ?? 'senza categoria'
   const prev = monthTotals(d, shiftMonth(month, -1))
   const lines: string[] = []
   if (f.income <= 0 && f.expense <= 0) return { title: monthLabel(month), lines: ['Nessun movimento e nessuna entrata nota: chiedile prima di dare cifre.'] }
-  lines.push(`Entrate ${e(f.income)}${f.estimated ? ' (stima, non ancora arrivate)' : ''}, uscite ${e(f.expense)}, cioè il ${pc(f.share)} delle entrate. Restano ${e(f.left)}.`)
-  lines.push(`Devono ancora uscire ${e(f.fixedToCome)} di spese fisse: al netto restano ${e(f.room)}, circa ${e(f.perDay)} al giorno per ${f.daysLeft} giorni.`)
-  lines.push(`A questo ritmo (${e(f.pace)} al giorno di spese normali) a fine mese le uscite arrivano a ${e(f.forecastExpense)} e restano circa ${e(f.forecastLeft)}.`)
+  lines.push(`Entrate ${e(f.income)}${f.estimated ? ' (stima, non ancora arrivate)' : ''}, uscite ${e(f.expense)}, cioè il ${pc(f.share)} delle entrate.`)
+  if (limit) {
+    lines.push(`Budget ${e(limit.amount)}${limit.chosen ? '' : ' (consigliato: entrate meno la quota da mettere da parte)'}: ${free >= 0 ? `tolte anche le spese fisse ancora da pagare (${e(f.fixedToCome)}) restano ${e(free)} da spendere, circa ${e(perDay)} al giorno per ${f.daysLeft} giorni` : `con le spese fisse ancora da pagare (${e(f.fixedToCome)}) è oltre di ${e(-free)}`}.`)
+    lines.push(`A questo ritmo (${e(f.pace)} al giorno di spese normali) a fine mese le uscite arrivano a ${e(f.forecastExpense)}: ${forecastFree >= 0 ? `avanzano circa ${e(forecastFree)} del budget` : `supera il budget di circa ${e(-forecastFree)}`}.`)
+  }
   const top = [...f.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
   if (top.length) lines.push(`Dove sono andati: ${top.map(([id, v]) => `${name(id)} ${e(v)}${f.income > 0 ? ` (${pc(v / f.income)} delle entrate)` : ''}`).join(', ')}.`)
   if (prev.count) lines.push(`${monthLabel(prev.month)}: entrate ${e(prev.income)}, uscite ${e(prev.expense)}.`)

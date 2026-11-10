@@ -182,7 +182,7 @@ function Analysis({ data, month, onCategory }: { data: Data; month: string; onCa
     <>
       <SectionTitle>Dove vanno i soldi</SectionTitle>
       <div className="rounded-2xl bg-card p-4">
-        {items.length ? <CategoryBars items={items} total={f.expense} base={f.income} onSelect={onCategory} /> : <p className="text-base text-muted">Nessuna spesa in questo mese.</p>}
+        {items.length ? <CategoryBars items={items} total={f.expense} onSelect={onCategory} /> : <p className="text-base text-muted">Nessuna spesa in questo mese.</p>}
       </div>
       <SectionTitle>Ultimi 6 mesi</SectionTitle>
       <div className="rounded-2xl bg-card p-4">

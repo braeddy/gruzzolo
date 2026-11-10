@@ -1,11 +1,11 @@
 # Gruzzolo
 
-Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese divise tra amici e un consulente da chiamare quando serve. Da installare sull'iPhone come app (PWA) e da usare anche dal PC. Gratis, senza account.
+Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con le spese divise tra amici e un consulente da chiamare quando serve. Si installa sull'iPhone come app (PWA) e si usa anche dal PC. Costo zero: gira sul piano gratuito di Cloudflare e l'AI usa una chiave gratuita che ognuno incolla nelle impostazioni.
 
 ## Cosa fa
 
-- **Il mese**: quanto hai speso rispetto a quanto è entrato, quanto resta, cosa deve ancora uscire e come finisci il mese a questo ritmo. Si può tornare ai mesi passati
-- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, si trascinano a sinistra per eliminarli (con Annulla), ricorrenti automatici, grafici per categoria rispetto alle entrate
+- **Il mese**: quanto hai speso rispetto al budget (quello che scegli tu o quello consigliato: le entrate meno la quota da mettere da parte), le spese fisse ancora da pagare, quanto resta e come finisci il mese a questo ritmo. Si può tornare ai mesi passati
+- **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, si trascinano a sinistra per eliminarli (con Annulla), ricorrenti automatici, grafici per categoria
 - **Gruppi**: spese divise con amici e famiglia in parti uguali, a cifre, in percentuale o a quote, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi», invito con un link e promemoria
 - **Consulente**: chat (registra anche le spese e quelle dei gruppi), «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), la prossima mossa, dove risparmiare, check-up, parere su ogni spesa
 - **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, debiti con gli interessi veri
@@ -13,11 +13,40 @@ Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese div
 - **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
 - **Per tutti**: testo ingrandibile, tema chiaro e scuro, parole difficili spiegate toccandole, blocco con Face ID, backup con password
 
+## Per iniziare
+
+Se hai appena ricevuto il progetto:
+
+1. Installa [Node.js](https://nodejs.org) (la versione LTS) e [Git](https://git-scm.com).
+2. Apri un terminale nella cartella del progetto e scrivi `npm install`: scarica le librerie, la prima volta ci vuole qualche minuto.
+3. `npm run dev` apre l'app sul PC per provarla: l'indirizzo compare nel terminale.
+4. `npm run prove` fa le prove automatiche dei calcoli. Prima di pubblicare devono passare, insieme a `npm run build`.
+
+Le decisioni prese finora (cosa fa l'app, cosa non deve fare e perché) sono in `CLAUDE.md`. Se lavori con Claude Code, aprendo questa cartella le legge da solo.
+
+## Pubblicarla sul tuo account
+
+Tutto con il piano gratuito di Cloudflare:
+
+1. Crea un account su [cloudflare.com](https://dash.cloudflare.com/sign-up) e scegli il tuo sottodominio `workers.dev`.
+2. `npx wrangler login` collega questo PC al tuo account.
+3. `npx wrangler d1 create gruzzolo` crea il database: copia il `database_id` che ti mostra dentro `wrangler.jsonc`.
+4. `npx wrangler d1 migrations apply gruzzolo --remote` crea le tabelle.
+5. `npm run pubblica` mette l'app online su `https://gruzzolo.<il-tuo-sottodominio>.workers.dev`.
+6. Scrivi lo stesso indirizzo in cima a `vite.config.ts`: serve a sincronizzazione e gruppi quando provi l'app sul PC.
+
+Sull'iPhone si apre l'indirizzo con Safari e si sceglie «Aggiungi alla schermata Home».
+
+## Chi la usava già
+
+I dati stanno sui telefoni e sono legati all'indirizzo dell'app: a un indirizzo nuovo l'app parte vuota. Per portarli basta il backup: Impostazioni → Backup nell'app vecchia, poi «Ripristina un backup» in quella nuova. Si può spostare anche il database del server (sincronizzazione e gruppi, cifrati: il server non li può leggere), ma va fatto insieme a chi ha l'account vecchio.
+
 ## Comandi
 
 | Comando | A cosa serve |
 |---|---|
 | `npm run dev` | app in sviluppo, si aggiorna a ogni modifica |
+| `npm run prove` | prove automatiche dei calcoli |
 | `npm run build` | controlla il codice e prepara in `dist/` la versione da pubblicare |
 | `npm run icone` | rigenera le icone PNG da `public/logo.svg` e `public/logo-maskable.svg` |
 | `npm run pubblica` | prepara l'app e la pubblica su Cloudflare (anche il server in `worker/`) |
@@ -26,7 +55,8 @@ Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese div
 
 - `src/pages/` – le schermate (`settings/` per le impostazioni)
 - `src/components/` – pezzi riutilizzabili (barra, grafici, riquadri); in `icons.ts` la gerarchia delle icone
-- `src/lib/finance.ts` – tutti i calcoli, a partire da `monthFlow`: il mese come entrate contro uscite
+- `src/lib/finance.ts` – tutti i calcoli: `monthFlow` è il mese (entrate, uscite, cosa deve ancora uscire), `monthSpending` lo stesso mese misurato sul budget
+- `src/lib/budgetPlan.ts` – la proposta di budget, partendo dalle entrate
 - `src/lib/advisor.ts` – il ragionamento del consulente, senza AI
 - `src/lib/ai.ts`, `aiContext.ts`, `aiTools.ts`, `aiVerify.ts`, `assistant.ts` – collegamento, cosa sa e cosa può fare l'AI, controllo delle cifre
 - `src/lib/db.ts` – struttura dei dati sul telefono
@@ -34,4 +64,5 @@ Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. Con le spese div
 - `src/lib/groups.ts` – gruppi di spese condivise
 - `src/lib/crypto.ts` – cifratura (codici, AES, password)
 - `src/lib/insights.ts` – segnali oggettivi sui conti
+- `src/lib/prove/` – le prove automatiche
 - `worker/index.ts` – il piccolo server (sincronizzazione e gruppi)

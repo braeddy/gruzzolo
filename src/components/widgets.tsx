@@ -16,6 +16,7 @@ import {
   monthBudget,
   monthFlow,
   monthSaved,
+  monthSpending,
   occurrences,
   pots,
   typical,
@@ -33,118 +34,136 @@ const r = (c: number) => eur(c, { round: true })
 
 // ---------- il riquadro del mese ----------
 
-/** una riga dei dettagli: etichetta a sinistra, cifra a destra */
-function HeroLine({ label, value, to }: { label: string; value: string; to?: string }) {
-  const body = (
-    <>
-      <span className="min-w-0 flex-1 text-base text-white/80">{label}</span>
+/** al centesimo: queste cifre si devono poter sommare a occhio */
+const exact = (c: number) => eur(c, { exact: true })
+
+/** una riga del riquadro: a sinistra cosa, a destra la cifra. Toccandola si vede da dove viene quel numero */
+function HeroRow({ label, hint, value, mark, to }: { label: string; hint?: string; value: string; mark?: boolean; to: string }) {
+  // a vedersi le righe stanno vicine, ma da toccare sono alte 44px
+  return (
+    <Link to={to} className="relative flex min-h-8 items-baseline gap-3 after:absolute after:inset-x-0 after:-inset-y-1.5">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base text-white/85">
+          {mark && <span className="mr-2 inline-block size-2.5 rounded-full bg-hero-out/50" aria-hidden="true" />}
+          {label}
+        </span>
+        {hint && <span className="block text-sm text-white/70">{hint}</span>}
+      </span>
       <span className="shrink-0 text-base font-semibold tabular-nums">{value}</span>
-      {to && <ChevronRight className="size-4 shrink-0 text-white/60" aria-hidden="true" />}
-    </>
-  )
-  const look = 'flex min-h-10 items-center gap-2 py-1'
-  return to ? (
-    <Link to={to} className={look}>
-      {body}
     </Link>
-  ) : (
-    <div className={look}>{body}</div>
   )
 }
 
-/** il pezzo più importante dell'app: quanto hai speso questo mese rispetto a quanto è entrato. Il resto si apre a richiesta */
+/** il budget a colpo d'occhio: già speso, spese fisse ancora da pagare, e il vuoto è quello che resta */
+function BudgetBar({ spent, fixed, budget }: { spent: number; fixed: number; budget: number }) {
+  const whole = Math.max(budget, spent + fixed)
+  const width = (c: number) => `${Math.max(1, (c / whole) * 100)}%`
+  return (
+    <span
+      role="meter"
+      aria-label={`Budget del mese: spesi ${r(spent)} su ${r(budget)}${fixed > 0 ? `, altri ${r(fixed)} di spese fisse da pagare` : ''}`}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.min(100, Math.round((spent / budget) * 100))}
+      className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-white/15"
+    >
+      {spent > 0 && <span className="rounded-full bg-hero-out" style={{ width: width(spent) }} />}
+      {fixed > 0 && <span className="rounded-full bg-hero-out/50" style={{ width: width(fixed) }} />}
+    </span>
+  )
+}
+
+/** il giorno di un'entrata, a parole: "il 27" */
+const onDay = (day: string | null) => (day ? `il ${Number(day.slice(8))}` : 'questo mese')
+
+/**
+ * Il pezzo più importante dell'app: quanto hai speso rispetto al budget. Il riferimento non sono MAI le entrate: i soldi che
+ * entrano non sono tutti da spendere. Speso + spese fisse da pagare + quello che resta fa il budget, al centesimo.
+ */
 export function MonthHero({ data, month }: { data: Data; month: string }) {
-  const [open, setOpen] = useState(false)
-  const f = monthFlow(data, month)
-  const mb = monthBudget(data, month)
-  const showBudget = f.current && mb.total > 0
-  const overBudget = showBudget && mb.spent > mb.total
-  const over = f.income > 0 && f.left < 0
-  const nothing = f.income <= 0 && f.expense <= 0
-  const share = f.income > 0 ? Math.min(1, f.expense / f.income) : f.expense > 0 ? 1 : 0
+  const { flow: f, limit, free, forecastFree, perDay, toSetAside } = monthSpending(data, month)
+  const movements = `/movimenti?mese=${month}`
+  const incomeHint = f.estimated
+    ? 'quello che entra di solito'
+    : f.expectedIncome > 0
+      ? f.received > 0
+        ? `di cui ${r(f.expectedIncome)} in arrivo ${onDay(f.expectedOn)}`
+        : `in arrivo ${onDay(f.expectedOn)}`
+      : undefined
 
   return (
     <section aria-label={`Il mese: ${monthLabel(month)}`} className="mb-6 break-inside-avoid rounded-3xl bg-hero p-5 text-white">
-      <p className="text-base text-white/80">Hai speso</p>
-      <p className="mt-0.5 text-[3.25rem] leading-none font-extrabold tracking-tight">{r(f.expense)}</p>
-      {f.income > 0 ? (
-        <p className="mt-1.5 text-lg text-white/80">
-          su {f.estimated ? 'circa ' : ''}
-          <span className="font-semibold text-white">{r(f.income)}</span> di entrate
-        </p>
-      ) : f.current ? (
-        <Link to="/impostazioni/profilo" className="mt-1 flex min-h-11 items-center gap-1 text-lg font-semibold underline underline-offset-4">
-          Scrivi quanto guadagni
-          <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-        </Link>
-      ) : (
-        <p className="mt-1.5 text-lg text-white/80">{f.count ? 'nessuna entrata registrata' : 'nessun movimento'}</p>
-      )}
+      <Link to={movements} className="block">
+        <span className="block text-base text-white/85">Hai speso</span>
+        <span className="mt-0.5 block text-[min(3.25rem,13vw)] leading-none font-extrabold tracking-tight tabular-nums">{exact(f.expense)}</span>
+      </Link>
 
-      {!nothing && (
+      {limit && (
         <>
-          <div
-            role="meter"
-            aria-label="Parte delle entrate già spesa"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(share * 100)}
-            className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"
-          >
-            <div className="h-full rounded-full bg-hero-out" style={{ width: `${Math.max(1, share * 100)}%` }} />
+          <Link to="/impostazioni/budget" className="relative mt-2 block after:absolute after:inset-x-0 after:-inset-y-1">
+            <span className="block text-base text-white/85">
+              su <span className="font-semibold text-white">{limit.amount % 100 === 0 ? r(limit.amount) : exact(limit.amount)}</span> di budget{limit.chosen ? '' : ' consigliato'}
+            </span>
+            {f.income > 0 && limit.amount >= f.income && <span className="block text-sm text-white/85">⚠ È più di quello che entra</span>}
+            <BudgetBar spent={f.expense} fixed={f.fixedToCome} budget={limit.amount} />
+          </Link>
+
+          <div className="mt-4 space-y-1.5">
+            {f.fixedToCome > 0 && (
+              <HeroRow
+                mark
+                label="Spese fisse da pagare"
+                hint={f.debtsToCome > 0 && f.debtsToCome < f.fixedToCome ? `di cui ${r(f.debtsToCome)} di rate` : f.debtsToCome > 0 ? 'rate dei debiti' : undefined}
+                value={exact(f.fixedToCome)}
+                to={f.debtsToCome === f.fixedToCome ? '/debiti' : '/impostazioni/ricorrenti'}
+              />
+            )}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="text-lg font-semibold">{free < 0 ? '⚠ Oltre il budget' : f.current ? 'Restano' : 'Avanzati'}</p>
+              <p className="text-2xl font-extrabold tracking-tight tabular-nums">{exact(Math.abs(free))}</p>
+            </div>
           </div>
 
-          <dl className="mt-4 grid grid-cols-2 gap-3">
-            <div>
-              <dt className="text-base text-white/80">{over ? '⚠ Oltre le entrate' : f.current ? 'Restano' : 'Ti sono rimasti'}</dt>
-              <dd className="text-2xl font-bold tracking-tight">{r(Math.abs(f.left))}</dd>
-            </div>
-            {f.current && f.income > 0 ? (
-              <div>
-                <dt className="text-base text-white/80">{f.forecastLeft < 0 ? '⚠ A fine mese' : 'A fine mese'}</dt>
-                <dd className="text-2xl font-bold tracking-tight">
-                  {f.forecastLeft < 0 ? '−' : '~'}
-                  {r(Math.abs(f.forecastLeft))}
-                </dd>
-              </div>
-            ) : (
-              f.saved > 0 && (
-                <div>
-                  <dt className="text-base text-white/80">Messi da parte</dt>
-                  <dd className="text-2xl font-bold tracking-tight">{r(f.saved)}</dd>
-                </div>
-              )
-            )}
-          </dl>
-
-          {overBudget && <p className="mt-3 text-base font-semibold">⚠ Budget del mese superato di {r(mb.spent - mb.total)}</p>}
-
-          {f.current ? (
-            <>
-              <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 -mb-2 flex min-h-11 items-center gap-1 text-base text-white/80">
-                Dettagli
-                <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-              </button>
-              {open && (
-                <div className="mt-2 border-t border-white/15 pt-1">
-                  {f.estimated && <p className="py-1 text-base text-white/80">Lo stipendio non è ancora segnato: conto quello che entra di solito.</p>}
-                  {!f.estimated && f.expectedIncome > 0 && <HeroLine label="Entrate ancora in arrivo" value={r(f.expectedIncome)} />}
-                  {f.fixedToCome > 0 && <HeroLine label="Spese fisse ancora da pagare" value={r(f.fixedToCome)} to="/impostazioni/ricorrenti" />}
-                  {f.saved !== 0 && <HeroLine label="Messi da parte" value={r(f.saved)} to="/obiettivi" />}
-                  {f.income > 0 && <HeroLine label="Per stare a posto, al giorno" value={`~${r(f.perDay)}`} />}
-                  {showBudget && !overBudget && <HeroLine label="Budget del mese: restano" value={r(mb.left)} to="/impostazioni/budget" />}
-                </div>
-              )}
-            </>
-          ) : (
-            f.count > 0 && (
-              <Link to={`/mese/${month}`} className="mt-2 -mb-2 flex min-h-11 items-center gap-1 text-base text-white/80">
-                Com’è andato
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </Link>
-            )
+          {f.current && f.pace > 0 && (
+            <p className="mt-1 text-base text-white/85">
+              {forecastFree >= 0
+                ? `Spendendo circa ${r(f.pace)} al giorno, a fine mese avanzano circa ${r(forecastFree)}.`
+                : `${free >= 0 ? '⚠ ' : ''}Spendendo circa ${r(f.pace)} al giorno superi il budget di circa ${r(-forecastFree)}.${free > 0 ? ` Per restarci: ${r(perDay)} al giorno.` : ''}`}
+            </p>
           )}
         </>
+      )}
+
+      <div className="mt-4 space-y-1.5 border-t border-white/20 pt-3">
+        {f.income > 0 ? (
+          <HeroRow
+            label={f.estimated ? 'Entrate previste' : 'Entrate'}
+            hint={incomeHint}
+            value={exact(f.income)}
+            to={f.estimated ? '/nuovo?tipo=entrata' : f.expectedIncome > 0 ? '/impostazioni/ricorrenti' : movements}
+          />
+        ) : f.current ? (
+          <Link to="/impostazioni/profilo" className="flex min-h-11 items-center justify-between gap-2 text-base font-semibold">
+            Scrivi quanto guadagni
+            <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+          </Link>
+        ) : (
+          <p className="text-base text-white/85">Nessuna entrata registrata</p>
+        )}
+        {(f.saved !== 0 || toSetAside > 0) && (
+          <HeroRow
+            label={f.saved < 0 ? 'Presi dai risparmi' : 'Messi da parte'}
+            value={f.saved < 0 ? exact(-f.saved) : toSetAside > 0 ? `${r(f.saved)} di ${r(toSetAside)}` : exact(f.saved)}
+            to="/obiettivi"
+          />
+        )}
+      </div>
+
+      {!f.current && f.count > 0 && (
+        <Link to={`/mese/${month}`} className="mt-2 -mb-2 flex min-h-11 items-center gap-1 text-base text-white/85">
+          Com’è andato
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
       )}
     </section>
   )
@@ -165,7 +184,7 @@ export function RecentWidget({ data, month }: { data: Data; month: string }) {
   )
 }
 
-/** dove stanno andando i soldi, voce per voce, rispetto a quanto entra */
+/** dove stanno andando i soldi, voce per voce */
 export function CategoriesWidget({ data, month }: { data: Data; month: string }) {
   const navigate = useNavigate()
   const f = monthFlow(data, month)
@@ -178,7 +197,7 @@ export function CategoriesWidget({ data, month }: { data: Data; month: string })
   if (!items.length) return null
   return (
     <Widget title="Dove vanno i soldi" action={items.length > 4 ? <TextLink to={`/movimenti?mese=${month}&vista=grafici`}>Tutte</TextLink> : undefined}>
-      <CategoryBars items={items.slice(0, 4)} total={f.expense} base={f.income} onSelect={(id) => navigate(`/movimenti?mese=${month}&categoria=${id}`)} />
+      <CategoryBars items={items.slice(0, 4)} total={f.expense} onSelect={(id) => navigate(`/movimenti?mese=${month}&categoria=${id}`)} />
     </Widget>
   )
 }
@@ -492,7 +511,7 @@ export function MonthClosedWidget({ data }: { data: Data }) {
     <Link to={`/mese/${month}`} className="mb-6 flex min-h-14 break-inside-avoid items-center gap-3 rounded-2xl bg-card px-4 py-3 hover:bg-fill/60 active:bg-fill">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-medium">Com’è andato {monthLabel(month).split(' ')[0]}</span>
-        <span className="block text-sm text-muted">{m.saved >= 0 ? `Ti sono rimasti ${r(m.saved)}` : `Hai speso ${r(-m.saved)} più di quanto è entrato`}</span>
+        <span className="block text-sm text-muted">{m.saved >= 0 ? `Hai risparmiato ${r(m.saved)}` : `Hai speso ${r(-m.saved)} più di quanto è entrato`}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
     </Link>

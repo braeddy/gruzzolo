@@ -10,6 +10,7 @@ import {
   monthBudget,
   monthFlow,
   monthSaved,
+  monthSpending,
   monthTotals,
   monthlyEquivalent,
   pots,
@@ -45,6 +46,7 @@ export function insights(d: Data): Insight[] {
   const typ = typical(d)
   const cur = monthTotals(d, month)
   const flow = monthFlow(d, month)
+  const spending = monthSpending(d, month)
   const em = emergency(d)
   const bal = balances(d)
   const cat = (id: string) => d.categories.find((c) => c.id === id)
@@ -58,12 +60,12 @@ export function insights(d: Data): Insight[] {
       text: flow.fixedToCome > 0 ? `Contando anche i ${r(flow.fixedToCome)} di spese fisse ancora da pagare. Rimanda tutto ciò che non è necessario.` : 'Rimanda tutto ciò che non è necessario fino al mese prossimo.',
       to: '/movimenti',
     })
-  else if (flow.income > 0 && day >= 5 && flow.forecastLeft < 0)
+  else if (spending.limit && flow.expense <= spending.limit.amount && day >= 5 && spending.forecastFree < 0)
     out.push({
       id: 'fine-mese',
       tone: 'warn',
-      title: `A questo ritmo a fine mese vai sotto di ${r(-flow.forecastLeft)}`,
-      text: `Per arrivarci in pari puoi spendere circa ${r(flow.perDay)} al giorno fino a fine mese.`,
+      title: `A questo ritmo superi il budget di ${r(-spending.forecastFree)}`,
+      text: spending.free > 0 ? `Per restarci puoi spendere circa ${r(spending.perDay)} al giorno fino a fine mese.` : 'Con le spese fisse ancora da pagare il budget è già finito: rimanda quello che non è necessario.',
       to: '/movimenti',
     })
 
@@ -96,7 +98,7 @@ export function insights(d: Data): Insight[] {
         id: `picco-${s.name}`,
         tone: 'warn',
         title: `${s.name}: ${r(s.now)} questo mese`,
-        text: `Di solito spendi circa ${r(s.avg)} al mese in questa categoria.`,
+        text: s.avg < 100 ? 'Di solito non spendi niente in questa categoria.' : `Di solito spendi circa ${r(s.avg)} al mese in questa categoria.`,
         to: '/movimenti',
       })
   }
@@ -106,12 +108,12 @@ export function insights(d: Data): Insight[] {
   if (mb.total > 0) {
     if (mb.spent > mb.total)
       out.push({ id: 'budget-mese', tone: 'bad', title: 'Budget del mese superato', text: `Hai speso ${r(mb.spent)} su ${r(mb.total)}.`, to: '/impostazioni/budget' })
-    else if (day >= 5 && mb.spent > mb.expected * 1.1 && mb.spent - mb.expected > 2000)
+    else if (day >= 5 && mb.spent > mb.expected * 1.1 && mb.spent - mb.expected > 2000 && !out.some((x) => x.id === 'fine-mese'))
       out.push({
         id: 'budget-mese',
         tone: 'warn',
         title: 'Stai consumando il budget troppo in fretta',
-        text: `A oggi saresti in linea con ${r(mb.expected)}, hai già speso ${r(mb.spent)}. Restano ${r(mb.left)} per ${mb.daysLeft} giorni.`,
+        text: `A oggi saresti in linea con ${r(mb.expected)}, hai già speso ${r(mb.spent)}.${spending.free > 0 ? ` Restano ${r(spending.free)} per ${mb.daysLeft} giorni.` : ''}`,
         to: '/impostazioni/budget',
       })
   }

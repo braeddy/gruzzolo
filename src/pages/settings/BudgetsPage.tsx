@@ -7,7 +7,7 @@ import { proposeBudgetsWithAi } from '../../lib/assistant'
 import { plannedIncome, proposeBudgets, type BudgetPlan, type PlanRule } from '../../lib/budgetPlan'
 import { db, setSetting, type Category } from '../../lib/db'
 import { monthOf, today } from '../../lib/dates'
-import { categoryAverages, monthBudget, monthTotals, type Data } from '../../lib/finance'
+import { categoryAverages, monthBudget, monthSpending, monthTotals, spendingLimit, type Data } from '../../lib/finance'
 import { centsToInput, eur, parseAmount, pct } from '../../lib/money'
 import { useData } from '../../lib/useData'
 
@@ -57,7 +57,7 @@ export function BudgetsPage() {
   async function apply() {
     if (!plan) return
     const lines = plan.lines.map((l) => ({ id: l.categoryId, cents: parseAmount(draft[l.categoryId] ?? '') ?? 0 }))
-    const total = lines.reduce((s, l) => s + l.cents, 0)
+    const total = lines.reduce((s, l) => s + l.cents, 0) + plan.margin
     await db.transaction('rw', db.budgets, db.settings, async () => {
       await setSetting('monthlyBudget', total || null)
       if (withDetail)
@@ -129,12 +129,20 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
   const manual = data.settings.monthlyBudget
   const income = plannedIncome(data).amount
   const left = income - (manual ?? 0)
+  const suggested = manual === null ? spendingLimit(data) : null
+  const { free, flow } = monthSpending(data, month)
   return (
     <section className="rounded-2xl bg-card p-4">
       <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
       <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
       {manual === null && (
-        <p className="mt-2 text-sm text-muted">Finché non scrivi una cifra non c’è un budget del mese{mb.categories > 0 ? ': i limiti per categoria valgono solo per le loro voci' : ''}.</p>
+        <p className="mt-2 text-sm text-muted">
+          {suggested?.chosen
+            ? `Finché non scrivi una cifra vale la somma delle tue buste: ${r(suggested.amount)}.`
+            : suggested
+              ? `Finché non scrivi una cifra uso quella consigliata: ${r(suggested.amount)}, cioè le entrate (${r(income)}) meno ${r(income - suggested.amount)} da mettere da parte.`
+              : 'Scrivi quanto guadagni nel profilo: un budget si decide a partire dalle entrate.'}
+        </p>
       )}
       {manual !== null && income > 0 && (
         // la cifra va sempre letta insieme alle entrate: è lì che si vede se è sostenibile
@@ -148,13 +156,14 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
         <div className="mt-4">
           <Meter ratio={mb.ratio} label="Budget del mese usato" />
           <p className="mt-2 text-base">
-            Spesi <strong className="tabular-nums">{r(mb.spent)}</strong> su {r(mb.total)} ·{' '}
-            {mb.left >= 0 ? (
+            Spesi <strong className="tabular-nums">{r(mb.spent)}</strong> su {r(mb.total)}
+            {flow.fixedToCome > 0 ? `, più ${r(flow.fixedToCome)} di spese fisse da pagare` : ''} ·{' '}
+            {free >= 0 ? (
               <>
-                restano <strong className="tabular-nums">{r(mb.left)}</strong> per {mb.daysLeft} giorni
+                restano <strong className="tabular-nums">{r(free)}</strong> per {mb.daysLeft} giorni
               </>
             ) : (
-              <strong className="text-bad-ink">⚠ oltre di {r(-mb.left)}</strong>
+              <strong className="text-bad-ink">⚠ oltre di {r(-free)}</strong>
             )}
           </p>
         </div>
@@ -333,7 +342,7 @@ function PlanReview({
   onApply: () => void
   onCancel: () => void
 }) {
-  const total = plan.lines.reduce((s, l) => s + (parseAmount(draft[l.categoryId] ?? '') ?? 0), 0)
+  const total = plan.lines.reduce((s, l) => s + (parseAmount(draft[l.categoryId] ?? '') ?? 0), 0) + plan.margin
   const left = plan.income - total
   if (plan.needsIncome)
     return (
@@ -395,6 +404,18 @@ function PlanReview({
                 </li>
               )
             })}
+            {plan.margin > 0 && (
+              <li className="flex items-center gap-3 py-3">
+                <span className="text-2xl" aria-hidden="true">
+                  🪙
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold">Liberi</span>
+                  <span className="block text-sm text-muted">Per imprevisti e sfizi: le spese di sempre non li usano.</span>
+                </span>
+                <span className="w-32 shrink-0 pr-3 text-right text-base tabular-nums">{r(plan.margin)}</span>
+              </li>
+            )}
           </ul>
           <div className="mt-3 rounded-xl bg-fill p-3">
             <Toggle

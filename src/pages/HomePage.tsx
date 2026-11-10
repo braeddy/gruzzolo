@@ -41,7 +41,7 @@ export const widgetLabels: Record<WidgetId, string> = {
 }
 
 const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
-  chiusura: (d) => <MonthClosedWidget data={d} />,
+  chiusura: (d, m) => (m === monthOf(today()) ? <MonthClosedWidget data={d} /> : null),
   movimenti: (d, m) => <RecentWidget data={d} month={m} />,
   categorie: (d, m) => <CategoriesWidget data={d} month={m} />,
   gruppi: () => <GroupsWidget />,
@@ -60,15 +60,9 @@ export function homeWidgets(d: Data) {
   return (d.settings.homeWidgets ?? defaultWidgets).filter((w) => allWidgets.includes(w))
 }
 
-/** "Novembre": l'anno si scrive solo se non è quello in corso */
+/** "Novembre": anche con il testo più grande la parola deve starci intera accanto alle frecce */
 function MonthTitle({ month }: { month: string }) {
-  const [name, year] = monthLabel(month).split(' ')
-  return (
-    <span className="capitalize">
-      {name}
-      {year !== today().slice(0, 4) && <span className="ml-2 text-xl font-semibold text-muted">{year}</span>}
-    </span>
-  )
+  return <span className="text-[min(1.875rem,8.5vw)] capitalize">{monthLabel(month).split(' ')[0]}</span>
 }
 
 // Il titolo della pagina è il mese: tutto ruota attorno a lui, e le frecce portano ai mesi passati con tutta la pagina.
@@ -82,6 +76,8 @@ export function HomePage() {
     <Screen
       wide
       title={<MonthTitle month={month} />}
+      // l'anno si scrive solo se non è quello in corso
+      subtitle={month.slice(0, 4) !== today().slice(0, 4) ? month.slice(0, 4) : undefined}
       right={
         <>
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-11 place-items-center rounded-full hover:bg-ink/5 active:bg-ink/5">
@@ -143,9 +139,9 @@ function FaceIdHint({ data }: { data: Data }) {
 
   return (
     <div className="mb-6 flex min-h-14 break-inside-avoid items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-4">
-      <span className="min-w-0 flex-1 text-base font-medium">Proteggi l’app con Face ID</span>
+      <span className="min-w-0 flex-1 text-base font-medium">Proteggi con Face ID</span>
       <button type="button" onClick={enable} disabled={busy} className="min-h-11 shrink-0 px-2 text-base font-semibold text-brand-ink disabled:opacity-50">
-        Attiva
+        Attivalo
       </button>
       <button type="button" aria-label="Non ora" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full text-muted active:bg-fill">
         <X className="size-5" aria-hidden="true" />

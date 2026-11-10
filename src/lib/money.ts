@@ -8,9 +8,10 @@ const euroRound = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 
 const plain = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, ...always })
 
 /** 123456 → "1.234,56 €" */
-export function eur(cents: number, opts: { round?: boolean; sign?: boolean } = {}) {
+export function eur(cents: number, opts: { round?: boolean; sign?: boolean; exact?: boolean } = {}) {
   const value = cents / 100
-  const text = (opts.round || Math.abs(value) >= 10000 ? euroRound : euro).format(Math.abs(value))
+  // sopra i 10.000 € i centesimi non si mostrano, tranne dove le cifre si devono poter sommare a occhio (exact)
+  const text = (!opts.exact && (opts.round || Math.abs(value) >= 10000) ? euroRound : euro).format(Math.abs(value))
   if (value < 0) return `−${text}`
   if (opts.sign && value > 0) return `+${text}`
   return text

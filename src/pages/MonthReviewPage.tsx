@@ -98,7 +98,7 @@ export function MonthReviewPage() {
     <Screen title={`Com’è andato ${monthLabel(month)}`} back="/">
       <div className="space-y-4">
         <Card>
-          <p className="text-base text-muted">{m.saved >= 0 ? 'Ti sono rimasti' : 'Hai speso più di quanto è entrato'}</p>
+          <p className="text-base text-muted">{m.saved >= 0 ? 'Hai risparmiato' : 'Hai speso più di quanto è entrato'}</p>
           <p className={`text-[2.5rem] leading-tight font-bold tabular-nums ${m.saved >= 0 ? '' : 'text-bad-ink'}`}>{r(Math.abs(m.saved))}</p>
           {m.income > 0 && (
             <p className="text-base">

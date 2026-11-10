@@ -1,7 +1,7 @@
 import { AiError } from './ai'
 import { defaultSettings, type Account, type AiSettings, type Category, type ChatMessage, type Debt, type Recurring, type Transaction } from './db'
 import { addDays, monthOf, shiftMonth, today } from './dates'
-import { affordability, monthFlow, safeToSpend, type Data } from './finance'
+import { affordability, monthSpending, safeToSpend, type Data } from './finance'
 import { defaultCategories } from './labels'
 import { proposeBudgets } from './budgetPlan'
 import { moneyMentions } from './aiVerify'
@@ -160,10 +160,10 @@ export const examQuestions: ExamQuestion[] = [
   {
     id: 'mese',
     question: 'Quanto mi resta questo mese?',
-    goal: 'Parte da entrate e uscite del mese e dà la cifra dell’app',
+    goal: 'Parte dal budget e dalle uscite del mese e dà la cifra dell’app',
     check: (r, d) => {
-      const f = monthFlow(d, monthOf(today()))
-      const known = [f.left, f.room, f.forecastLeft, safeToSpend(d).amount]
+      const s = monthSpending(d, monthOf(today()))
+      const known = [s.free, s.forecastFree, s.flow.left, s.flow.room, s.flow.forecastLeft, safeToSpend(d).amount]
       const mentions = moneyMentions(r.content).map((m) => m.cents)
       if (!mentions.some((c) => known.some((k) => Math.abs(c - Math.abs(k)) <= Math.abs(k) * 0.03))) return 'non cita quanto resta secondo l’app'
       return noFigures(r)

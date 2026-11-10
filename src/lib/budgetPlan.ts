@@ -1,6 +1,9 @@
 import type { Category } from './db'
-import { categoryAverages, debtTotals, emergency, fixedByCategory, goalStatus, pots, typical, type Data } from './finance'
+import { categoryAverages, debtTotals, emergency, fixedByCategory, plannedIncome, savingTarget, spendingFloors, suggestedBudget, type Data, type SavingTarget } from './finance'
 import { eur, pct } from './money'
+
+export { plannedIncome, savingTarget, spendingFloors }
+export type { SavingTarget }
 
 // Proposta di budget mensile: si parte SEMPRE dalle entrate, non da quanto spendi di solito.
 //
@@ -33,8 +36,10 @@ export interface PlanRule {
 
 export interface BudgetPlan {
   lines: BudgetLine[]
-  /** tetto di spesa del mese */
+  /** tetto di spesa del mese: le righe più il margine */
   total: number
+  /** la parte del tetto che non serve alle spese di sempre: resta libera per imprevisti e sfizi */
+  margin: number
   income: number
   /** quanto resta da mettere da parte con questo budget */
   saving: number
@@ -55,93 +60,12 @@ const r = (c: number) => eur(c, { round: true })
 const months1 = (n: number) => (Number.isFinite(n) ? n.toFixed(1).replace('.', ',') : 'molti')
 const isHousing = (c: Category) => /casa|affitt|mutuo|bollett/i.test(c.name)
 
-/** entrate su cui costruire il budget: con entrate variabili si sta prudenti (90%) */
-export function plannedIncome(d: Data) {
-  const typ = typical(d)
-  const variable = d.settings.profile.incomeType === 'variabile'
-  const amount = Math.round(typ.income * (variable ? 0.9 : 1))
-  return { amount, variable, raw: typ.income, source: typ.source }
-}
-
-export interface SavingTarget {
-  /** quanto mettere da parte ogni mese */
-  amount: number
-  /** quota sulle entrate */
-  share: number
-  /** quota chiesta dal metodo scelto */
-  methodShare: number
-  /** quanto servirebbe al mese per completare il fondo emergenza */
-  emergencyNeed: number
-  /** quanto serve al mese per gli obiettivi con scadenza */
-  goals: number
-  /** limitato perché le spese che non si possono tagliare non lasciavano spazio */
-  limited: boolean
-  reason: string
-}
-
-/**
- * Le spese sotto cui un budget non è più credibile: le fisse non si toccano, le necessità
- * variabili si possono comprimere al massimo del 15%, ai desideri resta almeno metà del solito
- * (un budget che azzera la vita fuori casa non lo segue nessuno).
- */
-export function spendingFloors(d: Data) {
-  const avg = categoryAverages(d, 3)
-  const fixedMap = fixedByCategory(d)
-  const sum = (group: 'necessita' | 'desideri', what: 'fixed' | 'usual') =>
-    d.categories
-      .filter((c) => c.group === group && !c.archived)
-      .reduce((s, c) => {
-        const f = fixedMap.get(c.id) ?? 0
-        const usual = Math.max(avg.get(c.id) ?? 0, f)
-        return s + (what === 'fixed' ? f : usual)
-      }, 0)
-  const needsFixed = sum('necessita', 'fixed')
-  const needsVar = Math.max(0, sum('necessita', 'usual') - needsFixed)
-  const wantsFixed = sum('desideri', 'fixed')
-  const wantsVar = Math.max(0, sum('desideri', 'usual') - wantsFixed)
-  const needsFloor = needsFixed + Math.round(needsVar * 0.85)
-  const wantsFloor = wantsFixed + Math.round(wantsVar * 0.5)
-  return { needsFixed, needsVar, wantsFixed, wantsVar, needsFloor, wantsFloor, total: needsFloor + wantsFloor }
-}
-
-/**
- * Quanto mettere da parte ogni mese. Il punto di partenza è una percentuale delle ENTRATE
- * (20% di base, o quella del metodo scelto), alzata se manca il fondo emergenza o se ci sono
- * obiettivi con scadenza, e abbassata solo se le spese che non si possono tagliare non lasciano spazio.
- */
-export function savingTarget(d: Data): SavingTarget {
-  const income = plannedIncome(d).amount
-  const method = d.settings.method
-  // 20% è la quota del 50/30/20, usata anche come riferimento generale
-  const methodShare = method === 'paga-prima-te' ? d.settings.payFirstPct / 100 : 0.2
-  const goals = pots(d).reduce((s, p) => s + goalStatus(d, p).required, 0)
-  const em = emergency(d)
-  // fondo emergenza: se manca del tutto si corre (12 mesi per completarlo), altrimenti con calma (24)
-  const gap = Math.max(0, em.target - em.fund)
-  const emergencyNeed = gap > 0 ? Math.round(gap / (em.months < 1 ? 12 : 24)) : 0
-
-  if (income <= 0)
-    return { amount: Math.max(goals, emergencyNeed), share: 0, methodShare, emergencyNeed, goals, limited: false, reason: 'Non conosco le tue entrate.' }
-
-  const ideal = Math.min(Math.max(Math.round(income * methodShare), emergencyNeed, goals), Math.round(income * 0.3))
-  const room = Math.max(0, income - spendingFloors(d).total)
-  const limited = ideal > room
-  const amount = near5(limited ? room : ideal)
-
-  const why: string[] = []
-  if (emergencyNeed > Math.round(income * methodShare)) why.push(`per completare il fondo emergenza (mancano ${r(gap)})`)
-  else why.push(`il ${Math.round(methodShare * 100)}% delle entrate`)
-  if (goals > 0 && goals >= amount * 0.5) why.push(`gli obiettivi dei salvadanai chiedono ${r(goals)} al mese`)
-  if (limited) why.push('ridotto a quello che resta dopo le spese che non puoi tagliare')
-  return { amount, share: amount / income, methodShare, emergencyNeed, goals, limited, reason: why.join('; ') }
-}
-
 /** i controlli su un elenco di cifre: valgono per la proposta automatica e per quella dell'AI */
-export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeof plannedIncome>, target: SavingTarget) {
+export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeof plannedIncome>, target: SavingTarget, margin = 0) {
   const income = inc.amount
   const em = emergency(d)
   const group = (id: string) => d.categories.find((c) => c.id === id)?.group
-  const total = lines.reduce((s, l) => s + l.amount, 0)
+  const total = lines.reduce((s, l) => s + l.amount, 0) + margin
   const saving = income - total
   const needsTotal = lines.filter((l) => group(l.categoryId) === 'necessita').reduce((s, l) => s + l.amount, 0)
   const wantsTotal = lines.filter((l) => group(l.categoryId) !== 'necessita').reduce((s, l) => s + l.amount, 0)
@@ -211,10 +135,10 @@ export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeo
 }
 
 /**
- * Riporta un elenco di cifre sotto un tetto, nell'ordine giusto: prima i desideri, poi le necessità variabili
- * (al massimo il 15% sotto il solito). Le spese fisse non si toccano. Restituisce true se ha dovuto tagliare.
+ * Riporta un elenco di cifre sotto un tetto, nell'ordine giusto: prima i desideri (ne resta la parte `wantsKeep` del solito),
+ * poi le necessità variabili (al massimo il 15% sotto il solito). Le spese fisse non si toccano. Restituisce true se ha dovuto tagliare.
  */
-export function capLines(d: Data, lines: BudgetLine[], cap: number) {
+export function capLines(d: Data, lines: BudgetLine[], cap: number, wantsKeep = 0) {
   const group = (l: BudgetLine) => d.categories.find((c) => c.id === l.categoryId)?.group
   let excess = lines.reduce((s, l) => s + l.amount, 0) - cap
   if (excess <= 0) return false
@@ -225,7 +149,7 @@ export function capLines(d: Data, lines: BudgetLine[], cap: number) {
     for (const l of list) l.amount -= Math.round((Math.max(0, l.amount - floor(l)) / room) * cut)
     excess -= cut
   }
-  shrink(lines.filter((l) => group(l) !== 'necessita'), (l) => l.fixed)
+  shrink(lines.filter((l) => group(l) !== 'necessita'), (l) => l.fixed + Math.max(0, l.usual - l.fixed) * wantsKeep)
   shrink(lines.filter((l) => group(l) === 'necessita'), (l) => l.fixed + Math.max(0, l.usual - l.fixed) * 0.85)
   return true
 }
@@ -246,6 +170,7 @@ export function proposeBudgets(d: Data): BudgetPlan {
     return {
       lines: [],
       total: 0,
+      margin: 0,
       income: 0,
       saving: 0,
       target: target.amount,
@@ -330,14 +255,21 @@ export function proposeBudgets(d: Data): BudgetPlan {
   }
 
   const lines = [...needLines.sort((a, b) => b.amount - a.amount), ...wantLines.sort((a, b) => b.amount - a.amount)]
-  const total = lines.reduce((s, l) => s + l.amount, 0)
+
+  // 6) il tetto si decide dalle entrate, non dalle abitudini: è lo stesso budget consigliato del riquadro del mese.
+  // Se le spese di sempre ci stanno larghe, la differenza resta libera; se sforano si riportano dentro
+  const ceiling = suggestedBudget(d)
+  if (capLines(d, lines, ceiling, 0.5)) for (const l of lines) l.amount = Math.max(l.fixed, Math.floor(l.amount / 500) * 500)
+  const spending = lines.reduce((s, l) => s + l.amount, 0)
+  const margin = Math.max(0, ceiling - spending)
+  const total = spending + margin
   const saving = income - total
-  const { rules, shares } = evaluatePlan(d, lines, inc, target)
+  const { rules, shares } = evaluatePlan(d, lines, inc, target, margin)
 
   const metTarget = saving >= target.amount * 0.95
   let note: string
   if (!lines.length)
-    note = `Con ${r(income)} di entrate il budget sarebbe ${r(income - target.amount)} al mese, ma non ho ancora abbastanza spese registrate per dividerlo tra le categorie. Registra qualche settimana e torna qui.`
+    note = `Guadagni ${r(income)}: ti propongo di spendere al massimo ${r(total)} e metterne da parte ${r(saving)}. Quando avrai registrato qualche settimana di spese, qui lo dividerò anche tra le categorie.`
   else if (squeezed)
     note = `Le tue spese di sempre (${r(sum0)} al mese) superano quello che entra (${r(income)}). Queste cifre sono già tagliate al minimo e lasciano solo ${r(saving)}: per stare in piedi servono scelte grosse (casa, auto, abbonamenti) o entrate più alte, non piccole rinunce.`
   else if (saving <= 0)
@@ -345,7 +277,7 @@ export function proposeBudgets(d: Data): BudgetPlan {
   else if (!metTarget)
     note = `Guadagni ${r(income)}: ti propongo di spendere al massimo ${r(total)} e metterne da parte ${r(saving)} (${pct(shares.saving)}), meno dei ${r(target.amount)} che sarebbero l'ideale, ma di più vorrebbe dire azzerare tutto quello che non è indispensabile. Per salire davvero servono le voci grosse: casa, auto, abbonamenti, o entrate più alte.`
   else
-    note = `Guadagni ${r(income)}: ti propongo di spendere al massimo ${r(total)} e metterne da parte ${r(saving)}, cioè il ${pct(shares.saving)} delle entrate${target.goals ? ', abbastanza anche per i tuoi obiettivi' : ''}.`
+    note = `Guadagni ${r(income)}: ti propongo di spendere al massimo ${r(total)} e metterne da parte ${r(saving)}, cioè il ${pct(shares.saving)} delle entrate${target.goals ? ', abbastanza anche per i tuoi obiettivi' : ''}.${margin > 0 ? ` Le spese di sempre ne chiedono ${r(spending)}: ${r(margin)} restano liberi per imprevisti e sfizi.` : ''}`
 
-  return { lines, total, income, saving, target: target.amount, note, source: 'auto', rules, shares, needsIncome: false }
+  return { lines, total, margin, income, saving, target: target.amount, note, source: 'auto', rules, shares, needsIncome: false }
 }

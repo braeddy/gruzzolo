@@ -15,6 +15,7 @@ import {
 } from './db'
 import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, today } from './dates'
 import { accountKinds, frequencyStep } from './labels'
+import { eur } from './money'
 import { nextOccurrence } from './ops'
 
 // Il "cervello" dei numeri: tutti i calcoli sono qui e sono deterministici.
@@ -241,16 +242,21 @@ export function typical(d: Data) {
   const { declaredIncome, declaredExpenses } = d.settings.profile
 
   const avg = (key: 'income' | 'expense') => past.reduce((s, m) => s + m[key], 0) / Math.max(1, past.length)
+  const fallbackIncome = declaredIncome || recurringIncome
+  const fallbackExpense = declaredExpenses || fixed
   let income: number
   let expense: number
   let source: 'storico' | 'misto' | 'dichiarato'
   if (past.length >= 2) {
-    income = avg('income')
-    expense = avg('expense')
+    // i movimenti si scrivono a mano: un mese senza entrate di solito è uno stipendio non segnato, non un mese senza stipendio.
+    // Solo chi ha entrate variabili può avere davvero mesi a zero, e lì conviene stare prudenti
+    const paidMonths = d.settings.profile.incomeType === 'variabile' ? past : past.filter((m) => m.income > 0)
+    const spentMonths = past.filter((m) => m.expense > 0)
+    const known = paidMonths.reduce((s, m) => s + m.income, 0)
+    income = known > 0 ? known / paidMonths.length : fallbackIncome
+    expense = spentMonths.length ? spentMonths.reduce((s, m) => s + m.expense, 0) / spentMonths.length : fallbackExpense
     source = 'storico'
   } else {
-    const fallbackIncome = declaredIncome || recurringIncome
-    const fallbackExpense = declaredExpenses || fixed
     if (past.length === 1) {
       income = fallbackIncome ? (avg('income') + fallbackIncome) / 2 : avg('income')
       expense = fallbackExpense ? (avg('expense') + fallbackExpense) / 2 : avg('expense')
@@ -307,15 +313,24 @@ export interface MonthFlow {
   income: number
   /** le entrate vere non ci sono ancora: è la cifra che entra di solito */
   estimated: boolean
+  /** il giorno della prossima entrata fissa di questo mese */
+  expectedOn: string | null
   expense: number
   /** di cui spese fisse e rate già uscite */
   fixedPaid: number
   /** spostati nei salvadanai e nei risparmi, meno quello che ne è uscito */
   saved: number
-  /** entrate − uscite − messo da parte */
+  /**
+   * soldi anticipati agli amici (+) o ricevuti da loro (−) tramite i gruppi, al netto. Non sono spese, perché la spesa è solo
+   * la tua parte, ma sono soldi che escono o entrano davvero: senza, il conto del mese non torna con quello che hai in tasca
+   */
+  advanced: number
+  /** entrate − uscite − messo da parte − con gli amici */
   left: number
   /** spese fisse ancora da pagare in questo mese */
   fixedToCome: number
+  /** di cui rate di debiti senza un movimento programmato: stanno nella pagina dei debiti, non in quella delle spese fisse */
+  debtsToCome: number
   /** versamenti automatici ancora da fare in questo mese */
   savedToCome: number
   /** quello che resta togliendo anche ciò che sicuramente deve ancora uscire */
@@ -351,11 +366,15 @@ export function monthFlow(d: Data, month: string): MonthFlow {
   const day = current ? Number(t.slice(8)) : days
   const daysLeft = current ? days - day + 1 : 0
 
+  const byId = new Map(d.accounts.map((a) => [a.id, a]))
+  const isGroup = (id?: string) => (id ? byId.get(id)?.kind === 'gruppo' : false)
+
   let expectedIncome = 0
+  let expectedOn: string | null = null
   let fixedToCome = 0
+  let debtsToCome = 0
   let savedToCome = 0
   if (current) {
-    const byId = new Map(d.accounts.map((a) => [a.id, a]))
     const isSaving = (id?: string) => {
       const a = id ? byId.get(id) : undefined
       return !!a && !isLiquid(a) && a.kind !== 'gruppo'
@@ -363,8 +382,10 @@ export function monthFlow(d: Data, month: string): MonthFlow {
     // da oggi: se è ancora in elenco con la data di oggi vuol dire che non è stato registrato
     for (const o of occurrences(d, t, endOfMonth(month))) {
       const r = o.recurring
-      if (r.kind === 'entrata') expectedIncome += r.amount
-      else if (r.kind === 'uscita') fixedToCome += r.amount
+      if (r.kind === 'entrata') {
+        expectedIncome += r.amount
+        expectedOn ??= o.date
+      } else if (r.kind === 'uscita') fixedToCome += r.amount
       else if (r.kind === 'investimento') savedToCome += r.amount
       else if (r.kind === 'trasferimento') {
         const to = isSaving(r.toAccountId)
@@ -373,6 +394,14 @@ export function monthFlow(d: Data, month: string): MonthFlow {
         else if (from && !to) savedToCome -= r.amount
       }
     }
+    // anche le rate dei debiti senza un movimento programmato: finché non sono segnate, questo mese devono ancora uscire
+    for (const debt of d.debts) {
+      if (debt.archived || debt.monthly <= 0) continue
+      if (d.recurring.some((r) => r.active && r.debtId === debt.id)) continue
+      if (d.transactions.some((x) => x.debtId === debt.id && monthOf(x.date) === month)) continue
+      debtsToCome += Math.min(debt.monthly, Math.max(0, debtStatus(d, debt).balance))
+    }
+    fixedToCome += debtsToCome
   }
 
   // prima che arrivi lo stipendio non si può dire "hai speso 200 € su 0": si usa quanto entra di solito, e lo si dice
@@ -393,7 +422,14 @@ export function monthFlow(d: Data, month: string): MonthFlow {
   const weight = usual > 0 ? day / days : 1
   const pace = Math.round(own * weight + usual * (1 - weight))
 
-  const left = income - m.expense - saved
+  let advanced = 0
+  for (const x of d.transactions) {
+    if (monthOf(x.date) !== month) continue
+    if (x.kind === 'uscita' && isGroup(x.accountId)) advanced -= x.amount
+    else if (x.kind === 'trasferimento') advanced += (isGroup(x.toAccountId) ? x.amount : 0) - (isGroup(x.accountId) ? x.amount : 0)
+  }
+
+  const left = income - m.expense - saved - advanced
   const room = left - fixedToCome - savedToCome
   const restDays = current ? days - day : 0
   const forecastExpense = m.expense + fixedToCome + pace * restDays
@@ -404,16 +440,19 @@ export function monthFlow(d: Data, month: string): MonthFlow {
     expectedIncome,
     income,
     estimated,
+    expectedOn,
     expense: m.expense,
     fixedPaid,
     saved,
+    advanced,
     left,
     fixedToCome,
+    debtsToCome,
     savedToCome,
     room,
     pace,
     forecastExpense,
-    forecastLeft: income - saved - savedToCome - forecastExpense,
+    forecastLeft: room - pace * restDays,
     perDay: current ? Math.max(0, Math.round(room / Math.max(1, daysLeft))) : 0,
     share: income > 0 ? m.expense / income : 0,
     day,
@@ -427,16 +466,18 @@ export function monthFlow(d: Data, month: string): MonthFlow {
 // ---------- quanto puoi spendere ----------
 
 /**
- * Quanto puoi spendere in più fino a fine mese senza andare in difficoltà: le entrate del mese, meno quello che è già
- * uscito, le spese fisse in arrivo, le spese di tutti i giorni che farai ancora e un piccolo cuscinetto.
+ * Quanto puoi spendere in più fino a fine mese senza andare in difficoltà. Il limite è il budget, meno quello che è già
+ * uscito, le spese fisse in arrivo e le spese di tutti i giorni che farai ancora. Deve starci anche con i soldi veri del
+ * mese: le entrate, meno anche quello che hai messo da parte o anticipato, con un piccolo cuscinetto.
  */
 export function safeToSpend(d: Data) {
   const month = monthOf(today())
-  const f = monthFlow(d, month)
+  const { flow: f, limit } = monthSpending(d, month)
   const daysLeft = Math.max(1, f.daysLeft)
   const variableRest = f.pace * daysLeft
   const cushion = Math.round(typical(d).expense * 0.1)
-  const amount = f.room - variableRest - cushion
+  const fromIncome = f.room - variableRest - cushion
+  const amount = limit ? Math.min(fromIncome, limit.amount - f.expense - f.fixedToCome - variableRest) : fromIncome
   return {
     amount,
     perDay: Math.round(amount / daysLeft),
@@ -458,8 +499,14 @@ export function emergency(d: Data) {
   const fund = source.reduce((s, a) => s + (bal.get(a.id) ?? 0), 0)
   const typ = typical(d)
   const months = typ.expense > 0 ? fund / typ.expense : fund > 0 ? Infinity : 0
-  const targetMonths = d.settings.profile.emergencyMonths || 6
-  return { fund, months, targetMonths, target: typ.expense * targetMonths, ok: months >= targetMonths, flagged: flagged.length > 0 }
+  // se sul salvadanaio del fondo c'è una cifra scritta dall'utente vale quella: due obiettivi diversi nella stessa pagina non tornerebbero
+  const chosen = flagged.reduce((s, a) => s + (a.target ?? 0), 0)
+  const usualMonths = d.settings.profile.emergencyMonths || 6
+  if (chosen > 0) {
+    const targetMonths = typ.expense > 0 ? Math.max(1, Math.round(chosen / typ.expense)) : usualMonths
+    return { fund, months, targetMonths, target: chosen, ok: fund >= chosen, flagged: true }
+  }
+  return { fund, months, targetMonths: usualMonths, target: typ.expense * usualMonths, ok: months >= usualMonths, flagged: flagged.length > 0 }
 }
 
 export function goalStatus(d: Data, pot: Account) {
@@ -519,6 +566,145 @@ export function monthBudget(d: Data, month: string) {
     expected: Math.round((total * day) / days),
     daysLeft: days - day + 1,
     manual: total > 0,
+  }
+}
+
+// ---------- quanto si può spendere ----------
+
+const near5 = (c: number) => Math.round(c / 500) * 500
+const r = (c: number) => eur(c, { round: true })
+
+/** entrate su cui costruire il budget: con entrate variabili si sta prudenti (90%) */
+export function plannedIncome(d: Data) {
+  const typ = typical(d)
+  const variable = d.settings.profile.incomeType === 'variabile'
+  const amount = Math.round(typ.income * (variable ? 0.9 : 1))
+  return { amount, variable, raw: typ.income, source: typ.source }
+}
+
+export interface SavingTarget {
+  /** quanto mettere da parte ogni mese */
+  amount: number
+  /** quota sulle entrate */
+  share: number
+  /** quota chiesta dal metodo scelto */
+  methodShare: number
+  /** quanto servirebbe al mese per completare il fondo emergenza */
+  emergencyNeed: number
+  /** quanto serve al mese per gli obiettivi con scadenza */
+  goals: number
+  /** limitato perché le spese che non si possono tagliare non lasciavano spazio */
+  limited: boolean
+  reason: string
+}
+
+/**
+ * Le spese sotto cui un budget non è più credibile: le fisse non si toccano, le necessità
+ * variabili si possono comprimere al massimo del 15%, ai desideri resta almeno metà del solito
+ * (un budget che azzera la vita fuori casa non lo segue nessuno).
+ */
+export function spendingFloors(d: Data) {
+  const avg = categoryAverages(d, 3)
+  const fixedMap = fixedByCategory(d)
+  const sum = (group: 'necessita' | 'desideri', what: 'fixed' | 'usual') =>
+    d.categories
+      .filter((c) => c.group === group && !c.archived)
+      .reduce((s, c) => {
+        const f = fixedMap.get(c.id) ?? 0
+        const usual = Math.max(avg.get(c.id) ?? 0, f)
+        return s + (what === 'fixed' ? f : usual)
+      }, 0)
+  const needsFixed = sum('necessita', 'fixed')
+  const needsVar = Math.max(0, sum('necessita', 'usual') - needsFixed)
+  const wantsFixed = sum('desideri', 'fixed')
+  const wantsVar = Math.max(0, sum('desideri', 'usual') - wantsFixed)
+  const needsFloor = needsFixed + Math.round(needsVar * 0.85)
+  const wantsFloor = wantsFixed + Math.round(wantsVar * 0.5)
+  return { needsFixed, needsVar, wantsFixed, wantsVar, needsFloor, wantsFloor, total: needsFloor + wantsFloor }
+}
+
+/**
+ * Quanto mettere da parte ogni mese. Il punto di partenza è una percentuale delle ENTRATE
+ * (20% di base, o quella del metodo scelto), alzata se manca il fondo emergenza o se ci sono
+ * obiettivi con scadenza, e abbassata solo se le spese che non si possono tagliare non lasciano spazio.
+ */
+export function savingTarget(d: Data): SavingTarget {
+  const income = plannedIncome(d).amount
+  const method = d.settings.method
+  // 20% è la quota del 50/30/20, usata anche come riferimento generale
+  const methodShare = method === 'paga-prima-te' ? d.settings.payFirstPct / 100 : 0.2
+  const goals = pots(d).reduce((s, p) => s + goalStatus(d, p).required, 0)
+  const em = emergency(d)
+  // fondo emergenza: se manca del tutto si corre (12 mesi per completarlo), altrimenti con calma (24)
+  const gap = Math.max(0, em.target - em.fund)
+  const emergencyNeed = gap > 0 ? Math.round(gap / (em.months < 1 ? 12 : 24)) : 0
+
+  if (income <= 0)
+    return { amount: Math.max(goals, emergencyNeed), share: 0, methodShare, emergencyNeed, goals, limited: false, reason: 'Non conosco le tue entrate.' }
+
+  const ideal = Math.min(Math.max(Math.round(income * methodShare), emergencyNeed, goals), Math.round(income * 0.3))
+  const room = Math.max(0, income - spendingFloors(d).total)
+  const limited = ideal > room
+  const amount = near5(limited ? room : ideal)
+
+  const why: string[] = []
+  if (emergencyNeed > Math.round(income * methodShare)) why.push(`per completare il fondo emergenza (mancano ${r(gap)})`)
+  else why.push(`il ${Math.round(methodShare * 100)}% delle entrate`)
+  if (goals > 0 && goals >= amount * 0.5) why.push(`gli obiettivi dei salvadanai chiedono ${r(goals)} al mese`)
+  if (limited) why.push('ridotto a quello che resta dopo le spese che non puoi tagliare')
+  return { amount, share: amount / income, methodShare, emergencyNeed, goals, limited, reason: why.join('; ') }
+}
+
+export interface SpendingLimit {
+  /** quanto si può spendere in un mese */
+  amount: number
+  /** l'ha scelto l'utente; altrimenti è quello consigliato dall'app */
+  chosen: boolean
+}
+
+/**
+ * Il tetto di spesa del mese: quello scelto dall'utente o, finché non ne sceglie uno, le entrate meno la quota da mettere
+ * da parte. Non sono mai le entrate: i soldi che entrano non sono tutti da spendere (l'utente lo ha detto chiaro: è assurdo).
+ */
+export function spendingLimit(d: Data): SpendingLimit | null {
+  const chosen = d.settings.monthlyBudget ?? 0
+  if (chosen > 0) return { amount: chosen, chosen: true }
+  // con il metodo delle buste il piano sono le buste: la loro somma è il budget
+  const envelopes = d.settings.method === 'buste' ? d.budgets.reduce((s, b) => s + b.monthly, 0) : 0
+  if (envelopes > 0) return { amount: envelopes, chosen: true }
+  const amount = suggestedBudget(d)
+  return amount > 0 ? { amount, chosen: false } : null
+}
+
+/** il budget consigliato: le entrate meno la quota da mettere da parte, e comunque mai tutte le entrate. 0 se non si conoscono */
+export function suggestedBudget(d: Data) {
+  const income = plannedIncome(d).amount
+  return income > 0 ? Math.max(0, near5(Math.min(income - savingTarget(d).amount, income * 0.95))) : 0
+}
+
+/**
+ * Il mese misurato sul budget: è la risposta a «quanto posso ancora spendere». Speso + spese fisse da pagare + quello che
+ * resta fa sempre il budget, al centesimo. I soldi messi da parte e quelli anticipati agli amici non sono spese: non c'entrano.
+ */
+export function monthSpending(d: Data, month: string) {
+  const flow = monthFlow(d, month)
+  const found = spendingLimit(d)
+  // un budget consigliato oggi non valeva nei mesi passati: per quelli conta solo un budget scelto
+  const limit = found && (flow.current || found.chosen) ? found : null
+  const amount = limit?.amount ?? 0
+  const free = amount - flow.expense - flow.fixedToCome
+  const restDays = flow.current ? flow.days - flow.day : 0
+  return {
+    flow,
+    limit,
+    /** quello che resta del budget, togliendo anche le spese fisse ancora da pagare */
+    free,
+    /** a questo ritmo: quanto avanza del budget a fine mese (sotto zero: di quanto lo si supera) */
+    forecastFree: free - flow.pace * restDays,
+    /** quanto al giorno per restare nel budget */
+    perDay: flow.current ? Math.max(0, Math.round(free / Math.max(1, flow.daysLeft))) : 0,
+    /** quello che entra oltre il budget: è la parte da mettere da parte */
+    toSetAside: limit ? Math.max(0, flow.income - amount) : 0,
   }
 }
 
@@ -598,7 +784,9 @@ export function split503020(d: Data, month: string) {
     if (c?.group === 'necessita') needs += amount
     else wants += amount
   }
-  const saved = Math.max(0, income - needs - wants)
+  // a mese finito quello che non hai speso è risparmio. A mese in corso no: quello che non hai ANCORA speso non è risparmiato,
+  // altrimenti il primo giorno del mese si leggerebbe «hai risparmiato quasi tutto». Conta quello che hai già messo da parte
+  const saved = month === monthOf(today()) ? Math.max(0, monthSaved(d, month).saved) : Math.max(0, income - needs - wants)
   return { income, needs, wants, saved }
 }
 
@@ -728,7 +916,7 @@ export function affordability(d: Data, input: AffordInput): AffordResult {
       if (price <= safe.amount) {
         reasons.push(`Questo mese ci staresti (${fmt(safe.amount)} di margine), ma costa il ${Math.round((price / income) * 100)}% delle tue entrate mensili e il fondo emergenza è ancora basso: ti lasceresti senza rete.`)
       } else {
-        reasons.push(safe.amount > 0 ? `Questo mese hai ${fmt(safe.amount)} di margine: per questo acquisto non bastano.` : 'Questo mese non hai margine: tra spese fisse e spese di tutti i giorni le entrate sono già impegnate.')
+        reasons.push(safe.amount > 0 ? `Questo mese hai ${fmt(safe.amount)} di margine: per questo acquisto non bastano.` : 'Questo mese non hai margine: tra spese fisse e spese di tutti i giorni i soldi del mese sono già impegnati.')
       }
       const limit = need === 'desiderio' ? 6 : 9
       if (monthsToSave !== null && monthsToSave <= limit) {

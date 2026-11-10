@@ -54,7 +54,7 @@ export function ProfileEditPage() {
           <option value="pensione">Pensione</option>
           <option value="nessuno">Al momento nessuna</option>
         </SelectField>
-        <MoneyField label="Entrate nette mensili (stima)" value={income} onChange={(e) => setIncome(e.target.value)} hint="È il metro su cui si misurano le spese, finché non ci sono 2 mesi di movimenti." />
+        <MoneyField label="Entrate nette mensili (stima)" value={income} onChange={(e) => setIncome(e.target.value)} hint="Da qui nasce il budget consigliato: quello che entra, meno quello da mettere da parte." />
         <MoneyField label="Spese mensili (stima)" value={expenses} onChange={(e) => setExpenses(e.target.value)} />
         <SelectField
           label="Fondo emergenza desiderato"

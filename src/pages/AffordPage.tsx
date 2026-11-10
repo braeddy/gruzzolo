@@ -189,7 +189,7 @@ export function AffordPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-muted">Ti rispondo con franchezza, guardando quanto entra e quanto è già uscito questo mese, le spese fisse, gli obiettivi e il fondo emergenza.</p>
+          <p className="text-muted">Ti rispondo con franchezza, guardando il tuo budget, quanto è già uscito questo mese, le spese fisse, gli obiettivi e il fondo emergenza.</p>
           <TextField label="Cosa vuoi comprare?" value={item} onChange={(e) => setItem(e.target.value)} placeholder="Es. iPhone 17, weekend a Parigi, bici" />
           <MoneyField label="Prezzo" value={price} onChange={(e) => setPrice(e.target.value)} />
           <div>

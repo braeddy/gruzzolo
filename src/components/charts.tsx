@@ -104,9 +104,9 @@ export interface BarItem {
  * Le spese di un mese, dalla più grossa. La percentuale è sulle ENTRATE: dice quanto del guadagno si porta via ogni voce
  * (con base = 0, entrate non note, sul totale delle uscite). Le barre si misurano sulla voce più grossa.
  */
-export function CategoryBars({ items, total, base = 0, onSelect }: { items: BarItem[]; total: number; base?: number; onSelect?: (key: string) => void }) {
+/** ogni voce con la sua parte su tutto quello che hai speso: le percentuali, sommate, fanno 100 */
+export function CategoryBars({ items, total, onSelect }: { items: BarItem[]; total: number; onSelect?: (key: string) => void }) {
   const max = Math.max(1, ...items.map((i) => i.value))
-  const whole = base > 0 ? base : total
   return (
     <ul className="space-y-2.5">
       {items.map((it) => (
@@ -116,7 +116,7 @@ export function CategoryBars({ items, total, base = 0, onSelect }: { items: BarI
               <span aria-hidden="true">{it.emoji}</span>
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               <span className="font-semibold tabular-nums">{eur(it.value, { round: true })}</span>
-              {base > 0 && <span className="w-10 text-right text-sm text-muted tabular-nums">{Math.round((it.value / whole) * 100)}%</span>}
+              <span className="w-10 text-right text-sm text-muted tabular-nums">{Math.round((it.value / Math.max(1, total)) * 100)}%</span>
             </span>
             <span className="block h-1.5 rounded-full bg-fill">
               <span className="block h-full rounded-full bg-out" style={{ width: `${Math.max(2, (it.value / max) * 100)}%` }} />

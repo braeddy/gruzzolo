@@ -94,7 +94,7 @@ export function OnboardingPage() {
                   Ciao, sono <Wordmark />
                 </h1>
                 <p className="mt-2 text-lg text-muted">
-                  Il tuo mese in chiaro: quanto entra, quanto esce, quanto resta. E un consulente da chiamare quando serve, anche solo per chiedere «posso
+                  Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. E un consulente da chiamare quando serve, anche solo per chiedere «posso
                   permettermelo?».
                 </p>
               </div>
@@ -115,7 +115,7 @@ export function OnboardingPage() {
             <>
               <div>
                 <h1 className="text-[1.625rem] font-bold">Quanto guadagni al mese?</h1>
-                <p className="mt-1 text-muted">È il metro su cui l’app misura le tue spese. Cifre indicative vanno benissimo.</p>
+                <p className="mt-1 text-muted">Da qui nasce il tuo budget: quello che entra, meno quello da mettere da parte. Cifre indicative vanno benissimo.</p>
               </div>
               <SelectField label="Le tue entrate sono" value={incomeType} onChange={(e) => setIncomeType(e.target.value as IncomeType)}>
                 <option value="fisso">Stipendio fisso</option>

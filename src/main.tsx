@@ -17,6 +17,25 @@ watchTheme()
 // Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
 navigator.storage?.persist?.().catch(() => {})
 
+// Un'app installata su iPhone resta "sospesa" e non cerca da sola la versione nuova: si cerca ogni volta che si rientra e,
+// appena è pronta, si ricarica la pagina. Altrimenti resterebbe in vista quella vecchia almeno fino all'apertura successiva.
+function watchUpdates() {
+  const sw = navigator.serviceWorker
+  if (!sw) return
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sw.getRegistration().then((r) => r?.update()).catch(() => {})
+  })
+  // senza un service worker già attivo è la prima installazione, non un aggiornamento
+  if (!sw.controller) return
+  let reloading = false
+  sw.addEventListener('controllerchange', () => {
+    if (reloading) return
+    reloading = true
+    window.location.reload()
+  })
+}
+watchUpdates()
+
 async function start() {
   await ensureCategories()
   await runRecurring()
