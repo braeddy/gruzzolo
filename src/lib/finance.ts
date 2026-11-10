@@ -13,7 +13,7 @@ import {
   type Transaction,
   type Verdict,
 } from './db'
-import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, today } from './dates'
+import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, toDay, today } from './dates'
 import { accountKinds, frequencyStep } from './labels'
 import { eur } from './money'
 import { nextOccurrence } from './ops'
@@ -337,6 +337,10 @@ export interface MonthFlow {
   room: number
   /** quanto spendi al giorno di spese normali (senza fisse e senza spese una tantum) */
   pace: number
+  /** il primo giorno del mese segnato nell'app: per chi ha cominciato a metà mese non è l'1 */
+  startDay: number
+  /** quanto probabilmente è uscito prima di `startDay` (spese di tutti i giorni non segnate): conta solo nelle previsioni */
+  untracked: number
   /** a questo ritmo: le uscite a fine mese */
   forecastExpense: number
   /** a questo ritmo: quanto resta a fine mese */
@@ -351,6 +355,21 @@ export interface MonthFlow {
   daysLeft: number
   count: number
   byCategory: Map<string, number>
+}
+
+/**
+ * Da quando l'app è in uso: il primo conto creato (non quelli dei gruppi) o il primo movimento, se è più vecchio
+ * (chi segna anche spese passate). Null se non c'è ancora niente.
+ */
+export function trackedFrom(d: Pick<Data, 'accounts' | 'transactions'>): string | null {
+  let first: string | null = null
+  for (const a of d.accounts) {
+    if (a.kind === 'gruppo') continue
+    const day = toDay(new Date(a.createdAt))
+    if (!first || day < first) first = day
+  }
+  for (const x of d.transactions) if (!first || x.date < first) first = x.date
+  return first
 }
 
 /**
@@ -417,10 +436,16 @@ export function monthFlow(d: Data, month: string): MonthFlow {
   const bigOne = Math.max(5000, typ.variable * 0.25)
   const steady = spends.filter((x) => !isFixed(x) && x.amount < bigOne).reduce((s, x) => s + x.amount, 0)
   const usual = typ.variable / days
-  const own = steady / Math.max(1, day)
+  // chi ha cominciato a usare l'app a metà mese: i giorni prima non sono giorni senza spese, solo non li ha segnati
+  const from = current ? trackedFrom(d) : null
+  const startDay = from && monthOf(from) === month ? Number(from.slice(8)) : 1
+  const tracked = Math.max(1, day - startDay + 1)
+  const own = steady / tracked
   // all'inizio del mese pesa quanto spendi di solito, verso la fine quanto hai speso davvero
-  const weight = usual > 0 ? day / days : 1
+  const weight = usual > 0 ? tracked / (days - startDay + 1) : 1
   const pace = Math.round(own * weight + usual * (1 - weight))
+  /** quello che probabilmente è uscito prima del primo giorno segnato: conta nelle previsioni, non nello speso */
+  const untracked = Math.round(usual * (startDay - 1))
 
   let advanced = 0
   for (const x of d.transactions) {
@@ -432,7 +457,7 @@ export function monthFlow(d: Data, month: string): MonthFlow {
   const left = income - m.expense - saved - advanced
   const room = left - fixedToCome - savedToCome
   const restDays = current ? days - day : 0
-  const forecastExpense = m.expense + fixedToCome + pace * restDays
+  const forecastExpense = m.expense + untracked + fixedToCome + pace * restDays
   return {
     month,
     current,
@@ -451,8 +476,10 @@ export function monthFlow(d: Data, month: string): MonthFlow {
     savedToCome,
     room,
     pace,
+    startDay,
+    untracked,
     forecastExpense,
-    forecastLeft: room - pace * restDays,
+    forecastLeft: room - untracked - pace * restDays,
     perDay: current ? Math.max(0, Math.round(room / Math.max(1, daysLeft))) : 0,
     share: income > 0 ? m.expense / income : 0,
     day,
@@ -700,9 +727,9 @@ export function monthSpending(d: Data, month: string) {
     /** quello che resta del budget, togliendo anche le spese fisse ancora da pagare */
     free,
     /** a questo ritmo: quanto avanza del budget a fine mese (sotto zero: di quanto lo si supera) */
-    forecastFree: free - flow.pace * restDays,
+    forecastFree: free - flow.untracked - flow.pace * restDays,
     /** quanto al giorno per restare nel budget */
-    perDay: flow.current ? Math.max(0, Math.round(free / Math.max(1, flow.daysLeft))) : 0,
+    perDay: flow.current ? Math.max(0, Math.round((free - flow.untracked) / Math.max(1, flow.daysLeft))) : 0,
     /** quello che entra oltre il budget: è la parte da mettere da parte */
     toSetAside: limit ? Math.max(0, flow.income - amount) : 0,
   }

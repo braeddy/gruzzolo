@@ -129,6 +129,7 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
               {forecastFree >= 0
                 ? `Spendendo circa ${r(f.pace)} al giorno, a fine mese avanzano circa ${r(forecastFree)}.`
                 : `${free >= 0 ? '⚠ ' : ''}Spendendo circa ${r(f.pace)} al giorno superi il budget di circa ${r(-forecastFree)}.${free > 0 ? ` Per restarci: ${r(perDay)} al giorno.` : ''}`}
+              {f.untracked > 0 && ` Conto anche circa ${r(f.untracked)} spesi prima del ${f.startDay}, quando non usavi ancora l’app.`}
             </p>
           )}
         </>

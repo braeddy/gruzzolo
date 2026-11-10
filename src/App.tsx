@@ -1,104 +1,118 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { Shell } from './components/Shell'
 import { LockGate } from './components/LockGate'
 import { useData } from './lib/useData'
 import { HomePage } from './pages/HomePage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { TransactionEditPage } from './pages/TransactionEditPage'
-import { ConsultantPage } from './pages/ConsultantPage'
-import { GoalsPage } from './pages/SavingsPage'
-import { GroupJoinPage, GroupNewPage, GroupsPage } from './pages/groups/GroupsPage'
-import { GroupPage } from './pages/groups/GroupPage'
-import { GroupExpensePage, GroupPaymentPage } from './pages/groups/GroupEntryPages'
-import { GroupSettingsPage } from './pages/groups/GroupSettingsPage'
-import { PrivacyPage } from './pages/settings/PrivacyPage'
-import { JoinPage, SyncPage } from './pages/settings/SyncPage'
-import { HomeWidgetsPage } from './pages/settings/HomeWidgetsPage'
-import { ChatPage } from './pages/ChatPage'
-import { AffordPage } from './pages/AffordPage'
-import { AccountPage } from './pages/AccountPage'
-import { DebtEditPage, DebtsPage } from './pages/DebtsPage'
-import { MonthReviewPage } from './pages/MonthReviewPage'
-import { ShortcutPage } from './pages/settings/ShortcutPage'
-import { AccountEditPage } from './pages/AccountEditPage'
-import { OnboardingPage } from './pages/OnboardingPage'
-import { SettingsPage } from './pages/settings/SettingsPage'
-import { ProfileEditPage } from './pages/settings/ProfileEditPage'
-import { MethodPage } from './pages/settings/MethodPage'
-import { CategoriesPage } from './pages/settings/CategoriesPage'
-import { BudgetsPage } from './pages/settings/BudgetsPage'
-import { RecurringPage } from './pages/settings/RecurringPage'
-import { RecurringEditPage } from './pages/settings/RecurringEditPage'
-import { AiPage } from './pages/settings/AiPage'
-import { MemoriesPage } from './pages/settings/MemoriesPage'
-import { SecurityPage } from './pages/settings/SecurityPage'
-import { BackupPage } from './pages/settings/BackupPage'
-import { AboutPage } from './pages/settings/AboutPage'
-import { AccountsPage } from './pages/settings/AccountsPage'
 import { Splash } from './components/Splash'
+
+// Le pagine meno usate si scaricano solo quando servono: all'apertura il telefono legge meno codice. La cache dell'app
+// le tiene comunque tutte, così funzionano anche senza rete. Mese, movimenti e «Aggiungi» restano subito pronti.
+function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
+  return lazy(() => load().then((m) => ({ default: pick(m) })))
+}
+
+const ConsultantPage = page(() => import('./pages/ConsultantPage'), (m) => m.ConsultantPage)
+const GoalsPage = page(() => import('./pages/SavingsPage'), (m) => m.GoalsPage)
+const GroupJoinPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.GroupJoinPage)
+const GroupNewPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.GroupNewPage)
+const GroupsPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.GroupsPage)
+const GroupPage = page(() => import('./pages/groups/GroupPage'), (m) => m.GroupPage)
+const GroupExpensePage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupExpensePage)
+const GroupPaymentPage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupPaymentPage)
+const GroupSettingsPage = page(() => import('./pages/groups/GroupSettingsPage'), (m) => m.GroupSettingsPage)
+const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.PrivacyPage)
+const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
+const SyncPage = page(() => import('./pages/settings/SyncPage'), (m) => m.SyncPage)
+const HomeWidgetsPage = page(() => import('./pages/settings/HomeWidgetsPage'), (m) => m.HomeWidgetsPage)
+const ChatPage = page(() => import('./pages/ChatPage'), (m) => m.ChatPage)
+const AffordPage = page(() => import('./pages/AffordPage'), (m) => m.AffordPage)
+const AccountPage = page(() => import('./pages/AccountPage'), (m) => m.AccountPage)
+const DebtEditPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtEditPage)
+const DebtsPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtsPage)
+const MonthReviewPage = page(() => import('./pages/MonthReviewPage'), (m) => m.MonthReviewPage)
+const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => m.ShortcutPage)
+const AccountEditPage = page(() => import('./pages/AccountEditPage'), (m) => m.AccountEditPage)
+const OnboardingPage = page(() => import('./pages/OnboardingPage'), (m) => m.OnboardingPage)
+const SettingsPage = page(() => import('./pages/settings/SettingsPage'), (m) => m.SettingsPage)
+const ProfileEditPage = page(() => import('./pages/settings/ProfileEditPage'), (m) => m.ProfileEditPage)
+const MethodPage = page(() => import('./pages/settings/MethodPage'), (m) => m.MethodPage)
+const CategoriesPage = page(() => import('./pages/settings/CategoriesPage'), (m) => m.CategoriesPage)
+const BudgetsPage = page(() => import('./pages/settings/BudgetsPage'), (m) => m.BudgetsPage)
+const RecurringPage = page(() => import('./pages/settings/RecurringPage'), (m) => m.RecurringPage)
+const RecurringEditPage = page(() => import('./pages/settings/RecurringEditPage'), (m) => m.RecurringEditPage)
+const AiPage = page(() => import('./pages/settings/AiPage'), (m) => m.AiPage)
+const MemoriesPage = page(() => import('./pages/settings/MemoriesPage'), (m) => m.MemoriesPage)
+const SecurityPage = page(() => import('./pages/settings/SecurityPage'), (m) => m.SecurityPage)
+const BackupPage = page(() => import('./pages/settings/BackupPage'), (m) => m.BackupPage)
+const AboutPage = page(() => import('./pages/settings/AboutPage'), (m) => m.AboutPage)
+const AccountsPage = page(() => import('./pages/settings/AccountsPage'), (m) => m.AccountsPage)
 
 export function App() {
   return (
     <BrowserRouter>
       <Gate>
-        <Routes>
-          <Route path="/benvenuto" element={<OnboardingPage />} />
-          <Route path="/collega" element={<JoinPage />} />
-          <Route element={<Shell />}>
-            <Route index element={<HomePage />} />
-            <Route path="movimenti" element={<TransactionsPage />} />
-            <Route path="gruppi" element={<GroupsPage />} />
-            <Route path="gruppi/nuovo" element={<GroupNewPage />} />
-            <Route path="gruppi/entra" element={<GroupJoinPage />} />
-            <Route path="gruppi/:id" element={<GroupPage />} />
-            <Route path="gruppi/:id/spesa" element={<GroupExpensePage />} />
-            <Route path="gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
-            <Route path="gruppi/:id/pagamento" element={<GroupPaymentPage />} />
-            <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
-            <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
-            <Route path="consulente" element={<ConsultantPage />} />
-            <Route path="obiettivi" element={<GoalsPage />} />
-            {/* indirizzi delle versioni precedenti */}
-            <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
-            <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
-            <Route path="investimenti/*" element={<Navigate to="/" replace />} />
-            <Route path="mercati/*" element={<Navigate to="/" replace />} />
-            <Route path="nuovo" element={<TransactionEditPage />} />
-            {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
-            <Route path="movimenti/nuovo" element={<TransactionEditPage />} />
-            <Route path="/movimento/:id" element={<TransactionEditPage />} />
-            <Route path="/chat" element={<ChatPage />} />
-            <Route path="/posso" element={<AffordPage />} />
-            <Route path="/conti/nuovo" element={<AccountEditPage />} />
-            <Route path="/conti/:id" element={<AccountPage />} />
-            <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
-            <Route path="/impostazioni" element={<SettingsPage />} />
-            <Route path="/mese" element={<MonthReviewPage />} />
-            <Route path="/mese/:month" element={<MonthReviewPage />} />
-            <Route path="/debiti" element={<DebtsPage />} />
-            <Route path="/debiti/nuovo" element={<DebtEditPage />} />
-            <Route path="/debiti/:id" element={<DebtEditPage />} />
-            <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
-            <Route path="/impostazioni/metodo" element={<MethodPage />} />
-            <Route path="/impostazioni/conti" element={<AccountsPage />} />
-            <Route path="/impostazioni/categorie" element={<CategoriesPage />} />
-            <Route path="/impostazioni/budget" element={<BudgetsPage />} />
-            <Route path="/impostazioni/ricorrenti" element={<RecurringPage />} />
-            <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
-            <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
-            <Route path="/impostazioni/ai" element={<AiPage />} />
-            <Route path="/impostazioni/memorie" element={<MemoriesPage />} />
-            <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
-            <Route path="/impostazioni/backup" element={<BackupPage />} />
-            <Route path="/impostazioni/siri" element={<ShortcutPage />} />
-            <Route path="/impostazioni/info" element={<AboutPage />} />
-            <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
-            <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />
-            <Route path="/impostazioni/privacy" element={<PrivacyPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<Splash />}>
+          <Routes>
+            <Route path="/benvenuto" element={<OnboardingPage />} />
+            <Route path="/collega" element={<JoinPage />} />
+            <Route element={<Shell />}>
+              <Route index element={<HomePage />} />
+              <Route path="movimenti" element={<TransactionsPage />} />
+              <Route path="gruppi" element={<GroupsPage />} />
+              <Route path="gruppi/nuovo" element={<GroupNewPage />} />
+              <Route path="gruppi/entra" element={<GroupJoinPage />} />
+              <Route path="gruppi/:id" element={<GroupPage />} />
+              <Route path="gruppi/:id/spesa" element={<GroupExpensePage />} />
+              <Route path="gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
+              <Route path="gruppi/:id/pagamento" element={<GroupPaymentPage />} />
+              <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
+              <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
+              <Route path="consulente" element={<ConsultantPage />} />
+              <Route path="obiettivi" element={<GoalsPage />} />
+              {/* indirizzi delle versioni precedenti */}
+              <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
+              <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
+              <Route path="investimenti/*" element={<Navigate to="/" replace />} />
+              <Route path="mercati/*" element={<Navigate to="/" replace />} />
+              <Route path="nuovo" element={<TransactionEditPage />} />
+              {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
+              <Route path="movimenti/nuovo" element={<TransactionEditPage />} />
+              <Route path="/movimento/:id" element={<TransactionEditPage />} />
+              <Route path="/chat" element={<ChatPage />} />
+              <Route path="/posso" element={<AffordPage />} />
+              <Route path="/conti/nuovo" element={<AccountEditPage />} />
+              <Route path="/conti/:id" element={<AccountPage />} />
+              <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
+              <Route path="/impostazioni" element={<SettingsPage />} />
+              <Route path="/mese" element={<MonthReviewPage />} />
+              <Route path="/mese/:month" element={<MonthReviewPage />} />
+              <Route path="/debiti" element={<DebtsPage />} />
+              <Route path="/debiti/nuovo" element={<DebtEditPage />} />
+              <Route path="/debiti/:id" element={<DebtEditPage />} />
+              <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
+              <Route path="/impostazioni/metodo" element={<MethodPage />} />
+              <Route path="/impostazioni/conti" element={<AccountsPage />} />
+              <Route path="/impostazioni/categorie" element={<CategoriesPage />} />
+              <Route path="/impostazioni/budget" element={<BudgetsPage />} />
+              <Route path="/impostazioni/ricorrenti" element={<RecurringPage />} />
+              <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
+              <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
+              <Route path="/impostazioni/ai" element={<AiPage />} />
+              <Route path="/impostazioni/memorie" element={<MemoriesPage />} />
+              <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
+              <Route path="/impostazioni/backup" element={<BackupPage />} />
+              <Route path="/impostazioni/siri" element={<ShortcutPage />} />
+              <Route path="/impostazioni/info" element={<AboutPage />} />
+              <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
+              <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />
+              <Route path="/impostazioni/privacy" element={<PrivacyPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </Gate>
     </BrowserRouter>
   )

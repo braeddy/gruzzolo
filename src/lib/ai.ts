@@ -15,6 +15,8 @@ export interface Provider {
   fallbackModels: string[]
   /** può leggere le foto (scontrini) */
   vision: boolean
+  /** se solo alcuni modelli vedono le immagini: le richieste con una foto vanno a questi, in ordine */
+  visionModels?: string[]
   keyUrl: string
   /** come si chiamano i modelli da proporre nell'elenco */
   modelFilter: (id: string) => boolean
@@ -48,10 +50,12 @@ export const providers: Record<AiProviderId, Provider> = {
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'openai/gpt-oss-120b',
     fallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b'],
-    vision: false,
+    // novembre 2026: su Groq solo Qwen 3.8 guarda le immagini (ancora "preview"; ogni foto conta circa 2.000 token)
+    vision: true,
+    visionModels: ['qwen/qwen3.8-27b'],
     keyUrl: 'https://console.groq.com/keys',
     modelFilter: (id) => !/(whisper|tts|guard|embed|prompt|orpheus|compound)/.test(id),
-    privacy: 'Groq dichiara di non usare i tuoi dati per addestrare i modelli. Non legge le foto degli scontrini.',
+    privacy: 'Groq dichiara di non usare i tuoi dati per addestrare i modelli. Legge anche le foto degli scontrini.',
     contextTokens: 2400,
     maxOutput: 1200,
     toolRounds: 2,
@@ -318,13 +322,18 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
 /** questi errori si possono superare cambiando modello; gli altri (chiave, rete...) no */
 const nextModelHelps = new Set<AiErrorKind>(['limite', 'limite-giorno', 'modello', 'servizio', 'strumento', 'vuota', 'tempo', 'altro'])
 
-export function modelChain(ai: AiSettings) {
+/** i modelli da provare in ordine; con una foto solo quelli che la sanno guardare */
+export function modelChain(ai: AiSettings, withImage = false) {
   const p = providers[ai.provider]
+  if (withImage && p.visionModels?.length) return p.visionModels.includes(ai.model) ? [ai.model, ...p.visionModels.filter((m) => m !== ai.model)] : [...p.visionModels]
   return [...new Set([ai.model || p.defaultModel, p.defaultModel, ...p.fallbackModels])]
 }
 
+const hasImage = (messages: ApiMessage[]) => messages.some((m) => m.role === 'user' && Array.isArray(m.content) && m.content.some((c) => c.type === 'image_url'))
+
 export async function chatCompletion(ai: AiSettings, messages: ApiMessage[], opts: ChatOptions = {}): Promise<ChatReply> {
-  const chain = modelChain(ai)
+  const image = hasImage(messages)
+  const chain = modelChain(ai, image)
   let first: AiError | null = null
   let modelGone = false
   for (const [i, model] of chain.entries()) {
@@ -334,7 +343,8 @@ export async function chatCompletion(ai: AiSettings, messages: ApiMessage[], opt
       if (!(e instanceof AiError)) throw e
       // il primo errore è quello più utile da raccontare, a meno che fosse solo un modello sparito
       if (!first || first.kind === 'modello') first = e
-      if (i === 0 && e.kind === 'modello') modelGone = true
+      // con una foto il primo modello non è quello scelto dall'utente: non va ricordato al suo posto
+      if (i === 0 && e.kind === 'modello' && chain[0] === (ai.model || providers[ai.provider].defaultModel)) modelGone = true
       if (!nextModelHelps.has(e.kind)) throw e
       if (i < chain.length - 1 && e.kind !== 'modello') opts.onStatus?.('Provo con un altro modello…')
     }

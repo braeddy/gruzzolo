@@ -1,5 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Camera, LoaderCircle } from 'lucide-react'
+import { providers, shrinkImage } from '../../lib/ai'
+import { parseWithAi } from '../../lib/assistant'
+import { useData } from '../../lib/useData'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { DateChoice, MemberPicker } from '../../components/groupParts'
@@ -44,6 +48,11 @@ export function GroupExpensePage() {
   const [date, setDate] = useState(today())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // foto dello scontrino: la legge l'AI, se la chiave scelta sa guardare le immagini
+  const ai = useData()?.settings.ai
+  const canPhoto = !!ai && providers[ai.provider].vision
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
 
   useEffect(() => {
     if (!view || loaded) return
@@ -117,6 +126,24 @@ export function GroupExpensePage() {
     if (guess) setCategory(guess)
   }
 
+  /** cifra, cosa e giorno dalla foto dello scontrino; quello che hai già scritto tu non si tocca */
+  async function readPhoto(file: File) {
+    if (!ai) return
+    setError('')
+    setReading(true)
+    try {
+      const p = await parseWithAi(ai, '', await shrinkImage(file))
+      if (!p) return setError('Non riesco a leggere un importo nella foto: provane una più nitida.')
+      setAmount(centsToInput(Math.round(p.importo * 100)))
+      if (p.nota && !title.trim()) writeTitle(p.nota)
+      if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data) && p.data <= today()) setDate(p.data)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setReading(false)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
@@ -157,7 +184,34 @@ export function GroupExpensePage() {
           <span className="pointer-events-none absolute inset-y-0 right-5 grid place-items-center text-2xl text-muted">€</span>
         </div>
 
-        <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" />
+        <div className="flex items-end gap-2">
+          <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" className="min-w-0 flex-1" />
+          {canPhoto && (
+            <>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={reading}
+                aria-label={reading ? 'Sto leggendo lo scontrino' : 'Fotografa lo scontrino'}
+                className="grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink active:bg-fill"
+              >
+                {reading ? <LoaderCircle className="size-5 animate-spin text-muted" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) readPhoto(f)
+                }}
+              />
+            </>
+          )}
+        </div>
 
         <fieldset>
           <legend className="mb-2 text-base font-semibold">Chi ha pagato?</legend>

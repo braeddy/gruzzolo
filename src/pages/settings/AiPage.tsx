@@ -49,7 +49,7 @@ function GoogleHelp({ onGroq }: { onGroq: () => void }) {
             <li>Se hai una VPN accesa, spegnila: l’Italia è tra i paesi in cui Gemini funziona.</li>
           </ol>
           <p>
-            Non vuoi aspettare? <strong>Groq</strong> è gratis anche lui e si collega allo stesso modo (l’unica differenza: non legge le foto degli scontrini).
+            Non vuoi aspettare? <strong>Groq</strong> è gratis anche lui e si collega allo stesso modo.
           </p>
           <Button variant="secondary" onClick={onGroq} className="w-full">
             Usa Groq

@@ -151,6 +151,20 @@ describe('collegamento che regge', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('con una foto su Groq risponde il modello che vede le immagini, senza cambiare quello scelto', async () => {
+    expect(modelChain(groq, true)).toEqual(['qwen/qwen3.8-27b'])
+    // su Gemini tutti i modelli vedono le foto: la catena resta quella di sempre
+    expect(modelChain(gemini, true)).toEqual(modelChain(gemini))
+    const calls = fakeService([text('{"importo":12.5}')])
+    const photo: ApiMessage = { role: 'user', content: [{ type: 'text', text: 'scontrino' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AA' } }] }
+    const reply = await chatCompletion(groq, [photo], { json: true })
+    expect(calls[0].body.model).toBe('qwen/qwen3.8-27b')
+    expect(reply.modelGone).toBe(false)
+    // senza foto si torna al modello scelto
+    fakeService([text('ciao')])
+    expect((await chatCompletion(groq, [{ role: 'user', content: 'ciao' }])).model).toBe('openai/gpt-oss-120b')
+  })
+
   it('la catena dei modelli non ha doppioni', () => {
     expect(new Set(modelChain(groq)).size).toBe(modelChain(groq).length)
     expect(modelChain(groq)[0]).toBe('openai/gpt-oss-120b')

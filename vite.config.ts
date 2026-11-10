@@ -7,7 +7,7 @@ const background = '#f1f1ed'
 
 // L'indirizzo dove è pubblicata l'app (npm run pubblica). In sviluppo le chiamate /api vanno lì:
 // chi la pubblica su un altro account Cloudflare scrive qui il suo
-const online = 'https://gruzzolo.IL-TUO-SOTTODOMINIO.workers.dev'
+const online = 'https://gruzzolo.tappa.workers.dev'
 
 export default defineConfig({
   // in sviluppo le chiamate /api vanno al server già pubblicato su Cloudflare

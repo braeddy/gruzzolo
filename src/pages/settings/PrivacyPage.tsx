@@ -52,7 +52,7 @@ export function PrivacyPage() {
           </p>
           <p className="text-muted">
             Con <strong>Google Gemini gratuito</strong>, Google può usare le conversazioni per migliorare i suoi servizi e possono leggerle anche delle
-            persone. <strong>Groq</strong> dichiara di non farlo, ma non legge le foto degli scontrini.
+            persone. <strong>Groq</strong> dichiara di non farlo.
           </p>
         </Block>
 

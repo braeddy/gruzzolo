@@ -88,7 +88,7 @@ export function coreContext(d: Data) {
     lines.push(`QUESTO MESE (${monthLabel(month)}, giorno ${f.day} di ${f.days}): entrate ${e(f.income)}${source}, uscite ${e(f.expense)} (${pc(f.share)} delle entrate)${f.saved ? `, messi da parte ${e(f.saved)}` : ''}${f.advanced ? `, anticipati agli amici al netto ${e(f.advanced)}` : ''}, spese fisse ancora da pagare ${e(f.fixedToCome)}${f.savedToCome ? `, versamenti ancora da fare ${e(f.savedToCome)}` : ''}.`)
     if (spending.limit) {
       lines.push(`BUDGET DEL MESE: ${e(spending.limit.amount)}, ${spending.limit.chosen ? "scelto dall'utente" : "consigliato dall'app (entrate meno la quota da mettere da parte): l'utente non ne ha scelto uno"}. ${spending.free >= 0 ? `RESTANO ${e(spending.free)} da spendere, circa ${e(spending.perDay)} al giorno` : `È OLTRE IL BUDGET di ${e(-spending.free)}`} (budget meno uscite e spese fisse da pagare): è la cifra che l'utente vede nell'app.`)
-      lines.push(`A QUESTO RITMO (${e(f.pace)} al giorno) ${spending.forecastFree >= 0 ? `a fine mese avanzano circa ${e(spending.forecastFree)} del budget` : `supera il budget di circa ${e(-spending.forecastFree)}`}. Margine per una spesa in più: ${e(safe.amount)}.`)
+      lines.push(`A QUESTO RITMO (${e(f.pace)} al giorno) ${spending.forecastFree >= 0 ? `a fine mese avanzano circa ${e(spending.forecastFree)} del budget` : `supera il budget di circa ${e(-spending.forecastFree)}`}${f.untracked ? `, contando circa ${e(f.untracked)} probabilmente spesi prima del giorno ${f.startDay}, quando l'utente non usava ancora l'app` : ''}. Margine per una spesa in più: ${e(safe.amount)}.`)
     } else lines.push(`Senza sapere quanto entra non c'è un budget: chiedi lo stipendio prima di dire quanto può spendere.`)
   } else lines.push('QUESTO MESE: nessun movimento registrato.')
   if (typ.income > 0 || typ.expense > 0)
@@ -319,7 +319,7 @@ function monthFact(d: Data): Fact {
   lines.push(`Entrate ${e(f.income)}${f.estimated ? ' (stima, non ancora arrivate)' : ''}, uscite ${e(f.expense)}, cioè il ${pc(f.share)} delle entrate.`)
   if (limit) {
     lines.push(`Budget ${e(limit.amount)}${limit.chosen ? '' : ' (consigliato: entrate meno la quota da mettere da parte)'}: ${free >= 0 ? `tolte anche le spese fisse ancora da pagare (${e(f.fixedToCome)}) restano ${e(free)} da spendere, circa ${e(perDay)} al giorno per ${f.daysLeft} giorni` : `con le spese fisse ancora da pagare (${e(f.fixedToCome)}) è oltre di ${e(-free)}`}.`)
-    lines.push(`A questo ritmo (${e(f.pace)} al giorno di spese normali) a fine mese le uscite arrivano a ${e(f.forecastExpense)}: ${forecastFree >= 0 ? `avanzano circa ${e(forecastFree)} del budget` : `supera il budget di circa ${e(-forecastFree)}`}.`)
+    lines.push(`A questo ritmo (${e(f.pace)} al giorno di spese normali) a fine mese le uscite arrivano a ${e(f.forecastExpense)}: ${forecastFree >= 0 ? `avanzano circa ${e(forecastFree)} del budget` : `supera il budget di circa ${e(-forecastFree)}`}${f.untracked ? ` (compresi circa ${e(f.untracked)} probabilmente spesi prima del giorno ${f.startDay}, quando l'utente non usava ancora l'app)` : ''}.`)
   }
   const top = [...f.byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
   if (top.length) lines.push(`Dove sono andati: ${top.map(([id, v]) => `${name(id)} ${e(v)}${f.income > 0 ? ` (${pc(v / f.income)} delle entrate)` : ''}`).join(', ')}.`)

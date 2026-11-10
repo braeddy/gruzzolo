@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, debt, monthly, recurring, tx } from './dati'
-import { affordability, balances, debtStatus, debtTotals, emergency, monthFlow, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { affordability, balances, debtStatus, debtTotals, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 
@@ -94,6 +94,30 @@ describe('il mese: entrate contro uscite', () => {
     const con = monthFlow(data({ transactions: [...base, tx({ amount: 80000, date: first, categoryId: catId('Shopping') })] }), now)
     expect(con.pace).toBe(senza.pace)
     expect(con.forecastExpense - senza.forecastExpense).toBe(80000)
+  })
+
+  it('chi comincia a metà mese: i giorni prima non sono giorni senza spese', () => {
+    const profile = { profile: { declaredIncome: 160000, declaredExpenses: 120000 } } as never
+    const oggi = { ...conto, createdAt: new Date(`${today()}T12:00:00`).toISOString() }
+    const nuovo = monthFlow(data({ accounts: [oggi], settings: profile }), now)
+    const vecchio = monthFlow(data({ accounts: [conto], settings: profile }), now)
+    const day = Number(today().slice(8))
+    const usual = 120000 / nuovo.days
+    expect(nuovo.startDay).toBe(day)
+    expect(vecchio.startDay).toBe(1)
+    expect(vecchio.untracked).toBe(0)
+    expect(nuovo.untracked).toBe(Math.round(usual * (day - 1)))
+    // il primo giorno conta quasi solo quello che si spende di solito, non i giorni in cui l'app non c'era
+    expect(nuovo.pace).toBe(Math.round(usual * (1 - 1 / (nuovo.days - day + 1))))
+    expect(nuovo.pace).toBeGreaterThanOrEqual(vecchio.pace)
+    expect(nuovo.forecastExpense).toBe(nuovo.untracked + nuovo.pace * (nuovo.days - day))
+    // anche «per restarci, X al giorno» toglie quello che probabilmente è già uscito
+    const s = monthSpending(data({ accounts: [oggi], settings: { ...(profile as object), monthlyBudget: 100000 } as never }), now)
+    expect(s.perDay).toBe(Math.max(0, Math.round((s.free - s.flow.untracked) / s.flow.daysLeft)))
+    // un movimento segnato prima del primo conto sposta l'inizio indietro
+    const conSpesa = monthFlow(data({ accounts: [oggi], transactions: [tx({ amount: 1000, date: first, categoryId: catId('Spesa') })], settings: profile }), now)
+    expect(conSpesa.startDay).toBe(1)
+    expect(conSpesa.untracked).toBe(0)
   })
 
   it('un mese passato racconta solo quello che è successo', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { CircleAlert, Cloud, CloudOff, LoaderCircle } from 'lucide-react'
 import { Wordmark } from './Logo'
@@ -44,7 +44,10 @@ export function Shell() {
       <Sidebar news={news} />
       {/* in cima a ogni pagina: tira giù per aggiornare sincronizzazione e gruppi */}
       <PullToRefresh onRefresh={refreshAll} />
-      <Outlet />
+      {/* una pagina che si sta ancora scaricando: barra e menu restano al loro posto */}
+      <Suspense fallback={<div className="flex-1" />}>
+        <Outlet />
+      </Suspense>
       {topLevel.has(pathname) && (
         <>
           {/* spazio vuoto alto quanto la barra, così l'ultimo contenuto non finisce sotto */}

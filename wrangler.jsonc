@@ -18,7 +18,7 @@
       "binding": "DB",
       "database_name": "gruzzolo",
       // l'id del database del proprio account: lo dà `npx wrangler d1 create gruzzolo`
-      "database_id": "SCRIVI-QUI-L-ID-DEL-TUO-DATABASE",
+      "database_id": "f1ce716c-a339-4356-8c1f-9287dcb39624",
       "migrations_dir": "migrations"
     }
   ]
