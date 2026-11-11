@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chatCompletion, classifyError, cleanReply, forgetResting, modelChain, providers, waitFromBody, type ApiMessage } from '../ai'
-import { routeQuestion, parsePurchase, buildSystem, parseAmount } from '../aiContext'
+import { routeQuestion, parsePurchase, buildSystem, parseAmount, geminiRules, handoffText } from '../aiContext'
 import { pickTools, runTool } from '../aiTools'
 import { estimateTokens, knownAmounts, moneyMentions, toCents, unknownFigures } from '../aiVerify'
 import { runAgent } from '../assistant'
@@ -304,6 +304,23 @@ describe('peso delle richieste (Groq gratis: 8.000 token al minuto)', () => {
 
 describe('il consulente al lavoro', () => {
   const d = examPerson()
+
+  it('«Chiedi a Gemini»: numeri, calcoli e domanda, ma niente nome, lavoro o codici', () => {
+    const person = examPerson()
+    person.settings = { ...person.settings, profile: { ...person.settings.profile, name: 'Sara Rossi', job: 'infermiera' } }
+    const withGem = handoffText(person, 'Posso permettermi un iPhone da 1.300 €?', { groups: examGroups(), withRules: false })
+    expect(withGem).toContain('=== I MIEI NUMERI')
+    expect(withGem).toContain('QUESTO MESE')
+    expect(withGem).toContain("CALCOLO DELL'APP")
+    expect(withGem.trim().endsWith('Posso permettermi un iPhone da 1.300 €?')).toBe(true)
+    expect(withGem).not.toContain('Sara Rossi')
+    expect(withGem).not.toContain('infermiera')
+    // con il Gem le istruzioni stanno già lì; senza, arrivano in cima
+    expect(withGem).not.toContain(geminiRules)
+    expect(handoffText(person, 'Come va?', { withRules: true }).startsWith(geminiRules)).toBe(true)
+    // in Gemini non ci sono gli strumenti dell'app: le istruzioni non li nominano
+    expect(geminiRules).not.toMatch(/aggiungi_movimento|salva_memoria|"calcola"/)
+  })
 
   it('sa del mese e sa di non conoscere il saldo vero', async () => {
     const calls = fakeService([text('Ok.')])

@@ -54,6 +54,10 @@ export function PrivacyPage() {
             Con <strong>Google Gemini gratuito</strong>, Google può usare le conversazioni per migliorare i suoi servizi e possono leggerle anche delle
             persone. <strong>Groq</strong> dichiara di non farlo.
           </p>
+          <p className="text-muted">
+            Con <strong>«Chiedi a Gemini»</strong> lo stesso riassunto lo copi tu nell’app Gemini: lì segue le regole del tuo account Google, come le altre
+            conversazioni con Gemini.
+          </p>
         </Block>
 
         <Block icon={SaveAll} title="Backup">

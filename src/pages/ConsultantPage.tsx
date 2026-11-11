@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { ArrowUp, Bot, RefreshCw, Sparkles } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
+import { GeminiButton, useAskGemini } from '../components/AskGemini'
 import { RichText } from '../components/RichText'
 import { icons } from '../components/icons'
 import { InsightRow, NextMoveWidget } from '../components/widgets'
@@ -25,6 +26,7 @@ export function ConsultantPage() {
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const gemini = useAskGemini(data)
   if (!data) return <Splash />
   const ai = data.settings.ai
   const list = insights(data)
@@ -34,6 +36,8 @@ export function ConsultantPage() {
 
   function ask(e?: FormEvent, text = question) {
     e?.preventDefault()
+    // senza chiave AI ma con Gemini acceso, la domanda va a Gemini
+    if (!ai && gemini.enabled && gemini.ask(text)) return setQuestion('')
     navigate(text.trim() ? `/chat?q=${encodeURIComponent(text.trim())}` : '/chat')
   }
 
@@ -64,6 +68,12 @@ export function ConsultantPage() {
           <ArrowUp className="size-5" aria-hidden="true" />
         </button>
       </form>
+      {gemini.enabled && ai && question.trim() && (
+        <div className="mt-2 flex justify-end">
+          <GeminiButton onClick={() => gemini.ask(question) && setQuestion('')} />
+        </div>
+      )}
+      {gemini.hint && <p role="status" className="mt-2 px-1 text-base text-muted">{gemini.hint}</p>}
       <div className="no-scrollbar -mx-4 mt-3 mb-6 flex gap-2 overflow-x-auto px-4">
         {ideas.map((x) => (
           <Chip key={x} onClick={() => ask(undefined, x)}>
@@ -75,7 +85,7 @@ export function ConsultantPage() {
       <NextMoveWidget data={data} roadmap />
 
       <div className="mb-5 divide-y divide-line overflow-hidden rounded-2xl bg-card">
-        {!ai && (
+        {!ai && !gemini.enabled && (
           <RowLink to="/impostazioni/ai" icon={Bot} detail="Gratis, ci vogliono 2 minuti">
             Collega l’AI per la chat
           </RowLink>

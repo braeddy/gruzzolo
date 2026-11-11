@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowUp, Camera, Check, RefreshCw, Square, Trash2, Undo2, X } from 'lucide-react'
 import { HeaderButton, Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
+import { GeminiButton, useAskGemini } from '../components/AskGemini'
 import { RichText } from '../components/RichText'
 import { VerdictBadge } from '../components/VerdictBadge'
 import { ButtonLink } from '../components/ui'
@@ -30,6 +31,7 @@ export function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const sentInitial = useRef(false)
+  const gemini = useAskGemini(data)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -50,6 +52,8 @@ export function ChatPage() {
 
   async function send(raw: string) {
     const content = raw.trim()
+    // senza chiave AI ma con Gemini acceso, la domanda va a Gemini
+    if (!ai && gemini.ask(content)) return setText('')
     if ((!content && !image) || busy || !ai) return
     const userMsg: ChatMessage = { id: newId(), role: 'user', content, image: image ?? undefined, createdAt: nowIso() }
     await db.chat.add(userMsg)
@@ -101,7 +105,12 @@ export function ChatPage() {
           ) : undefined
         }
       >
-        {!ai ? (
+        {!ai && gemini.enabled ? (
+          <div className="flex flex-col items-center py-10 text-center">
+            <h2 className="text-xl font-bold">Chiedi a Gemini</h2>
+            <p className="mt-1 max-w-xs text-muted">Scrivi la domanda: la copio con i tuoi numeri e apro Gemini, dove la incolli.</p>
+          </div>
+        ) : !ai ? (
           <div className="flex flex-col items-center py-10 text-center">
             <h2 className="text-xl font-bold">Collega l’AI per iniziare</h2>
             <p className="mt-1 max-w-xs text-muted">È gratis: ti serve solo una chiave di Google Gemini o Groq. Ti guido passo passo.</p>
@@ -152,7 +161,7 @@ export function ChatPage() {
         )}
       </Screen>
 
-      {ai && (
+      {(ai || gemini.enabled) && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -161,6 +170,12 @@ export function ChatPage() {
           className="fixed inset-x-0 bottom-0 z-30 bg-canvas/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur lg:left-64"
         >
           <div className="mx-auto max-w-2xl">
+            {gemini.hint && <p role="status" className="mb-2 px-2 text-base text-muted">{gemini.hint}</p>}
+            {gemini.enabled && ai && !busy && !image && text.trim() && (
+              <div className="mb-2 flex justify-end">
+                <GeminiButton onClick={() => gemini.ask(text) && setText('')} />
+              </div>
+            )}
             {image && (
               <div className="relative mb-2 inline-block">
                 <img src={image} alt="Foto allegata" className="h-20 rounded-xl object-cover" />
@@ -175,7 +190,7 @@ export function ChatPage() {
               </div>
             )}
             <div className="flex items-end gap-2 rounded-[24px] bg-card p-1.5 pl-3">
-              {providers[ai.provider].vision && (
+              {ai && providers[ai.provider].vision && (
                 <>
                   <button
                     type="button"
@@ -220,7 +235,7 @@ export function ChatPage() {
                 <button
                   type="submit"
                   disabled={!text.trim() && !image}
-                  aria-label="Invia"
+                  aria-label={ai ? 'Invia' : 'Chiedi a Gemini'}
                   className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white transition disabled:opacity-30"
                 >
                   <ArrowUp className="size-5" />

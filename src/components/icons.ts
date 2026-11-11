@@ -11,6 +11,7 @@ import {
   ChartNoAxesColumn,
   ClipboardCheck,
   Compass,
+  ExternalLink,
   HandCoins,
   MessageCircle,
   PiggyBank,
@@ -58,6 +59,8 @@ export const icons = {
   chiusura: CalendarCheck,
   // il consulente
   chiedi: MessageCircle,
+  // la domanda passa all'app Gemini (si apre fuori da Gruzzolo)
+  gemini: ExternalLink,
   posso: Scale,
   mossa: Compass,
   risparmiare: Scissors,

@@ -450,6 +450,8 @@ export interface Settings {
   monthlyBudget: number | null
   /** metodo "paga prima te stesso": percentuale delle entrate da mettere da parte subito */
   payFirstPct: number
+  /** «Chiedi a Gemini» nel Consulente: dove aprire l'app Gemini (il link del Gem «Gruzzolo» o Gemini e basta); null = spento */
+  geminiLink: string | null
 }
 
 /** i riquadri sotto a quello del mese, che in cima c'è sempre */
@@ -484,6 +486,7 @@ export const defaultSettings: Settings = {
   monthReview: null,
   monthlyBudget: null,
   payFirstPct: 20,
+  geminiLink: null,
 }
 
 export async function getSettings(): Promise<Settings> {

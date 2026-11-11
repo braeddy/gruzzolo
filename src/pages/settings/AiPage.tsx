@@ -3,9 +3,10 @@ import { Link } from 'react-router'
 import { CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, Card, ErrorMessage, Notice, SelectField, TextField } from '../../components/ui'
+import { Button, Card, ErrorMessage, Notice, SelectField, TextField, Widget } from '../../components/ui'
 import { forgetResting, listModels, providers } from '../../lib/ai'
 import { setSetting, type AiProviderId } from '../../lib/db'
+import { geminiHome, geminiRules } from '../../lib/aiContext'
 import { useData } from '../../lib/useData'
 import { ConnectionCheck, ExamCard } from './AiChecks'
 
@@ -219,6 +220,83 @@ export function AiPage() {
           )}
         </div>
       )}
+      <GeminiAppCard link={data.settings.geminiLink} />
     </Screen>
+  )
+}
+
+/**
+ * «Chiedi a Gemini» nel Consulente: la domanda, con i numeri già calcolati, si copia e si apre l'app Gemini, dove risponde
+ * il modello del proprio abbonamento (anche Pro). Funziona anche senza chiave AI. Il Gem «Gruzzolo» tiene le istruzioni.
+ */
+function GeminiAppCard({ link }: { link: string | null }) {
+  const [draft, setDraft] = useState(link && link !== geminiHome ? link : '')
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const on = link !== null
+
+  async function copyRules() {
+    try {
+      await navigator.clipboard.writeText(geminiRules)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      setError('Non riesco a copiare: tieni premuto sul testo delle istruzioni qui sotto e scegli «Copia».')
+    }
+  }
+
+  async function saveLink() {
+    setError('')
+    const v = draft.trim()
+    if (!v) return setSetting('geminiLink', geminiHome)
+    if (!/^https:\/\/gemini\.google\.com\//.test(v)) return setError('Il link del Gem inizia con https://gemini.google.com/')
+    await setSetting('geminiLink', v)
+  }
+
+  return (
+    <Widget title="Usa anche l’app Gemini" className="mt-8">
+      <p className="text-base">
+        Hai Gemini, anche Pro? Nel Consulente compare <strong>«Chiedi a Gemini»</strong>: copia la domanda con i tuoi numeri e apre Gemini. Lì incolli e
+        invii. Serve per le domande da ragionare: registrare spese resta qui.
+      </p>
+      <Button variant={on ? 'secondary' : 'primary'} onClick={() => setSetting('geminiLink', on ? null : draft.trim() || geminiHome)} className="mt-3 w-full">
+        {on ? 'Spegni' : 'Attiva'}
+      </Button>
+      {on && (
+        <div className="mt-4 space-y-3 border-t border-line pt-4 text-base">
+          <p className="font-semibold">Consigliato: crea il Gem «Gruzzolo»</p>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>
+              Apri{' '}
+              <a href={geminiHome} target="_blank" rel="noreferrer" className="font-semibold text-brand-ink underline">
+                Gemini
+              </a>
+              , nel menu scegli <strong>Gem</strong> e poi <strong>Nuovo Gem</strong>.
+            </li>
+            <li>
+              Chiamalo «Gruzzolo» e nelle istruzioni incolla queste:
+              <Button variant="secondary" onClick={copyRules} className="mt-2 w-full">
+                {copied ? 'Copiate' : 'Copia le istruzioni'}
+              </Button>
+            </li>
+            <li>Salva, apri il Gem e copia il suo indirizzo (inizia con gemini.google.com/gem/). Incollalo qui sotto.</li>
+          </ol>
+          <TextField
+            label="Link del Gem"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={saveLink}
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="https://gemini.google.com/gem/…"
+            hint="Senza link si apre Gemini e basta, e le istruzioni arrivano insieme alla domanda."
+          />
+          {error && <ErrorMessage>{error}</ErrorMessage>}
+          <Notice>Quello che incolli in Gemini segue le regole del tuo account Google, come le altre conversazioni nell’app Gemini.</Notice>
+        </div>
+      )}
+    </Widget>
   )
 }
