@@ -442,7 +442,7 @@ Conti: ${accounts.join(', ')}.
 Rispondi SOLO con JSON: {"tipo":"uscita"|"entrata","importo":numero in euro,"categoria":"una delle categorie","conto":"uno dei conti o null","data":"AAAA-MM-GG","nota":"descrizione breve con il negozio o la cosa"}. Se non c'è nessun importo rispondi {"importo":0}.`
   const prompt = `${instructions}\n\nTesto: ${text || '(vedi foto)'}`
   const content: string | ContentPart[] = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] : prompt
-  const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: 800 })
+  const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: 800, think: false })
   const parsed = parseJsonLoose<ParsedTx>(reply.content)
   if (!parsed || !(Number(parsed.importo) > 0)) return null
   return { ...parsed, importo: Number(parsed.importo) }
@@ -465,7 +465,7 @@ Rispondi SOLO con JSON: {"negozio":"nome del negozio o del locale","data":"AAAA-
 - "voci": una riga per ogni cosa comprata (anche il coperto), con il prezzo della riga: se c'è una quantità, già moltiplicato. Gli sconti sono voci con prezzo negativo.
 - Non sono voci: totale, subtotale, IVA, resto, contanti, carta, punti.
 - Se non riesci a leggere il totale rispondi {"totale":0}.`
-  const reply = await chat(ai, [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }], { json: true, maxTokens: 1800 })
+  const reply = await chat(ai, [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }], { json: true, maxTokens: 1800, think: false })
   const parsed = parseJsonLoose<ReceiptRead>(reply.content)
   const total = Number(parsed?.totale)
   if (!parsed || !(total > 0)) return null

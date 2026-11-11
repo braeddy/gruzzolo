@@ -181,7 +181,7 @@ describe('collegamento che regge', () => {
   })
 
   it('con una foto su Groq risponde il modello che vede le immagini, senza cambiare quello scelto', async () => {
-    expect(modelChain(groq, true)).toEqual(['qwen/qwen3.8-27b'])
+    expect(modelChain(groq, true)).toEqual(['qwen/qwen3.8-27b', 'meta-models/muse-spark-open'])
     // su Gemini tutti i modelli vedono le foto: la catena resta quella di sempre
     expect(modelChain(gemini, true)).toEqual(modelChain(gemini))
     const calls = fakeService([text('{"importo":12.5}')])
@@ -192,6 +192,28 @@ describe('collegamento che regge', () => {
     // senza foto si torna al modello scelto
     fakeService([text('ciao')])
     expect((await chatCompletion(groq, [{ role: 'user', content: 'ciao' }])).model).toBe('openai/gpt-oss-120b')
+  })
+
+  it('uno scontrino si legge senza ragionamento e, se il primo modello è al limite, senza aspettare', async () => {
+    type Body = { reasoning_effort?: string; temperature?: number }
+    const photo: ApiMessage = { role: 'user', content: [{ type: 'text', text: 'scontrino' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AA' } }] }
+    const calls = fakeService((c) => (c.body.model === 'qwen/qwen3.8-27b' ? fail(429, 'tokens per minute (TPM). Please try again in 40s') : text('{"totale":12.5}')))
+    const started = Date.now()
+    const reply = await chatCompletion(groq, [photo], { json: true, think: false })
+    expect(reply.model).toBe('meta-models/muse-spark-open')
+    expect(Date.now() - started).toBeLessThan(2000)
+    // Qwen 3.8 spegne del tutto il ragionamento, Muse lo tiene al minimo
+    expect((calls[0].body as Body).reasoning_effort).toBe('none')
+    expect((calls[1].body as Body).reasoning_effort).toBe('low')
+    expect((calls[0].body as Body).temperature).toBe(0)
+    // Gemini non lo spegne mai: il minimo
+    const g = fakeService([text('{"totale":1}')])
+    await chatCompletion(gemini, [photo], { json: true, think: false })
+    expect((g[0].body as Body).reasoning_effort).toBe('minimal')
+    // nella chat resta il ragionamento di sempre
+    const chat = fakeService([text('ok')])
+    await chatCompletion(groq, [{ role: 'user', content: 'ciao' }])
+    expect((chat[0].body as Body).reasoning_effort).toBe('low')
   })
 
   it('la catena dei modelli non ha doppioni', () => {

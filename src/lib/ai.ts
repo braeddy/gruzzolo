@@ -51,9 +51,10 @@ export const providers: Record<AiProviderId, Provider> = {
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'openai/gpt-oss-120b',
     fallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b'],
-    // novembre 2026: su Groq solo Qwen 3.8 guarda le immagini (ancora "preview"; ogni foto conta circa 2.000 token)
+    // novembre 2026: su Groq guardano le immagini Qwen 3.8 ("preview", ogni foto conta 2.048 token) e Muse Spark
+    // ("limited preview", fino a 1.026 token a foto): il secondo serve quando il primo è al limite, invece di aspettare
     vision: true,
-    visionModels: ['qwen/qwen3.8-27b'],
+    visionModels: ['qwen/qwen3.8-27b', 'meta-models/muse-spark-open'],
     keyUrl: 'https://console.groq.com/keys',
     modelFilter: (id) => !/(whisper|tts|guard|embed|prompt|orpheus|compound)/.test(id),
     privacy: 'Groq dichiara di non usare i tuoi dati per addestrare i modelli. Legge anche le foto degli scontrini.',
@@ -156,6 +157,9 @@ export interface ChatOptions {
   maxTokens?: number
   /** avvisi da mostrare a chi aspetta ("riprendo tra 12 secondi") */
   onStatus?: (text: string) => void
+  /** false: lavoro di sola lettura (scontrini, frasi da trasformare in movimento), il modello risponde senza ragionarci
+   *  sopra. Prima uno scontrino poteva prendere anche 2 minuti: il ragionamento consumava lo spazio della risposta */
+  think?: boolean
 }
 
 export interface ChatReply {
@@ -273,18 +277,24 @@ async function post(url: string, apiKey: string, body: unknown, signal?: AbortSi
 /** le impostazioni giuste per ogni modello: senza, Groq taglia le risposte o rifiuta gli strumenti */
 function tuning(ai: AiSettings, model: string, opts: ChatOptions, maxTokens: number): Record<string, unknown> {
   const hasTools = !!opts.tools?.length
+  const quick = opts.think === false
   if (ai.provider === 'groq') {
+    // gpt-oss: niente reasoning_format; Qwen 3.8 sa spegnere del tutto il ragionamento ("none"), gli altri al minimo "low"
+    const reasoning = /gpt-oss/.test(model)
+      ? { reasoning_effort: 'low', include_reasoning: false }
+      : { reasoning_format: 'hidden', ...(quick ? { reasoning_effort: /qwen3\.8/.test(model) ? 'none' : 'low' } : {}) }
     return {
       // senza questo il ragionamento del modello e la risposta si dividono solo 1.024 token e la risposta può restare vuota
       max_completion_tokens: maxTokens,
-      temperature: hasTools ? 0.2 : 0.4,
+      temperature: quick ? 0 : hasTools ? 0.2 : 0.4,
       // i modelli gpt-oss non sanno chiamare più strumenti insieme: se ci provano, Groq dà errore
       ...(hasTools ? { parallel_tool_calls: false } : {}),
-      ...(/gpt-oss/.test(model) ? { reasoning_effort: 'low', include_reasoning: false } : { reasoning_format: 'hidden' }),
+      ...reasoning,
     }
   }
-  // i modelli Gemini recenti ignorano "temperature" e in futuro la rifiuteranno: qui non si manda
-  return { max_tokens: maxTokens, reasoning_effort: 'low' }
+  // i modelli Gemini recenti ignorano "temperature" e in futuro la rifiuteranno: qui non si manda.
+  // Da Gemini 3 il ragionamento non si spegne: "minimal" è il minimo (su Gemini 4 vale come "low")
+  return { max_tokens: maxTokens, reasoning_effort: quick ? 'minimal' : 'low' }
 }
 
 /** prova un solo modello, gestendo tutto quello che si può risolvere restando su quel modello */
