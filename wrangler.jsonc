@@ -13,6 +13,13 @@
     // solo /api/... passa dal server, il resto sono file statici
     "run_worker_first": ["/api/*"]
   },
+  // ogni ora il server manda i promemoria la sera a chi li ha chiesti a quell'ora (worker/index.ts, sendReminders)
+  "triggers": { "crons": ["0 * * * *"] },
+  // chiave pubblica per le notifiche (la privata è un segreto: npx wrangler secret put VAPID_PRIVATE_JWK)
+  "vars": {
+    "VAPID_PUBLIC": "BNizi3Jy3e0_54atXSytliOcl-mA3xwimY6Yhx7_ozcJh4UiDWECBO_ioHpl7d4KPk4oOgkwoUXFD0PjtiFXjT8",
+    "VAPID_SUBJECT": "https://gruzzolo.tappa.workers.dev"
+  },
   "d1_databases": [
     {
       "binding": "DB",

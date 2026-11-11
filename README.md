@@ -32,6 +32,7 @@ Tutto con il piano gratuito di Cloudflare:
 2. `npx wrangler login` collega questo PC al tuo account.
 3. `npx wrangler d1 create gruzzolo` crea il database: copia il `database_id` che ti mostra dentro `wrangler.jsonc`.
 4. `npx wrangler d1 migrations apply gruzzolo --remote` crea le tabelle.
+   Per i promemoria la sera: crea una coppia di chiavi VAPID, scrivi la pubblica in `wrangler.jsonc` (`VAPID_PUBLIC`) e in `src/lib/push.ts`, e salva la privata (in formato JWK) con `npx wrangler secret put VAPID_PRIVATE_JWK`.
 5. `npm run pubblica` mette l'app online su `https://gruzzolo.<il-tuo-sottodominio>.workers.dev`.
 6. Scrivi lo stesso indirizzo in cima a `vite.config.ts`: serve a sincronizzazione e gruppi quando provi l'app sul PC.
 

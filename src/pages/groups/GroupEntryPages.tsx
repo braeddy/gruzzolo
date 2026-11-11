@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Camera, LoaderCircle } from 'lucide-react'
 import { providers, shrinkImage } from '../../lib/ai'
-import { parseWithAi } from '../../lib/assistant'
+import { readReceipt } from '../../lib/assistant'
 import { useData } from '../../lib/useData'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { DateChoice, MemberPicker } from '../../components/groupParts'
 import { Button, Disclosure, ErrorMessage, SaveButton, Segmented, TextField } from '../../components/ui'
-import { newId, type GroupCategory, type SplitMode } from '../../lib/db'
+import { newId, type GroupCategory, type GroupMember, type SplitMode } from '../../lib/db'
 import { dayLabel, today } from '../../lib/dates'
-import { computeSplit, groupCategories, guessGroupCategory, saveRecords, splitEqually, useGroup } from '../../lib/groups'
+import { computeSplit, groupCategories, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
 import { centsToInput, eur, parseAmount } from '../../lib/money'
 
 const bigAmount =
@@ -53,6 +53,8 @@ export function GroupExpensePage() {
   const canPhoto = !!ai && providers[ai.provider].vision
   const fileRef = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
+  // le righe dello scontrino, finché si sta dividendo voce per voce
+  const [items, setItems] = useState<ReceiptItem[] | null>(null)
 
   useEffect(() => {
     if (!view || loaded) return
@@ -132,11 +134,13 @@ export function GroupExpensePage() {
     setError('')
     setReading(true)
     try {
-      const p = await parseWithAi(ai, '', await shrinkImage(file))
+      const p = await readReceipt(ai, await shrinkImage(file))
       if (!p) return setError('Non riesco a leggere un importo nella foto: provane una più nitida.')
-      setAmount(centsToInput(Math.round(p.importo * 100)))
-      if (p.nota && !title.trim()) writeTitle(p.nota)
+      setAmount(centsToInput(Math.round(p.totale * 100)))
+      if (p.negozio && !title.trim()) writeTitle(p.negozio)
       if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data) && p.data <= today()) setDate(p.data)
+      // più righe e più persone: si può dividere voce per voce (all'inizio ogni voce è di tutti)
+      if (p.voci.length >= 2 && chosen.length > 1) setItems(p.voci.map((v) => ({ name: v.nome, price: Math.round(v.prezzo * 100), who: [...chosen] })))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -225,6 +229,23 @@ export function GroupExpensePage() {
           </legend>
           <MemberPicker label="Per chi" members={people} me={me} selected={among} onToggle={toggleAmong} multiple />
         </fieldset>
+
+        {items && cents > 0 && (
+          <ItemSplit
+            items={items}
+            people={people}
+            me={me}
+            total={cents}
+            onChange={setItems}
+            onClose={() => setItems(null)}
+            onApply={(byItem) => {
+              setAmong(Object.keys(byItem))
+              setMode('cifre')
+              setCustom(Object.fromEntries(Object.entries(byItem).map(([m, v]) => [m, centsToInput(v)])))
+              setItems(null)
+            }}
+          />
+        )}
 
         {chosen.length > 1 && (
           <div>
@@ -372,5 +393,83 @@ export function GroupPaymentPage() {
         )}
       </form>
     </Screen>
+  )
+}
+
+/** lo scontrino letto voce per voce: per ogni riga chi l'ha presa, e sotto quanto tocca a ciascuno */
+function ItemSplit({
+  items,
+  people,
+  me,
+  total,
+  onChange,
+  onApply,
+  onClose,
+}: {
+  items: ReceiptItem[]
+  people: GroupMember[]
+  me: string
+  total: number
+  onChange: (items: ReceiptItem[]) => void
+  onApply: (shares: Record<string, number>) => void
+  onClose: () => void
+}) {
+  const shares = splitByItems(total, items)
+  const nobody = items.filter((it) => it.price > 0 && !it.who.length).length
+  const name = (id: string) => (id === me ? 'Tu' : (people.find((m) => m.id === id)?.name ?? 'Qualcuno'))
+  const toggle = (i: number, id: string) => onChange(items.map((it, j) => (j === i ? { ...it, who: it.who.includes(id) ? it.who.filter((x) => x !== id) : [...it.who, id] } : it)))
+  return (
+    <div className="rounded-2xl bg-card">
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-4">
+        <p className="text-base font-semibold">Dividi voce per voce</p>
+        <button type="button" onClick={onClose} className="min-h-11 text-base text-muted">
+          Lascia perdere
+        </button>
+      </div>
+      <p className="px-4 text-sm text-muted">Tocca chi ha preso cosa. Sconti e differenze dello scontrino si dividono in proporzione.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((it, i) => (
+          <li key={`${it.name}-${i}`} className="px-4 py-3">
+            <p className="flex items-baseline justify-between gap-3 text-base">
+              <span className="min-w-0 truncate">{it.name}</span>
+              <span className={`shrink-0 font-semibold tabular-nums ${it.price < 0 ? 'text-saved-ink' : ''}`}>{eur(it.price)}</span>
+            </p>
+            {it.price > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Chi ha preso ${it.name}`}>
+                {people.map((m) => {
+                  const on = it.who.includes(m.id)
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      onClick={() => toggle(i, m.id)}
+                      className={`min-h-11 rounded-full px-3.5 text-base font-medium ${on ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
+                    >
+                      {m.id === me ? 'Tu' : m.name}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="border-t border-line px-4 py-3">
+        <ul className="space-y-1 text-base">
+          {Object.entries(shares).map(([id, v]) => (
+            <li key={id} className="flex justify-between gap-3">
+              <span>{name(id)}</span>
+              <span className="font-semibold tabular-nums">{eur(v)}</span>
+            </li>
+          ))}
+        </ul>
+        {nobody > 0 && <p className="mt-2 text-sm text-warn-ink">{nobody === 1 ? 'Una voce non ha nessuno: la sua cifra si divide tra gli altri.' : `${nobody} voci non hanno nessuno: la loro cifra si divide tra gli altri.`}</p>}
+        <Button onClick={() => onApply(shares)} disabled={!Object.keys(shares).length} className="mt-3 w-full">
+          Usa questa divisione
+        </Button>
+      </div>
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -12,6 +13,10 @@ const online = 'https://gruzzolo.tappa.workers.dev'
 export default defineConfig({
   // in sviluppo le chiamate /api vanno al server già pubblicato su Cloudflare
   server: { proxy: { '/api': { target: online, changeOrigin: true } } },
+  // pezzi di jsPDF che l'app non usa: restano fuori (src/lib/pdfUnused.ts)
+  resolve: {
+    alias: Object.fromEntries(['canvg', 'dompurify', 'html2canvas'].map((m) => [m, fileURLToPath(new URL('./src/lib/pdfUnused.ts', import.meta.url))])),
+  },
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
   },
@@ -45,6 +50,8 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // le chiamate al server (sincronizzazione e gruppi) non devono mai finire nella cache dell'app
         navigateFallbackDenylist: [/^\/api\//],
+        // promemoria la sera: chi riceve e mostra le notifiche (public/push-sw.js)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

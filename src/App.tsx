@@ -22,6 +22,7 @@ const GroupsPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.Grou
 const GroupPage = page(() => import('./pages/groups/GroupPage'), (m) => m.GroupPage)
 const GroupExpensePage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupExpensePage)
 const GroupPaymentPage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupPaymentPage)
+const GroupReportPage = page(() => import('./pages/groups/GroupReportPage'), (m) => m.GroupReportPage)
 const GroupSettingsPage = page(() => import('./pages/groups/GroupSettingsPage'), (m) => m.GroupSettingsPage)
 const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.PrivacyPage)
 const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
@@ -32,6 +33,7 @@ const AffordPage = page(() => import('./pages/AffordPage'), (m) => m.AffordPage)
 const AccountPage = page(() => import('./pages/AccountPage'), (m) => m.AccountPage)
 const DebtEditPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtEditPage)
 const DebtsPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtsPage)
+const YearReviewPage = page(() => import('./pages/YearReviewPage'), (m) => m.YearReviewPage)
 const MonthReviewPage = page(() => import('./pages/MonthReviewPage'), (m) => m.MonthReviewPage)
 const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => m.ShortcutPage)
 const AccountEditPage = page(() => import('./pages/AccountEditPage'), (m) => m.AccountEditPage)
@@ -47,6 +49,7 @@ const AiPage = page(() => import('./pages/settings/AiPage'), (m) => m.AiPage)
 const MemoriesPage = page(() => import('./pages/settings/MemoriesPage'), (m) => m.MemoriesPage)
 const SecurityPage = page(() => import('./pages/settings/SecurityPage'), (m) => m.SecurityPage)
 const BackupPage = page(() => import('./pages/settings/BackupPage'), (m) => m.BackupPage)
+const ReminderPage = page(() => import('./pages/settings/ReminderPage'), (m) => m.ReminderPage)
 const AboutPage = page(() => import('./pages/settings/AboutPage'), (m) => m.AboutPage)
 const AccountsPage = page(() => import('./pages/settings/AccountsPage'), (m) => m.AccountsPage)
 
@@ -70,6 +73,7 @@ export function App() {
               <Route path="gruppi/:id/pagamento" element={<GroupPaymentPage />} />
               <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
               <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
+              <Route path="gruppi/:id/resoconto" element={<GroupReportPage />} />
               <Route path="consulente" element={<ConsultantPage />} />
               <Route path="obiettivi" element={<GoalsPage />} />
               {/* indirizzi delle versioni precedenti */}
@@ -89,6 +93,8 @@ export function App() {
               <Route path="/impostazioni" element={<SettingsPage />} />
               <Route path="/mese" element={<MonthReviewPage />} />
               <Route path="/mese/:month" element={<MonthReviewPage />} />
+              <Route path="/anno" element={<YearReviewPage />} />
+              <Route path="/anno/:year" element={<YearReviewPage />} />
               <Route path="/debiti" element={<DebtsPage />} />
               <Route path="/debiti/nuovo" element={<DebtEditPage />} />
               <Route path="/debiti/:id" element={<DebtEditPage />} />
@@ -105,6 +111,7 @@ export function App() {
               <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
               <Route path="/impostazioni/backup" element={<BackupPage />} />
               <Route path="/impostazioni/siri" element={<ShortcutPage />} />
+              <Route path="/impostazioni/promemoria" element={<ReminderPage />} />
               <Route path="/impostazioni/info" element={<AboutPage />} />
               <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
               <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />

@@ -447,3 +447,30 @@ Rispondi SOLO con JSON: {"tipo":"uscita"|"entrata","importo":numero in euro,"cat
   if (!parsed || !(Number(parsed.importo) > 0)) return null
   return { ...parsed, importo: Number(parsed.importo) }
 }
+
+// ---------- scontrino letto voce per voce (spese dei gruppi) ----------
+
+export interface ReceiptRead {
+  negozio?: string
+  data?: string
+  /** euro */
+  totale: number
+  voci: { nome: string; prezzo: number }[]
+}
+
+/** legge totale, negozio, giorno e le singole righe di uno scontrino: serve a dividerlo voce per voce */
+export async function readReceipt(ai: AiSettings, image: string): Promise<ReceiptRead | null> {
+  const prompt = `Leggi lo scontrino nella foto. Oggi è ${today()}.
+Rispondi SOLO con JSON: {"negozio":"nome del negozio o del locale","data":"AAAA-MM-GG","totale":numero in euro,"voci":[{"nome":"cosa","prezzo":numero in euro}]}.
+- "voci": una riga per ogni cosa comprata (anche il coperto), con il prezzo della riga: se c'è una quantità, già moltiplicato. Gli sconti sono voci con prezzo negativo.
+- Non sono voci: totale, subtotale, IVA, resto, contanti, carta, punti.
+- Se non riesci a leggere il totale rispondi {"totale":0}.`
+  const reply = await chat(ai, [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }], { json: true, maxTokens: 1800 })
+  const parsed = parseJsonLoose<ReceiptRead>(reply.content)
+  const total = Number(parsed?.totale)
+  if (!parsed || !(total > 0)) return null
+  const voci = (Array.isArray(parsed.voci) ? parsed.voci : [])
+    .map((v) => ({ nome: String(v?.nome ?? '').trim(), prezzo: Number(v?.prezzo) }))
+    .filter((v) => v.nome && Number.isFinite(v.prezzo) && v.prezzo !== 0)
+  return { negozio: parsed.negozio ? String(parsed.negozio) : undefined, data: parsed.data ? String(parsed.data) : undefined, totale: total, voci }
+}

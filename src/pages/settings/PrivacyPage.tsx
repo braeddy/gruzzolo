@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
+import { Bell, Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Screen } from '../../components/Screen'
@@ -57,6 +57,13 @@ export function PrivacyPage() {
           <p className="text-muted">
             Con <strong>«Chiedi a Gemini»</strong> lo stesso riassunto lo copi tu nell’app Gemini: lì segue le regole del tuo account Google, come le altre
             conversazioni con Gemini.
+          </p>
+        </Block>
+
+        <Block icon={Bell} title="Promemoria la sera (solo se lo attivi)">
+          <p>
+            Il server conserva soltanto l’indirizzo a cui mandare la notifica su quel telefono, l’ora scelta e il fuso orario. Il messaggio è sempre lo stesso e
+            non contiene nessun dato dei tuoi conti.
           </p>
         </Block>
 

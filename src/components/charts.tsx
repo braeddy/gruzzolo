@@ -419,3 +419,124 @@ export function EnvelopeBars({ items, dayRatio }: { items: EnvelopeItem[]; dayRa
     </figure>
   )
 }
+
+// ---------- resoconti: rispetto al solito ----------
+
+export interface CompareItem {
+  key: string
+  label: string
+  emoji: string
+  value: number
+  /** quanto di solito (0 = nessun confronto) */
+  usual: number
+  /** davvero diversa dal solito: si colora, le altre restano grigie */
+  highlight: boolean
+}
+
+/** quanto hai speso per voce, con la tacca su quanto spendi di solito: in colore solo le voci davvero cambiate */
+export function CompareBars({ items }: { items: CompareItem[] }) {
+  const max = Math.max(1, ...items.map((i) => Math.max(i.value, i.usual)))
+  return (
+    <ul className="space-y-3">
+      {items.map((it) => {
+        const diff = it.value - it.usual
+        return (
+          <li key={it.key}>
+            <span className="mb-1 flex items-center gap-2 text-base">
+              <span aria-hidden="true">{it.emoji}</span>
+              <span className="min-w-0 flex-1 truncate">{it.label}</span>
+              <span className="font-semibold tabular-nums">{eur(it.value, { round: true })}</span>
+            </span>
+            <span className="relative block h-2.5 rounded-full bg-fill">
+              <span className={`block h-full rounded-full ${it.highlight ? 'bg-out' : 'bg-muted/40'}`} style={{ width: `${Math.max(2, (it.value / max) * 100)}%` }} />
+              {it.usual > 0 && <span aria-hidden="true" className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-ink" style={{ left: `${(it.usual / max) * 100}%` }} />}
+            </span>
+            {it.usual > 0 && (
+              <span className={`mt-0.5 block text-sm ${it.highlight ? 'font-semibold text-out-ink' : 'text-muted'}`}>
+                {it.highlight ? `${diff > 0 ? '+' : '−'}${eur(Math.abs(diff), { round: true })} rispetto al solito (${eur(it.usual, { round: true })})` : `di solito ${eur(it.usual, { round: true })}`}
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// ---------- resoconti: come sono andate le spese nel mese ----------
+
+/** le spese di tutti i giorni che si accumulano nel mese, contro la linea del budget (se c'è) */
+export function PaceLine({ daily, days, budget }: { daily: number[]; days: number; budget: number | null }) {
+  const W = 320
+  const H = 150
+  const pad = { l: 6, r: 6, t: 12, b: 22 }
+  const last = daily.at(-1) ?? 0
+  const max = niceMax(Math.max(last, budget ?? 0) * 1.05)
+  const x = (day: number) => pad.l + ((W - pad.l - pad.r) * day) / days
+  const y = (v: number) => H - pad.b - ((H - pad.t - pad.b) * v) / max
+  const points = [`${x(0)},${y(0)}`, ...daily.map((v, i) => `${x(i + 1)},${y(v)}`)].join(' ')
+  const over = budget !== null && last > budget * (daily.length / days)
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Spese di tutti i giorni accumulate: ${eur(last, { round: true })}${budget !== null ? ` su ${eur(budget, { round: true })} di budget` : ''}`}>
+        <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke={axis} strokeWidth={1} />
+        {budget !== null && <line x1={x(0)} y1={y(0)} x2={x(days)} y2={y(budget)} stroke={axis} strokeWidth={1.5} strokeDasharray="5 4" />}
+        <polyline points={points} fill="none" stroke="var(--color-out)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(daily.length)} cy={y(last)} r={4} fill="var(--color-out)" stroke="var(--color-card)" strokeWidth={2} />
+        {[1, Math.ceil(days / 2), days].map((dd) => (
+          <text key={dd} x={x(dd)} y={H - 6} fontSize={11} textAnchor={dd === 1 ? 'start' : dd === days ? 'end' : 'middle'} fill={label}>
+            {dd}
+          </text>
+        ))}
+      </svg>
+      <figcaption className="mt-1 text-sm text-muted">
+        {budget !== null ? (
+          <>
+            Linea tratteggiata: dove dovresti essere per restare nel budget ({eur(budget, { round: true })} per le spese di tutti i giorni).{' '}
+            {over ? 'Sei andato più veloce del budget.' : 'Sei rimasto sotto.'}
+          </>
+        ) : (
+          'Senza budget non c’è una linea con cui confrontarsi.'
+        )}
+      </figcaption>
+    </figure>
+  )
+}
+
+// ---------- resoconti: necessità, desideri, risparmio ----------
+
+/** una barra sola divisa in necessità, desideri e risparmio, sulle entrate, con i riferimenti 50% e 80% */
+export function SplitBar({ income, needs, wants, saved }: { income: number; needs: number; wants: number; saved: number }) {
+  const base = Math.max(1, income, needs + wants + saved)
+  const parts = [
+    { key: 'Necessità', value: needs, className: 'bg-out', ref: '50%' },
+    { key: 'Desideri', value: wants, className: 'bg-out/55', ref: '30%' },
+    { key: 'Risparmio', value: saved, className: 'bg-saved', ref: '20%' },
+  ]
+  const pc = (v: number) => Math.round((v / base) * 100)
+  return (
+    <div>
+      <div className="relative">
+        <div className="flex h-7 gap-0.5 overflow-hidden rounded-lg bg-fill">
+          {parts.map((p) => p.value > 0 && <span key={p.key} className={p.className} style={{ width: `${(p.value / base) * 100}%` }} />)}
+        </div>
+        {[50, 80].map((v) => (
+          <span key={v} aria-hidden="true" className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-ink" style={{ left: `${v}%` }} />
+        ))}
+      </div>
+      <ul className="mt-2 grid grid-cols-3 gap-2 text-sm">
+        {parts.map((p) => (
+          <li key={p.key}>
+            <span className="flex items-center gap-1.5 font-semibold">
+              <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-sm ${p.className}`} />
+              {p.key}
+            </span>
+            <span className="block tabular-nums">
+              {pc(p.value)}% <span className="text-muted">· consigliato {p.key === 'Necessità' ? 'max' : p.key === 'Desideri' ? 'max' : 'almeno'} {p.ref}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

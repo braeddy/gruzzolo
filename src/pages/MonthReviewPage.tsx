@@ -1,76 +1,37 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { CalendarCheck, Sparkles } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { RichText } from '../components/RichText'
-import { Button, ButtonLink, Card, ErrorMessage, SectionTitle } from '../components/ui'
-import { monthLabel, monthOf, shiftMonth, today } from '../lib/dates'
-import { monthTotals, type Data } from '../lib/finance'
-import { eur, pct } from '../lib/money'
+import { CategoryBars, CompareBars, PaceLine, SplitBar } from '../components/charts'
+import { GoalEditor, NoteEditor, PdfButton, useFriendLines } from '../components/ReportParts'
+import { Button, ButtonLink, Card, ErrorMessage, SectionTitle, Widget } from '../components/ui'
+import { monthLabel, monthOf, shiftMonth, shortDate, today } from '../lib/dates'
 import { nowIso, setSetting } from '../lib/db'
 import { reviewMonth } from '../lib/assistant'
+import { budgetLine, checkLine, compareItems, fixedLine, lastClosedMonth, monthReport, otherLines, r0, rateLine } from '../lib/report'
 import { useData } from '../lib/useData'
-
-const r = (c: number) => eur(c, { round: true })
-
-/** il mese appena finito: quello che si guarda nei primi giorni del mese nuovo */
-export function lastClosedMonth() {
-  return shiftMonth(monthOf(today()), -1)
-}
-
-export interface MonthReview {
-  month: string
-  income: number
-  expense: number
-  saved: number
-  rate: number
-  /** differenza di spesa rispetto al mese prima */
-  diff: number
-  prevExpense: number
-  /** categorie cresciute e calate di più (solo scostamenti veri) */
-  up: { name: string; emoji: string; now: number; before: number }[]
-  down: { name: string; emoji: string; now: number; before: number }[]
-  empty: boolean
-}
-
-/** Tutti i numeri della chiusura: calcolati qui, così la pagina e il riquadro dicono le stesse cose. */
-export function monthReview(d: Data, month: string): MonthReview {
-  const now = monthTotals(d, month)
-  const prev = monthTotals(d, shiftMonth(month, -1))
-  const saved = now.income - now.expense
-  const cats = d.categories
-  const rows = cats
-    .filter((c) => c.group !== 'entrata')
-    .map((c) => ({ name: c.name, emoji: c.emoji, now: now.byCategory.get(c.id) ?? 0, before: prev.byCategory.get(c.id) ?? 0 }))
-    .filter((x) => x.now > 0 || x.before > 0)
-  // conta solo chi cambia di almeno 20 € e del 15%: il resto è rumore
-  const moved = (x: { now: number; before: number }) => Math.abs(x.now - x.before) >= 2000 && (x.before === 0 || Math.abs(x.now - x.before) / x.before >= 0.15)
-  return {
-    month,
-    income: now.income,
-    expense: now.expense,
-    saved,
-    rate: now.income > 0 ? saved / now.income : 0,
-    diff: now.expense - prev.expense,
-    prevExpense: prev.expense,
-    up: rows.filter((x) => x.now > x.before && moved(x)).sort((a, b) => b.now - b.before - (a.now - a.before)).slice(0, 3),
-    down: rows.filter((x) => x.now < x.before && moved(x)).sort((a, b) => a.now - a.before - (b.now - b.before)).slice(0, 3),
-    empty: now.count === 0,
-  }
-}
 
 export function MonthReviewPage() {
   const { month: param } = useParams()
   const data = useData()
+  const friends = useFriendLines()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (!data) return <Splash />
   const month = /^\d{4}-\d{2}$/.test(param ?? '') ? param! : lastClosedMonth()
-  const m = monthReview(data, month)
+  const rep = monthReport(data, month)
   const ai = data.settings.ai
   const saved = data.settings.monthReview
   const comment = saved?.month === month ? saved.text : ''
+  const plan = data.settings.monthPlans?.[month]
+  const nextLabel = monthLabel(shiftMonth(month, 1)).split(' ')[0]
+  const budget = budgetLine(rep)
+  const fixed = fixedLine(rep)
+  const rate = rateLine(rep)
+  const others = otherLines(rep, friends)
+  const year = month.slice(0, 4)
 
   async function askAi() {
     if (!ai) return
@@ -85,7 +46,7 @@ export function MonthReviewPage() {
     }
   }
 
-  if (m.empty)
+  if (rep.empty)
     return (
       <Screen title={`Com’è andato ${monthLabel(month)}`} back="/">
         <Card>
@@ -98,67 +59,100 @@ export function MonthReviewPage() {
     <Screen title={`Com’è andato ${monthLabel(month)}`} back="/">
       <div className="space-y-4">
         <Card>
-          <p className="text-base text-muted">{m.saved >= 0 ? 'Hai risparmiato' : 'Hai speso più di quanto è entrato'}</p>
-          <p className={`text-[2.5rem] leading-tight font-bold tabular-nums ${m.saved >= 0 ? '' : 'text-bad-ink'}`}>{r(Math.abs(m.saved))}</p>
-          {m.income > 0 && (
-            <p className="text-base">
-              {m.saved >= 0 ? (
-                <>
-                  il <strong>{pct(m.rate)}</strong> di quello che è entrato
-                  {m.rate >= 0.2 ? ' — sopra il 20% consigliato' : m.rate > 0 ? ' — il riferimento è il 20%' : ''}
-                </>
-              ) : (
-                'hai usato i risparmi per arrivare a fine mese'
-              )}
-            </p>
-          )}
+          <p className="text-base text-muted">{rep.saved >= 0 ? (rep.current ? 'Finora hai risparmiato' : 'Hai risparmiato') : 'Hai speso più di quanto è entrato'}</p>
+          <p className={`text-[2.5rem] leading-tight font-bold tabular-nums ${rep.saved >= 0 ? '' : 'text-bad-ink'}`}>{r0(Math.abs(rep.saved))}</p>
+          {rate && <p className="text-base">{rate}</p>}
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3">
             <div>
               <p className="text-sm font-semibold text-muted">Entrate</p>
-              <p className="text-lg font-bold tabular-nums">{r(m.income)}</p>
+              <p className="text-lg font-bold tabular-nums">{r0(rep.income)}</p>
             </div>
             <div>
               <p className="text-sm font-semibold text-muted">Uscite</p>
-              <p className="text-lg font-bold tabular-nums">{r(m.expense)}</p>
+              <p className="text-lg font-bold tabular-nums">{r0(rep.expense)}</p>
             </div>
           </div>
-          {m.prevExpense > 0 && (
-            <p className="mt-3 text-base">
-              {m.diff === 0
+          {budget && <p className="mt-3 text-base">{budget}</p>}
+          {rep.prevExpense > 0 && (
+            <p className="mt-1 text-base text-muted">
+              {rep.expense === rep.prevExpense
                 ? 'Hai speso esattamente come il mese prima.'
-                : m.diff > 0
-                  ? `Hai speso ${r(m.diff)} in più del mese prima (${r(m.prevExpense)}).`
-                  : `Hai speso ${r(-m.diff)} in meno del mese prima (${r(m.prevExpense)}). 👏`}
+                : rep.expense > rep.prevExpense
+                  ? `Hai speso ${r0(rep.expense - rep.prevExpense)} in più del mese prima.`
+                  : `Hai speso ${r0(rep.prevExpense - rep.expense)} in meno del mese prima.`}
             </p>
           )}
         </Card>
 
-        {(m.up.length > 0 || m.down.length > 0) && (
-          <Card>
-            <p className="text-base font-semibold">Cosa è cambiato</p>
-            <ul className="mt-2 divide-y divide-line">
-              {[...m.up, ...m.down].map((x) => {
-                const delta = x.now - x.before
-                return (
-                  <li key={x.name} className="flex items-center gap-3 py-2.5">
+        {rep.check && (
+          <div className={`rounded-2xl p-4 text-base ${rep.check.done ? 'bg-good-soft' : 'bg-warn-soft'}`}>
+            <p className="font-semibold">{rep.check.done ? '🎯 Obiettivo raggiunto' : 'Obiettivo mancato'}</p>
+            <p>{checkLine(rep.check).replace(/^Obiettivo (raggiunto|mancato): /, '')}</p>
+          </div>
+        )}
+
+        <PdfButton make={(m) => m.monthPdf(data, rep, plan, comment || null, friends)} />
+
+        <Widget title="Dove sono andati i soldi">
+          {fixed && <p className="mb-3 text-base text-muted">{fixed}</p>}
+          <CategoryBars items={rep.categories.slice(0, 8).map((c) => ({ key: c.id, label: c.name, emoji: c.emoji, value: c.amount }))} total={rep.expense} />
+        </Widget>
+
+        {rep.usualMonths > 0 && (
+          <Widget title="Rispetto al solito">
+            <p className="mb-3 text-sm text-muted">La lineetta nera è quanto spendi di solito. In colore solo le voci davvero cambiate.</p>
+            <CompareBars items={compareItems(rep)} />
+          </Widget>
+        )}
+
+        <Widget title="Come hai speso nel mese">
+          <PaceLine daily={rep.daily} days={rep.days} budget={rep.dailyBudget} />
+        </Widget>
+
+        {rep.income > 0 && (
+          <Widget title="Necessità, desideri, risparmio">
+            <SplitBar {...rep.split} />
+          </Widget>
+        )}
+
+        {rep.top.length > 0 && (
+          <Widget title="Le spese più grandi" flush>
+            <ul className="divide-y divide-line">
+              {rep.top.map((x) => (
+                <li key={x.id}>
+                  <Link to={`/movimento/${x.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
                     <span className="text-2xl" aria-hidden="true">
                       {x.emoji}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-base font-semibold">{x.name}</span>
+                      <span className="block truncate text-base font-semibold">{x.note}</span>
                       <span className="block text-sm text-muted">
-                        {r(x.now)} · prima {r(x.before)}
+                        {shortDate(x.date)}
+                        {x.rare ? ' · spesa straordinaria' : ''}
                       </span>
                     </span>
-                    <span className={`shrink-0 text-base font-bold tabular-nums ${delta > 0 ? 'text-bad-ink' : 'text-good-ink'}`}>
-                      {delta > 0 ? '+' : '−'}
-                      {r(Math.abs(delta))}
-                    </span>
-                  </li>
-                )
-              })}
+                    <span className="shrink-0 text-base font-bold tabular-nums">{r0(x.amount)}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </Card>
+          </Widget>
+        )}
+
+        {others.length > 0 && (
+          <Widget title="Salvadanai, debiti e amici" flush>
+            <ul className="divide-y divide-line">
+              {others.map((o) => (
+                <li key={o.left} className="flex items-start gap-3 px-4 py-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold">{o.left}</span>
+                    {o.sub && <span className="block text-sm text-muted">{o.sub}</span>}
+                  </span>
+                  <span className="shrink-0 text-right text-base font-bold tabular-nums">{o.right}</span>
+                </li>
+              ))}
+            </ul>
+          </Widget>
         )}
 
         <SectionTitle>Il parere del consulente</SectionTitle>
@@ -191,7 +185,19 @@ export function MonthReviewPage() {
           )}
         </Card>
 
-        <ButtonLink to="/movimenti" variant="secondary" className="w-full">
+        <SectionTitle>Obiettivo per {nextLabel}</SectionTitle>
+        <GoalEditor data={data} month={month} suggestion={rep.suggestion} nextLabel={nextLabel} />
+
+        <div className="rounded-2xl bg-card p-4">
+          <NoteEditor data={data} month={month} />
+        </div>
+
+        {(month.endsWith('-12') || (monthOf(today()).endsWith('-01') && year < today().slice(0, 4))) && (
+          <ButtonLink to={`/anno/${year}`} variant="secondary" className="w-full">
+            Il tuo {year} in Gruzzolo
+          </ButtonLink>
+        )}
+        <ButtonLink to={`/movimenti?mese=${month}`} variant="secondary" className="w-full">
           <CalendarCheck className="size-5" aria-hidden="true" />
           Vedi i movimenti
         </ButtonLink>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { briefOf, computeSplit, groupState, guessGroupCategory, inviteLink, reminderText, settle, splitByWeights, splitEqually } from '../groups'
+import { briefOf, computeSplit, formatIban, groupState, guessGroupCategory, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
 import type { GroupExpense, GroupMember, GroupPayment, GroupRecord } from '../db'
 
 // Le spese divise: se qui si sbaglia un centesimo, i conti tra amici non tornano più.
@@ -154,5 +154,30 @@ describe('piccole comodità', () => {
     vi.stubGlobal('location', { origin: 'https://gruzzolo.example' })
     expect(inviteLink('AAAA-BBBB')).toBe('https://gruzzolo.example/gruppi/entra#AAAA-BBBB')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('ricevere i soldi', () => {
+  it('capisce il nome PayPal.me scritto in tanti modi e mette la cifra nel link', () => {
+    for (const v of ['MarioRossi', 'paypal.me/MarioRossi', 'https://www.paypal.me/MarioRossi/10', '  PayPal.Me/MarioRossi  ']) expect(paypalName(v)).toBe('MarioRossi')
+    expect(paypalName('mario rossi')).toBeNull()
+    expect(paypalName('https://esempio.it/x')).toBeNull()
+    expect(paypalLink('MarioRossi', 1250)).toBe('https://paypal.me/MarioRossi/12.50EUR')
+  })
+
+  it('controlla davvero l’IBAN', () => {
+    expect(validIban('IT60 X054 2811 1010 0000 0123 456')).toBe(true)
+    // una cifra sbagliata si scopre
+    expect(validIban('IT60X0542811101000000123457')).toBe(false)
+    expect(validIban('ciao')).toBe(false)
+    expect(formatIban('it60x0542811101000000123456')).toBe('IT60 X054 2811 1010 0000 0123 456')
+  })
+
+  it('il promemoria dice come pagare, se l’hai scritto', () => {
+    const g = { name: 'Casa', emoji: '🏠' }
+    expect(reminderText('Marco', 2500, g)).not.toContain('PayPal')
+    const text = reminderText('Marco', 2500, g, { paypal: 'MarioRossi', iban: 'IT60X0542811101000000123456' })
+    expect(text).toContain('https://paypal.me/MarioRossi/25.00EUR')
+    expect(text).toContain('IT60 X054 2811 1010 0000 0123 456')
   })
 })

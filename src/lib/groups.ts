@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   db,
+  getSettings,
   newId,
   nowIso,
   type GroupCategory,
@@ -12,6 +13,7 @@ import {
   type GroupRecord,
   type GroupRecordRow,
   type GroupRow,
+  type PayInfo,
   type SplitMode,
   type Transaction,
 } from './db'
@@ -508,10 +510,12 @@ export async function createGroup(opts: { name: string; emoji: string; myName: s
   const at = Date.now()
   const me = newId()
   const info: GroupInfo = { type: 'info', name: opts.name, emoji: opts.emoji, createdAt: nowIso(), at, by: me }
+  const pay = (await getSettings()).payment
   const members: GroupMember[] = [opts.myName, ...opts.others].map((name, i) => ({
     type: 'member',
     id: i === 0 ? me : newId(),
     name,
+    ...(i === 0 && pay ? { pay } : {}),
     joinedAt: new Date(at + i).toISOString(),
     at,
     by: me,
@@ -574,8 +578,12 @@ export async function joinGroup(p: GroupPreview, who: { memberId?: string; newNa
   await db.local.put({ key: seqKey(p.id), value: p.last })
   await db.local.put({ key: seenKey(p.id), value: Date.now() })
   await db.groups.put(g)
-  if (who.newName) await saveRecords(p.id, [{ type: 'member', id: memberId, name: who.newName, joinedAt: nowIso() }])
-  else await mirrorGroup(p.id)
+  const pay = (await getSettings()).payment
+  if (who.newName) await saveRecords(p.id, [{ type: 'member', id: memberId, name: who.newName, joinedAt: nowIso(), ...(pay ? { pay } : {}) }])
+  else {
+    await mirrorGroup(p.id)
+    if (pay) await shareMyPayment(pay, p.id)
+  }
   return g
 }
 
@@ -805,6 +813,85 @@ Se hai già Gruzzolo installato sul telefono, aprilo, vai su Gruppi → «Ho un 
 }
 
 /** testo pronto per ricordare a qualcuno che ti deve dei soldi */
-export function reminderText(who: string, amount: number, g: Pick<GroupRow, 'name' | 'emoji'>) {
-  return `Ciao ${who}! Nel gruppo «${g.emoji} ${g.name}» su Gruzzolo mi devi ${euro(amount)}. Quando riesci me li passi? Grazie!`
+export function reminderText(who: string, amount: number, g: Pick<GroupRow, 'name' | 'emoji'>, pay?: PayInfo) {
+  const how = payLines(pay, amount)
+  const text = `Ciao ${who}! Nel gruppo «${g.emoji} ${g.name}» su Gruzzolo mi devi ${euro(amount)}. Quando riesci me li passi? Grazie!`
+  return how.length ? [text, '', ...how].join('\n') : text
+}
+
+// ---------- ricevere i soldi: PayPal.me e IBAN ----------
+
+/** «paypal.me/Mario», «https://www.paypal.me/Mario» o «Mario» → «Mario»; null se non sembra un nome PayPal.me */
+export function paypalName(input: string): string | null {
+  const v = input
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^(www\.)?paypal\.me\//i, '')
+    .replace(/[/?#].*$/, '')
+  return /^[A-Za-z0-9]{1,20}$/.test(v) ? v : null
+}
+
+/** il link PayPal.me con la cifra già scritta */
+export function paypalLink(name: string, cents?: number) {
+  return `https://paypal.me/${name}${cents ? `/${(cents / 100).toFixed(2)}EUR` : ''}`
+}
+
+export const cleanIban = (input: string) => input.replace(/[\s-]+/g, '').toUpperCase()
+
+/** il controllo vero dell'IBAN (resto della divisione per 97): un numero sbagliato si accorge subito */
+export function validIban(input: string) {
+  const v = cleanIban(input)
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)) return false
+  let rest = 0
+  for (const ch of v.slice(4) + v.slice(0, 4)) {
+    const digits = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch
+    for (const d of digits) rest = (rest * 10 + Number(d)) % 97
+  }
+  return rest === 1
+}
+
+export const formatIban = (iban: string) => cleanIban(iban).replace(/(.{4})/g, '$1 ').trim()
+
+/** le righe da aggiungere a un messaggio per dire come pagarti */
+export function payLines(pay: PayInfo | undefined, cents: number) {
+  const out: string[] = []
+  if (pay?.paypal) out.push(`Con PayPal: ${paypalLink(pay.paypal, cents)}`)
+  if (pay?.iban) out.push(`Con un bonifico, IBAN ${formatIban(pay.iban)}`)
+  return out
+}
+
+/** i tuoi dati per ricevere i soldi vanno nella tua scheda di ogni gruppo (o di uno solo): li vede solo chi è nel gruppo */
+export async function shareMyPayment(pay: PayInfo | null, only?: string) {
+  const groups = only ? [await db.groups.get(only)] : await db.groups.toArray()
+  for (const g of groups) {
+    if (!g) continue
+    const rows = await db.groupRecords.where('groupId').equals(g.id).toArray()
+    const mine = rows.map((r) => r.data).find((r): r is GroupMember => r.type === 'member' && r.id === g.memberId)
+    if (!mine || JSON.stringify(mine.pay ?? null) === JSON.stringify(pay)) continue
+    const { pay: _old, ...rest } = mine
+    await saveRecords(g.id, [pay ? { ...rest, pay } : rest])
+  }
+}
+
+// ---------- scontrino diviso voce per voce ----------
+
+export interface ReceiptItem {
+  name: string
+  /** centesimi; gli sconti sono negativi */
+  price: number
+  /** chi l'ha presa (se nessuno, la sua cifra si divide come il resto) */
+  who: string[]
+}
+
+/**
+ * Ognuno paga le voci che ha preso (divise in parti uguali se le hanno prese in più); quello che le voci non spiegano
+ * (sconti, servizio, arrotondamenti dello scontrino) si divide in proporzione. Il totale torna sempre al centesimo.
+ */
+export function splitByItems(total: number, items: ReceiptItem[]): Record<string, number> {
+  const raw: Record<string, number> = {}
+  for (const it of items) {
+    if (it.price <= 0 || !it.who.length) continue
+    for (const [id, v] of Object.entries(splitEqually(it.price, it.who))) raw[id] = (raw[id] ?? 0) + v
+  }
+  return splitByWeights(total, raw)
 }

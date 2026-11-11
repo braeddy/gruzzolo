@@ -5,10 +5,10 @@ import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SwipeRow } from '../../components/SwipeRow'
 import { Avatar, BalanceText, InviteCard, LiveBadge, shareText } from '../../components/groupParts'
-import { Button, ButtonLink, Notice, Segmented } from '../../components/ui'
+import { Button, ButtonLink, buttonClass, Notice, Segmented } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
 import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
-import { groupCategories, leaveGroup, markSeen, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
+import { formatIban, groupCategories, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
 import { eur } from '../../lib/money'
 import { offerUndo } from '../../lib/undo'
 
@@ -128,9 +128,21 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
   const [note, setNote] = useState('')
   const iOwe = t.from === me
   const owesMe = t.to === me
+  const payOf = (id: string) => state.allMembers.find((m) => m.id === id)?.pay
+  // chi deve ricevere i soldi ha scritto come: PayPal con la cifra già pronta, o l'IBAN da copiare
+  const theirs = iOwe ? payOf(t.to) : undefined
+
+  async function copyIban(iban: string) {
+    try {
+      await navigator.clipboard.writeText(iban)
+      setNote(`IBAN copiato: ${formatIban(iban)}`)
+    } catch {
+      setNote(`IBAN: ${formatIban(iban)}`)
+    }
+  }
 
   async function remind() {
-    const how = await shareText(reminderText(state.fullName(t.from), t.amount, { name: state.info.name, emoji: state.info.emoji }))
+    const how = await shareText(reminderText(state.fullName(t.from), t.amount, { name: state.info.name, emoji: state.info.emoji }, payOf(me)))
     if (how === 'copiato') setNote('Messaggio copiato: incollalo dove vuoi.')
     if (how === 'errore') setNote('Non riesco a preparare il messaggio.')
   }
@@ -167,6 +179,16 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
           <Button size="sm" variant="secondary" onClick={remind} className="flex-1">
             <Share2 className="size-4" aria-hidden="true" />
             Ricordaglielo
+          </Button>
+        )}
+        {theirs?.paypal && (
+          <a href={paypalLink(theirs.paypal, t.amount)} target="_blank" rel="noreferrer" className={buttonClass({ variant: 'secondary', size: 'sm' }, 'flex-1')}>
+            PayPal
+          </a>
+        )}
+        {theirs?.iban && (
+          <Button size="sm" variant="secondary" onClick={() => copyIban(theirs.iban!)} className="flex-1">
+            Copia IBAN
           </Button>
         )}
       </div>
@@ -206,9 +228,14 @@ function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer)
         ))}
       </section>
       {state.total > 0 && (
-        <p className="mt-3 px-1 text-base text-muted">
-          In tutto il gruppo ha speso <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>.
-        </p>
+        <>
+          <p className="mt-3 px-1 text-base text-muted">
+            In tutto il gruppo ha speso <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>.
+          </p>
+          <ButtonLink to={`/gruppi/${group.id}/resoconto`} variant="secondary" className="mt-3 w-full">
+            Resoconto del gruppo
+          </ButtonLink>
+        </>
       )}
     </>
   )

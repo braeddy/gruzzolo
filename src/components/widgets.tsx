@@ -26,7 +26,7 @@ import { debtKinds } from '../lib/labels'
 import { insights, type Insight, type Tone as InsightTone } from '../lib/insights'
 import { moneyPlan } from '../lib/advisor'
 import { useGroupList } from '../lib/groups'
-import { lastClosedMonth, monthReview } from '../pages/MonthReviewPage'
+import { lastClosedMonth, monthReview, reviewYear, yearReviewTime } from '../lib/report'
 import { addDays, atMonth, dayLabel, monthLabel, monthOf, monthShort, today } from '../lib/dates'
 import { eur } from '../lib/money'
 
@@ -507,12 +507,31 @@ export function MonthClosedWidget({ data }: { data: Data }) {
   const day = Number(today().slice(8))
   const month = lastClosedMonth()
   const m = monthReview(data, month)
-  if (day > 12 || m.empty) return null
+  const year = yearReviewTime() ? reviewYear() : null
+  const showMonth = day <= 12 && !m.empty
+  if (!showMonth && !year) return null
+  return (
+    <>
+      {year && (
+        <Link to={`/anno/${year}`} className="mb-3 flex min-h-14 break-inside-avoid items-center gap-3 rounded-2xl bg-card px-4 py-3 hover:bg-fill/60 active:bg-fill">
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium">Il tuo {year} in Gruzzolo</span>
+            <span className="block text-sm text-muted">Com’è andato l’anno, con il PDF da tenere</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+        </Link>
+      )}
+      {showMonth && <MonthClosedRow month={month} saved={m.saved} />}
+    </>
+  )
+}
+
+function MonthClosedRow({ month, saved }: { month: string; saved: number }) {
   return (
     <Link to={`/mese/${month}`} className="mb-6 flex min-h-14 break-inside-avoid items-center gap-3 rounded-2xl bg-card px-4 py-3 hover:bg-fill/60 active:bg-fill">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-medium">Com’è andato {monthLabel(month).split(' ')[0]}</span>
-        <span className="block text-sm text-muted">{m.saved >= 0 ? `Hai risparmiato ${r(m.saved)}` : `Hai speso ${r(-m.saved)} più di quanto è entrato`}</span>
+        <span className="block text-sm text-muted">{saved >= 0 ? `Hai risparmiato ${r(saved)}` : `Hai speso ${r(-saved)} più di quanto è entrato`}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
     </Link>

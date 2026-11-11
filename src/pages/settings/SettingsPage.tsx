@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Bot, Info, LayoutDashboard, Lock, Mic, RefreshCw, SaveAll, ShieldCheck, Tags, UserRound, Wallet } from 'lucide-react'
+import { Bell, Bot, Info, LayoutDashboard, Lock, Mic, RefreshCw, SaveAll, ShieldCheck, Tags, UserRound, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { icons } from '../../components/icons'
 import { RowLink, Section, Segmented } from '../../components/ui'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
+import { reminderHour } from '../../lib/push'
 import { savingMethods } from '../../lib/labels'
 import { useSyncState } from '../../lib/sync'
 import { getTextSize, setTextSize, textSizes, type TextSize } from '../../lib/textSize'
@@ -84,6 +85,9 @@ export function SettingsPage() {
         </RowLink>
         <RowLink to="/impostazioni/siri" icon={Mic}>
           Scorciatoia per Siri
+        </RowLink>
+        <RowLink to="/impostazioni/promemoria" icon={Bell} value={reminderHour() === null ? 'No' : `alle ${reminderHour()}:00`}>
+          Promemoria la sera
         </RowLink>
       </Section>
       <Section title="Intelligenza artificiale">

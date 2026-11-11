@@ -249,11 +249,20 @@ export interface GroupInfo extends GroupRecordBase {
   createdAt: string
 }
 
+/** come una persona vuole ricevere i soldi nei gruppi: lo vedono solo le persone dei suoi gruppi */
+export interface PayInfo {
+  /** nome PayPal.me, senza indirizzo */
+  paypal?: string
+  /** IBAN senza spazi */
+  iban?: string
+}
+
 export interface GroupMember extends GroupRecordBase {
   type: 'member'
   id: string
   name: string
   joinedAt: string
+  pay?: PayInfo
   /** tolta dal gruppo: non si può più scegliere, ma il nome resta sulle spese vecchie */
   left?: boolean
 }
@@ -452,6 +461,18 @@ export interface Settings {
   payFirstPct: number
   /** «Chiedi a Gemini» nel Consulente: dove aprire l'app Gemini (il link del Gem «Gruzzolo» o Gemini e basta); null = spento */
   geminiLink: string | null
+  /** i tuoi dati per ricevere i soldi, messi nella tua scheda di ogni gruppo */
+  payment: PayInfo | null
+  /** per ogni mese (AAAA-MM): la tua nota e l'obiettivo che ti sei dato per il mese dopo */
+  monthPlans: Record<string, MonthPlan>
+}
+
+/** l'obiettivo per il mese dopo: un limite su una categoria o una cifra da mettere da parte */
+export type MonthGoal = { kind: 'categoria'; categoryId: string; limit: number } | { kind: 'risparmio'; amount: number }
+
+export interface MonthPlan {
+  note?: string
+  goal?: MonthGoal
 }
 
 /** i riquadri sotto a quello del mese, che in cima c'è sempre */
@@ -487,6 +508,8 @@ export const defaultSettings: Settings = {
   monthlyBudget: null,
   payFirstPct: 20,
   geminiLink: null,
+  payment: null,
+  monthPlans: {},
 }
 
 export async function getSettings(): Promise<Settings> {

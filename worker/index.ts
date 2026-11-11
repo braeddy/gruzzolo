@@ -4,6 +4,9 @@
 //                 Il server non può leggerla: la chiave è nel codice di sincronizzazione, che resta sui dispositivi.
 //  2. /api/group  spese condivise dei gruppi, un record cifrato per ogni spesa/pagamento/persona.
 //                 Anche qui la chiave è nel codice del gruppo, che conoscono solo i membri.
+//  3. /api/push   il promemoria la sera: solo l'indirizzo delle notifiche e l'ora, nessun dato.
+
+import { sendPush } from './push'
 
 interface D1Result<T> {
   results: T[]
@@ -21,6 +24,11 @@ interface D1Database {
 interface Env {
   DB: D1Database
   ASSETS: { fetch(req: Request): Promise<Response> }
+  /** chiave pubblica VAPID (la stessa di src/lib/push.ts) */
+  VAPID_PUBLIC?: string
+  /** chiave privata VAPID in JWK: è un segreto (wrangler secret put VAPID_PRIVATE_JWK) */
+  VAPID_PRIVATE_JWK?: string
+  VAPID_SUBJECT?: string
 }
 
 const MAX_DATA = 1_900_000
@@ -138,6 +146,104 @@ async function group(req: Request, env: Env, id: string, url: URL) {
   return json({ error: 'method' }, 405)
 }
 
+// ---------- 3. /api/push: il promemoria la sera ----------
+// Per ogni telefono solo l'indirizzo delle notifiche, l'ora scelta e il fuso orario. Ogni ora il server guarda a chi
+// tocca e manda lo stesso promemoria a tutti: non sa niente dei conti.
+
+const pushHosts = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w.-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)$/
+const MAX_SUBS = 5000
+
+async function subId(endpoint: string) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint))
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function validTz(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || tz.length > 64) return false
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function push(req: Request, env: Env) {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+  const body = (await req.json().catch(() => null)) as {
+    action?: string
+    endpoint?: string
+    keys?: { p256dh?: string; auth?: string }
+    hour?: number
+    tz?: string
+  } | null
+  if (!body || typeof body.endpoint !== 'string' || body.endpoint.length > 1000) return json({ error: 'body' }, 400)
+  let host = ''
+  try {
+    const u = new URL(body.endpoint)
+    if (u.protocol !== 'https:') throw new Error()
+    host = u.hostname
+  } catch {
+    return json({ error: 'endpoint' }, 400)
+  }
+  if (!pushHosts.test(host)) return json({ error: 'endpoint' }, 400)
+  const id = await subId(body.endpoint)
+  if (body.action === 'unsubscribe') {
+    await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(id).run()
+    return json({ ok: true })
+  }
+  const { p256dh, auth } = body.keys ?? {}
+  const hour = Number(body.hour)
+  if (typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) return json({ error: 'keys' }, 400)
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !validTz(body.tz)) return json({ error: 'hour' }, 400)
+  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs').first<{ n: number }>()
+  const exists = await env.DB.prepare('SELECT id FROM push_subs WHERE id = ?').bind(id).first()
+  if (!exists && (count?.n ?? 0) >= MAX_SUBS) return json({ error: 'full' }, 503)
+  await env.DB.prepare(
+    'INSERT INTO push_subs (id, endpoint, p256dh, auth, hour, tz, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, hour = excluded.hour, tz = excluded.tz',
+  )
+    .bind(id, body.endpoint, p256dh, auth, hour, body.tz, new Date().toISOString())
+    .run()
+  return json({ ok: true })
+}
+
+/** ora e giorno di adesso nel fuso orario di quel telefono */
+function localNow(tz: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  )
+  return { hour: Number(parts.hour), day: `${parts.year}-${parts.month}-${parts.day}` }
+}
+
+const reminder = JSON.stringify({ title: 'Gruzzolo', body: 'Hai segnato le spese di oggi? Tocca qui per aggiungerle.', url: '/nuovo' })
+
+async function sendReminders(env: Env) {
+  if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return
+  const vapid = { publicKey: env.VAPID_PUBLIC, privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK) as JsonWebKey, subject: env.VAPID_SUBJECT ?? 'https://gruzzolo.app' }
+  const { results } = await env.DB.prepare('SELECT id, endpoint, p256dh, auth, hour, tz, last_sent FROM push_subs').all<{
+    id: string
+    endpoint: string
+    p256dh: string
+    auth: string
+    hour: number
+    tz: string
+    last_sent: string | null
+  }>()
+  for (const s of results) {
+    const now = localNow(s.tz)
+    if (now.hour !== s.hour || s.last_sent === now.day) continue
+    try {
+      const status = await sendPush(s, reminder, vapid)
+      if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(s.id).run()
+      else if (status < 300) await env.DB.prepare('UPDATE push_subs SET last_sent = ? WHERE id = ?').bind(now.day, s.id).run()
+    } catch {
+      // un telefono che non risponde non deve fermare gli altri
+    }
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env) {
     const url = new URL(req.url)
@@ -145,10 +251,15 @@ export default {
     try {
       if (path.startsWith('/api/sync/')) return await sync(req, env, path.slice('/api/sync/'.length))
       if (path.startsWith('/api/group/')) return await group(req, env, path.slice('/api/group/'.length), url)
+      if (path === '/api/push') return await push(req, env)
       if (path.startsWith('/api/')) return json({ error: 'not_found' }, 404)
     } catch (e) {
       return json({ error: 'server', message: (e as Error).message }, 500)
     }
     return env.ASSETS.fetch(req)
+  },
+  // ogni ora: i promemoria di chi li ha chiesti a quest'ora
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    ctx.waitUntil(sendReminders(env))
   },
 }
