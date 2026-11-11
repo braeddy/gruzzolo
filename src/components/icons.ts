@@ -19,6 +19,7 @@ import {
   ReceiptText,
   Repeat,
   Scale,
+  ScanText,
   Scissors,
   Settings,
   Sparkles,
@@ -48,6 +49,8 @@ export const icons = {
   entrate: ArrowDownLeft,
   uscite: ArrowUpRight,
   sposta: ArrowLeftRight,
+  // lo scontrino da far leggere all'AI: foto, immagine o PDF
+  scontrino: ScanText,
   // la gestione del mese
   budget: Target,
   fisse: Repeat,

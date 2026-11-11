@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Camera, LoaderCircle, Sparkles, Trash2 } from 'lucide-react'
+import { LoaderCircle, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { Button, ButtonLink, Chip, Disclosure, ErrorMessage, Notice, SaveButton, Segmented, SelectField } from '../components/ui'
@@ -8,7 +8,9 @@ import { TxAdvice } from '../components/TxAdvice'
 import { describeTx } from '../components/TxRow'
 import { groupOfTransaction } from '../lib/groups'
 import { eur } from '../lib/money'
-import { providers, shrinkImage } from '../lib/ai'
+import { providers } from '../lib/ai'
+import { receiptFromFile } from '../lib/receipt'
+import { ReceiptButton } from '../components/ReceiptButton'
 import { findCategory, mainAccount, parseWithAi } from '../lib/assistant'
 import { db, newId, nowIso, type Frequency, type Transaction, type TxKind } from '../lib/db'
 import { addDays, today } from '../lib/dates'
@@ -43,7 +45,6 @@ export function TransactionEditPage() {
   const [message, setMessage] = useState('')
   const [thinking, setThinking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
 
   // modifica: carica il movimento una sola volta
   useEffect(() => {
@@ -191,14 +192,14 @@ export function TransactionEditPage() {
   }
 
   /** frasi più difficili e scontrini: li legge l'AI */
-  async function askAi(image?: string) {
+  async function askAi(file?: File) {
     if (!ai || !data) return
     setMessage('')
     setThinking(true)
     try {
-      const p = await parseWithAi(ai, note, image)
+      const p = await parseWithAi(ai, note, file ? await receiptFromFile(file) : undefined)
       if (!p) {
-        setMessage(image ? 'Non riesco a leggere un importo nella foto: provane una più nitida.' : 'Non ho trovato un importo in questa frase.')
+        setMessage(file ? 'Non riesco a leggere il totale: prova con una foto più nitida, dritta e con tutto lo scontrino.' : 'Non ho trovato un importo in questa frase.')
         return
       }
       const parsedKind = p.tipo === 'entrata' ? 'entrata' : 'uscita'
@@ -313,25 +314,7 @@ export function TransactionEditPage() {
                   <Sparkles className="size-5" aria-hidden="true" />
                 </button>
               )}
-              {!thinking && canPhoto && (
-                <>
-                  <button type="button" onClick={() => fileRef.current?.click()} aria-label="Fotografa lo scontrino" className="grid size-11 shrink-0 place-items-center rounded-full text-ink active:bg-fill">
-                    <Camera className="size-5" aria-hidden="true" />
-                  </button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0]
-                      e.target.value = ''
-                      if (f) askAi(await shrinkImage(f))
-                    }}
-                  />
-                </>
-              )}
+              {!thinking && canPhoto && <ReceiptButton busy={false} onFile={(f) => askAi(f)} className="grid size-11 shrink-0 place-items-center rounded-full text-ink active:bg-fill" />}
             </div>
             {message && <p className="mt-2 px-1 text-sm text-bad-ink">{message}</p>}
           </div>

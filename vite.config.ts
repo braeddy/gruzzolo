@@ -47,6 +47,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,webmanifest}'],
+        // il lettore dei PDF (1,7 MB) si scarica solo quando si sceglie uno scontrino in PDF: senza rete
+        // non servirebbe comunque, perché poi lo legge l'AI
+        globIgnores: ['**/pdf.worker*', '**/pdf-*.js'],
         navigateFallback: '/index.html',
         // le chiamate al server (sincronizzazione e gruppi) non devono mai finire nella cache dell'app
         navigateFallbackDenylist: [/^\/api\//],

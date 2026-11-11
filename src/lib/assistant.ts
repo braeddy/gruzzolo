@@ -9,6 +9,7 @@ import { buildSystem, overviewFacts, routeQuestion, type Fact, type Route, type 
 import { affordForAi, pickTools, runTool, saveDecision, toolLabels } from './aiTools'
 import { estimateTokens, unknownFigures } from './aiVerify'
 import { groupBriefs, type GroupBrief } from './groups'
+import { euroNumber, type ReceiptSource } from './receipt'
 
 export { affordForAi, findCategory, mainAccount, saveDecision } from './aiTools'
 
@@ -430,22 +431,39 @@ export interface ParsedTx {
   nota?: string
 }
 
-export async function parseWithAi(ai: AiSettings, text: string, image?: string): Promise<ParsedTx | null> {
+/** il pezzo del messaggio con lo scontrino: la foto, o il testo di un PDF digitale */
+function withReceipt(prompt: string, source?: ReceiptSource): string | ContentPart[] {
+  if (source?.image) return [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: source.image } }]
+  if (source?.text) return `${prompt}\n\nTESTO DELLO SCONTRINO (da un PDF, riga per riga):\n${source.text}`
+  return prompt
+}
+
+/** come si leggono gli scontrini italiani: le parole che ingannano di più */
+const receiptHints = `- Le cifre sono scritte all'italiana (12,50 = 12.5): nel JSON scrivile come numeri con il punto.
+- Il totale è quello pagato: "TOTALE", "TOTALE COMPLESSIVO", "IMPORTO PAGATO", "TOTALE EURO". Non è il subtotale, non è l'IVA ("DI CUI IVA"), non è il resto né il contante dato.`
+
+export async function parseWithAi(ai: AiSettings, text: string, source?: ReceiptSource): Promise<ParsedTx | null> {
   const d = await loadData()
   const out = d.categories.filter((c) => c.group !== 'entrata' && !c.archived).map((c) => c.name)
   const inc = d.categories.filter((c) => c.group === 'entrata' && !c.archived).map((c) => c.name)
   const accounts = d.accounts.filter((a) => !a.archived && a.kind !== 'gruppo').map((a) => a.name)
-  const instructions = `Estrai UN movimento ${image ? 'dalla foto dello scontrino' : 'dal testo'}. Oggi è ${today()} (${monthLabel(monthOf(today()))}; il mese scorso è ${shiftMonth(monthOf(today()), -1)}).
+  const from = source?.image ? 'dalla foto dello scontrino' : source?.text ? 'dallo scontrino qui sotto' : 'dal testo'
+  const instructions = `Estrai UN movimento ${from}. Oggi è ${today()} (${monthLabel(monthOf(today()))}; il mese scorso è ${shiftMonth(monthOf(today()), -1)}).
 Categorie uscita: ${out.join(', ')}.
 Categorie entrata: ${inc.join(', ')}.
 Conti: ${accounts.join(', ')}.
-Rispondi SOLO con JSON: {"tipo":"uscita"|"entrata","importo":numero in euro,"categoria":"una delle categorie","conto":"uno dei conti o null","data":"AAAA-MM-GG","nota":"descrizione breve con il negozio o la cosa"}. Se non c'è nessun importo rispondi {"importo":0}.`
-  const prompt = `${instructions}\n\nTesto: ${text || '(vedi foto)'}`
-  const content: string | ContentPart[] = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] : prompt
-  const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: 800, think: false })
-  const parsed = parseJsonLoose<ParsedTx>(reply.content)
-  if (!parsed || !(Number(parsed.importo) > 0)) return null
-  return { ...parsed, importo: Number(parsed.importo) }
+${source ? `${receiptHints}\n` : ''}Rispondi SOLO con JSON: {"tipo":"uscita"|"entrata","importo":numero in euro,"categoria":"una delle categorie","conto":"uno dei conti o null","data":"AAAA-MM-GG","nota":"descrizione breve con il negozio o la cosa"}. Se non c'è nessun importo rispondi {"importo":0}.`
+  const content = withReceipt(`${instructions}\n\nTesto: ${text || (source ? '(vedi scontrino)' : '')}`, source)
+  const read = async (think: boolean) => {
+    const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: think ? 2400 : 800, think })
+    const parsed = parseJsonLoose<ParsedTx>(reply.content)
+    const importo = euroNumber(parsed?.importo)
+    return parsed && importo > 0 ? { ...parsed, importo } : null
+  }
+  const first = await read(false)
+  // uno scontrino non letto si riprova una volta con calma (il modello ci ragiona sopra): più lento, ma capita di rado
+  if (first || !source) return first
+  return read(true).catch(() => null)
 }
 
 // ---------- scontrino letto voce per voce (spese dei gruppi) ----------
@@ -458,19 +476,51 @@ export interface ReceiptRead {
   voci: { nome: string; prezzo: number }[]
 }
 
-/** legge totale, negozio, giorno e le singole righe di uno scontrino: serve a dividerlo voce per voce */
-export async function readReceipt(ai: AiSettings, image: string): Promise<ReceiptRead | null> {
-  const prompt = `Leggi lo scontrino nella foto. Oggi è ${today()}.
-Rispondi SOLO con JSON: {"negozio":"nome del negozio o del locale","data":"AAAA-MM-GG","totale":numero in euro,"voci":[{"nome":"cosa","prezzo":numero in euro}]}.
-- "voci": una riga per ogni cosa comprata (anche il coperto), con il prezzo della riga: se c'è una quantità, già moltiplicato. Gli sconti sono voci con prezzo negativo.
-- Non sono voci: totale, subtotale, IVA, resto, contanti, carta, punti.
-- Se non riesci a leggere il totale rispondi {"totale":0}.`
-  const reply = await chat(ai, [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: image } }] }], { json: true, maxTokens: 1800, think: false })
-  const parsed = parseJsonLoose<ReceiptRead>(reply.content)
-  const total = Number(parsed?.totale)
+/** in centesimi, quanto la somma delle voci si allontana dal totale (0 se non ci sono voci) */
+export function receiptGap(r: ReceiptRead) {
+  if (!r.voci.length) return 0
+  const sum = r.voci.reduce((s, v) => s + Math.round(v.prezzo * 100), 0)
+  return sum - Math.round(r.totale * 100)
+}
+
+/** le voci tornano con il totale? Si lascia un margine per gli arrotondamenti */
+export const receiptAddsUp = (r: ReceiptRead) => Math.abs(receiptGap(r)) <= Math.max(10, Math.round(r.totale)) // 10 centesimi o l'1%
+
+/** mette in ordine quello che risponde l'AI: cifre come numeri, righe vuote o a zero tolte */
+export function cleanReceipt(parsed: Partial<Record<keyof ReceiptRead, unknown>> | null): ReceiptRead | null {
+  const total = euroNumber(parsed?.totale)
   if (!parsed || !(total > 0)) return null
-  const voci = (Array.isArray(parsed.voci) ? parsed.voci : [])
-    .map((v) => ({ nome: String(v?.nome ?? '').trim(), prezzo: Number(v?.prezzo) }))
+  const voci = (Array.isArray(parsed.voci) ? (parsed.voci as { nome?: unknown; prezzo?: unknown }[]) : [])
+    .map((v) => ({ nome: String(v?.nome ?? '').trim(), prezzo: euroNumber(v?.prezzo) }))
     .filter((v) => v.nome && Number.isFinite(v.prezzo) && v.prezzo !== 0)
-  return { negozio: parsed.negozio ? String(parsed.negozio) : undefined, data: parsed.data ? String(parsed.data) : undefined, totale: total, voci }
+  const data = typeof parsed.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.data) ? parsed.data : undefined
+  return { negozio: parsed.negozio ? String(parsed.negozio).trim() || undefined : undefined, data, totale: total, voci }
+}
+
+/**
+ * legge totale, negozio, giorno e le singole righe di uno scontrino: serve a dividerlo voce per voce.
+ * Prima una lettura veloce, senza ragionamento. Se il totale manca o le voci non tornano con il totale,
+ * una seconda lettura con calma, che sa cosa non tornava; si tiene la lettura più coerente.
+ */
+export async function readReceipt(ai: AiSettings, source: ReceiptSource): Promise<ReceiptRead | null> {
+  const prompt = `Leggi lo scontrino ${source.image ? 'nella foto' : 'qui sotto'}. Oggi è ${today()}.
+Rispondi SOLO con JSON: {"negozio":"nome del negozio o del locale","data":"AAAA-MM-GG","totale":numero in euro,"voci":[{"nome":"cosa","prezzo":numero in euro}]}.
+${receiptHints}
+- "voci": una riga per ogni cosa comprata (anche il coperto e il servizio), con il prezzo della riga: se c'è una quantità ("2 x 1,50"), il prezzo già moltiplicato. Gli sconti sono voci con prezzo negativo.
+- Non sono voci: totale, subtotale, IVA, resto, contanti, carta, bancomat, punti, codici.
+- La somma delle voci deve fare il totale: se non torna, rileggi le righe.
+- Se non riesci a leggere il totale rispondi {"totale":0}.`
+  const read = async (think: boolean, note = '') => {
+    const reply = await chat(ai, [{ role: 'user', content: withReceipt(prompt + note, source) }], { json: true, maxTokens: think ? 4096 : 1800, think })
+    return cleanReceipt(parseJsonLoose(reply.content))
+  }
+  const first = await read(false)
+  if (first && receiptAddsUp(first)) return first
+  const note = first
+    ? `\n\nUna prima lettura ha trovato totale ${first.totale} e voci che sommano ${(first.voci.reduce((s, v) => s + Math.round(v.prezzo * 100), 0) / 100).toFixed(2)}: non tornano. Rileggi con attenzione ogni riga e il totale.`
+    : ''
+  const second = await read(true, note).catch(() => null)
+  if (!second) return first
+  if (!first || receiptAddsUp(second)) return second
+  return Math.abs(receiptGap(second)) < Math.abs(receiptGap(first)) ? second : first
 }

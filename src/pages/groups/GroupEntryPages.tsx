@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Camera, LoaderCircle } from 'lucide-react'
-import { providers, shrinkImage } from '../../lib/ai'
+import { providers } from '../../lib/ai'
 import { readReceipt } from '../../lib/assistant'
+import { receiptFromFile } from '../../lib/receipt'
+import { ReceiptButton } from '../../components/ReceiptButton'
 import { useData } from '../../lib/useData'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
@@ -51,7 +52,6 @@ export function GroupExpensePage() {
   // foto dello scontrino: la legge l'AI, se la chiave scelta sa guardare le immagini
   const ai = useData()?.settings.ai
   const canPhoto = !!ai && providers[ai.provider].vision
-  const fileRef = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
   // le righe dello scontrino, finché si sta dividendo voce per voce
   const [items, setItems] = useState<ReceiptItem[] | null>(null)
@@ -134,8 +134,8 @@ export function GroupExpensePage() {
     setError('')
     setReading(true)
     try {
-      const p = await readReceipt(ai, await shrinkImage(file))
-      if (!p) return setError('Non riesco a leggere un importo nella foto: provane una più nitida.')
+      const p = await readReceipt(ai, await receiptFromFile(file))
+      if (!p) return setError('Non riesco a leggere il totale: prova con una foto più nitida, dritta e con tutto lo scontrino.')
       setAmount(centsToInput(Math.round(p.totale * 100)))
       if (p.negozio && !title.trim()) writeTitle(p.negozio)
       if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data) && p.data <= today()) setDate(p.data)
@@ -190,31 +190,7 @@ export function GroupExpensePage() {
 
         <div className="flex items-end gap-2">
           <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" className="min-w-0 flex-1" />
-          {canPhoto && (
-            <>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={reading}
-                aria-label={reading ? 'Sto leggendo lo scontrino' : 'Fotografa lo scontrino'}
-                className="grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink active:bg-fill"
-              >
-                {reading ? <LoaderCircle className="size-5 animate-spin text-muted" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  e.target.value = ''
-                  if (f) readPhoto(f)
-                }}
-              />
-            </>
-          )}
+          {canPhoto && <ReceiptButton busy={reading} onFile={readPhoto} className="grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink active:bg-fill" />}
         </div>
 
         <fieldset>
@@ -416,6 +392,9 @@ function ItemSplit({
 }) {
   const shares = splitByItems(total, items)
   const nobody = items.filter((it) => it.price > 0 && !it.who.length).length
+  // le righe lette non fanno il totale: può essere una riga letta male (o il servizio non scritto), meglio dirlo
+  const itemsSum = items.reduce((s, it) => s + it.price, 0)
+  const gap = Math.abs(itemsSum - total) > Math.max(10, Math.round(total / 100))
   const name = (id: string) => (id === me ? 'Tu' : (people.find((m) => m.id === id)?.name ?? 'Qualcuno'))
   const toggle = (i: number, id: string) => onChange(items.map((it, j) => (j === i ? { ...it, who: it.who.includes(id) ? it.who.filter((x) => x !== id) : [...it.who, id] } : it)))
   return (
@@ -427,6 +406,11 @@ function ItemSplit({
         </button>
       </div>
       <p className="px-4 text-sm text-muted">Tocca chi ha preso cosa. Sconti e differenze dello scontrino si dividono in proporzione.</p>
+      {gap && (
+        <p className="mx-4 mt-2 rounded-xl bg-warn-soft px-3 py-2 text-sm">
+          Le voci fanno {eur(itemsSum)}, il totale è {eur(total)}: controlla che la cifra in alto sia giusta.
+        </p>
+      )}
       <ul className="mt-2 divide-y divide-line">
         {items.map((it, i) => (
           <li key={`${it.name}-${i}`} className="px-4 py-3">
