@@ -4,6 +4,7 @@
 //                 Il server non può leggerla: la chiave è nel codice di sincronizzazione, che resta sui dispositivi.
 //  2. /api/group  spese condivise dei gruppi, un record cifrato per ogni spesa/pagamento/persona.
 //                 Anche qui la chiave è nel codice del gruppo, che conoscono solo i membri.
+//     Gli allegati delle spese (/api/group/<id>/file/<file>) sono file cifrati allo stesso modo, in Workers KV.
 //  3. /api/push   il promemoria la sera: solo l'indirizzo delle notifiche e l'ora, nessun dato.
 
 import { sendPush } from './push'
@@ -21,8 +22,15 @@ interface D1Database {
   prepare(sql: string): D1Statement
   batch<T>(statements: D1Statement[]): Promise<D1Result<T>[]>
 }
+interface KVNamespace {
+  get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>
+  put(key: string, value: ArrayBuffer): Promise<void>
+  delete(key: string): Promise<void>
+}
 interface Env {
   DB: D1Database
+  /** gli allegati cifrati delle spese dei gruppi (piano gratuito: 1 GB in tutto, 1.000 scritture al giorno) */
+  FILES: KVNamespace
   ASSETS: { fetch(req: Request): Promise<Response> }
   /** chiave pubblica VAPID (la stessa di src/lib/push.ts) */
   VAPID_PUBLIC?: string
@@ -137,10 +145,60 @@ async function group(req: Request, env: Env, id: string, url: URL) {
 
   if (req.method === 'DELETE') {
     if (!row) return json({ ok: true })
+    // via anche gli allegati: nessuno potrebbe più aprirli
+    const { results: files } = await env.DB.prepare('SELECT id FROM group_files WHERE group_id = ?').bind(id).all<{ id: string }>()
+    for (const f of files) await env.FILES.delete(`${id}/${f.id}`)
     await env.DB.batch([
       env.DB.prepare('DELETE FROM group_records WHERE group_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM group_files WHERE group_id = ?').bind(id),
       env.DB.prepare('DELETE FROM group_vaults WHERE id = ?').bind(id),
     ])
+    return json({ ok: true })
+  }
+  return json({ error: 'method' }, 405)
+}
+
+// ---------- allegati delle spese dei gruppi ----------
+// Il file arriva già cifrato con il codice del gruppo: il server ne conosce solo il peso.
+// Lo spazio gratuito di KV è 1 GB in tutto: ogni gruppo ha la sua parte, e tutti insieme non lo riempiono mai.
+
+const MAX_FILE = 2_100_000
+const MAX_GROUP_FILES = 100_000_000
+const MAX_ALL_FILES = 900_000_000
+
+async function groupFile(req: Request, env: Env, id: string, fileId: string) {
+  const token = req.headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
+  if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'auth' }, 401)
+  const row = await env.DB.prepare('SELECT auth FROM group_vaults WHERE id = ?').bind(id).first<{ auth: string }>()
+  if (!row) return json({ error: 'missing' }, 404)
+  if (row.auth !== (await sha256(token))) return json({ error: 'auth' }, 403)
+  const key = `${id}/${fileId}`
+
+  if (req.method === 'GET') {
+    const data = await env.FILES.get(key, 'arrayBuffer')
+    if (!data) return json({ error: 'missing' }, 404)
+    return new Response(data, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } })
+  }
+
+  if (req.method === 'PUT') {
+    const data = await req.arrayBuffer()
+    if (data.byteLength < 29 || data.byteLength > MAX_FILE) return json({ error: 'too_big' }, 413)
+    const used = await env.DB.batch<{ n: number | null }>([
+      env.DB.prepare('SELECT sum(size) AS n FROM group_files WHERE group_id = ? AND id <> ?').bind(id, fileId),
+      env.DB.prepare('SELECT sum(size) AS n FROM group_files'),
+    ])
+    if ((used[0].results[0]?.n ?? 0) + data.byteLength > MAX_GROUP_FILES) return json({ error: 'group_full' }, 413)
+    if ((used[1].results[0]?.n ?? 0) + data.byteLength > MAX_ALL_FILES) return json({ error: 'full' }, 507)
+    await env.FILES.put(key, data)
+    await env.DB.prepare('INSERT OR REPLACE INTO group_files (group_id, id, size, created_at) VALUES (?, ?, ?, ?)')
+      .bind(id, fileId, data.byteLength, new Date().toISOString())
+      .run()
+    return json({ ok: true })
+  }
+
+  if (req.method === 'DELETE') {
+    await env.FILES.delete(key)
+    await env.DB.prepare('DELETE FROM group_files WHERE group_id = ? AND id = ?').bind(id, fileId).run()
     return json({ ok: true })
   }
   return json({ error: 'method' }, 405)
@@ -250,6 +308,8 @@ export default {
     const path = url.pathname
     try {
       if (path.startsWith('/api/sync/')) return await sync(req, env, path.slice('/api/sync/'.length))
+      const file = /^\/api\/group\/([0-9a-f]{64})\/file\/([\w-]{1,64})$/.exec(path)
+      if (file) return await groupFile(req, env, file[1], file[2])
       if (path.startsWith('/api/group/')) return await group(req, env, path.slice('/api/group/'.length), url)
       if (path === '/api/push') return await push(req, env)
       if (path.startsWith('/api/')) return json({ error: 'not_found' }, 404)

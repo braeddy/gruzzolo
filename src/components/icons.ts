@@ -21,6 +21,7 @@ import {
   Scale,
   ScanText,
   Camera,
+  Paperclip,
   Scissors,
   Settings,
   Sparkles,
@@ -54,6 +55,8 @@ export const icons = {
   scontrino: ScanText,
   // foto profilo e foto del gruppo
   foto: Camera,
+  // allegati delle spese dei gruppi (scontrino, bolletta)
+  allegato: Paperclip,
   // la gestione del mese
   budget: Target,
   fisse: Repeat,

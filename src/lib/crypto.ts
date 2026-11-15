@@ -90,6 +90,25 @@ export function randomBytes(n: number) {
   return crypto.getRandomValues(new Uint8Array(n))
 }
 
+/** un file (allegato) → AES-GCM: vettore iniziale + dati cifrati, senza base64 perché viaggia così com'è */
+export async function encryptBytes(key: CryptoKey, plain: ArrayBuffer) {
+  const iv = randomBytes(12)
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain))
+  const out = new Uint8Array(iv.length + sealed.length)
+  out.set(iv)
+  out.set(sealed, iv.length)
+  return out
+}
+
+export async function decryptBytes(key: CryptoKey, data: ArrayBuffer) {
+  const bytes = new Uint8Array(data)
+  try {
+    return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12))
+  } catch {
+    throw new Error('Non riesco ad aprire l’allegato: forse è stato rovinato.')
+  }
+}
+
 /** oggetto → (gzip) → AES-GCM → base64. Il risultato contiene anche il vettore iniziale */
 export async function encryptJson(key: CryptoKey, value: unknown, zip = true) {
   const plain = enc.encode(JSON.stringify(value))

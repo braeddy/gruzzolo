@@ -20,6 +20,8 @@
     "VAPID_PUBLIC": "BNizi3Jy3e0_54atXSytliOcl-mA3xwimY6Yhx7_ozcJh4UiDWECBO_ioHpl7d4KPk4oOgkwoUXFD0PjtiFXjT8",
     "VAPID_SUBJECT": "https://gruzzolo.tappa.workers.dev"
   },
+  // allegati cifrati delle spese dei gruppi (1 GB gratis): l'id lo dà `npx wrangler kv namespace create FILES`
+  "kv_namespaces": [{ "binding": "FILES", "id": "c13f2243328e4ee8b3fe1e25b8817e1b" }],
   "d1_databases": [
     {
       "binding": "DB",

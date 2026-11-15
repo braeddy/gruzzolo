@@ -17,7 +17,8 @@ const steps: [number, number][] = [
   [112, 0.5],
 ]
 
-async function loadImage(file: File): Promise<HTMLImageElement> {
+/** apre una foto scelta dal telefono o dal computer (la usano anche gli allegati) */
+export async function loadImage(file: File): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file)
   try {
     const img = new Image()

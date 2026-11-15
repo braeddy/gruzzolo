@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { FileEditor } from '../../components/GroupFiles'
+import { deleteAttachment, maxFiles, uploadAttachment } from '../../lib/attachments'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { providers } from '../../lib/ai'
 import { readReceipt } from '../../lib/assistant'
@@ -9,7 +11,7 @@ import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { DateChoice, MemberPicker } from '../../components/groupParts'
 import { Button, Disclosure, ErrorMessage, SaveButton, Segmented, TextField } from '../../components/ui'
-import { newId, type GroupCategory, type GroupMember, type SplitMode } from '../../lib/db'
+import { newId, type GroupCategory, type GroupFile, type GroupMember, type SplitMode } from '../../lib/db'
 import { dayLabel, today } from '../../lib/dates'
 import { computeSplit, groupCategories, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
 import { centsToInput, eur, parseAmount } from '../../lib/money'
@@ -55,6 +57,17 @@ export function GroupExpensePage() {
   const [reading, setReading] = useState(false)
   // le righe dello scontrino, finché si sta dividendo voce per voce
   const [items, setItems] = useState<ReceiptItem[] | null>(null)
+  // allegati: partono appena scelti; se poi non salvi, quelli caricati adesso si cancellano dal server
+  const [files, setFiles] = useState<GroupFile[]>([])
+  const [attaching, setAttaching] = useState(false)
+  const uploaded = useRef(new Set<string>())
+  const saved = useRef(false)
+  useEffect(
+    () => () => {
+      if (!saved.current) for (const f of uploaded.current) deleteAttachment(id, f)
+    },
+    [id],
+  )
 
   useEffect(() => {
     if (!view || loaded) return
@@ -67,6 +80,7 @@ export function GroupExpensePage() {
       setCategory(existing.category)
       setCategoryTouched(true)
       setDate(existing.date)
+      setFiles(existing.files ?? [])
       if (existing.split && existing.split.mode !== 'cifre') {
         setMode(existing.split.mode)
         setCustom(Object.fromEntries(Object.entries(existing.split.values).map(([m, v]) => [m, String(v).replace('.', ',')])))
@@ -141,10 +155,25 @@ export function GroupExpensePage() {
       if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data) && p.data <= today()) setDate(p.data)
       // più righe e più persone: si può dividere voce per voce (all'inizio ogni voce è di tutti)
       if (p.voci.length >= 2 && chosen.length > 1) setItems(p.voci.map((v) => ({ name: v.nome, price: Math.round(v.prezzo * 100), who: [...chosen] })))
+      // lo scontrino letto resta anche come allegato, così gli altri lo vedono (si toglie con la ×)
+      if (files.length < maxFiles) attachRead(file)
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setReading(false)
+    }
+  }
+
+  async function attachRead(file: File) {
+    setAttaching(true)
+    try {
+      const meta = await uploadAttachment(id, file)
+      uploaded.current.add(meta.id)
+      setFiles((now) => [...now, meta])
+    } catch {
+      // l'allegato è un di più: se non parte, la spesa si salva lo stesso e lo si può riallegare a mano
+    } finally {
+      setAttaching(false)
     }
   }
 
@@ -155,7 +184,12 @@ export function GroupExpensePage() {
     if (!title.trim()) return setError('Scrivi per cosa è la spesa, per esempio «Spesa Esselunga».')
     if (!paidBy) return setError('Scegli chi ha pagato.')
     if (problem) return setError(problem)
+    if (attaching) return setError('Aspetta un attimo: sto ancora allegando il file.')
     setBusy(true)
+    saved.current = true
+    // gli allegati tolti da questa spesa si cancellano anche dal server
+    for (const f of editing?.files ?? []) if (!files.some((x) => x.id === f.id)) deleteAttachment(id, f.id)
+    for (const f of uploaded.current) if (!files.some((x) => x.id === f)) deleteAttachment(id, f)
     await saveRecords(id, [
       {
         type: 'expense',
@@ -167,6 +201,7 @@ export function GroupExpensePage() {
         split: mode === 'percentuali' || mode === 'quote' ? { mode, values: typed } : undefined,
         date,
         category,
+        files: files.length ? files : undefined,
       },
     ])
     // arrivando da «Aggiungi» si finisce nel gruppo: tornare indietro riaprirebbe un modulo vuoto
@@ -177,6 +212,8 @@ export function GroupExpensePage() {
   async function remove() {
     if (!editing || !confirm('Eliminare questa spesa per tutto il gruppo?')) return
     await saveRecords(id, [{ ...editing, deleted: true }])
+    for (const f of [...(editing.files ?? []), ...files]) deleteAttachment(id, f.id)
+    saved.current = true
     navigate(-1)
   }
 
@@ -192,6 +229,8 @@ export function GroupExpensePage() {
           <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" className="min-w-0 flex-1" />
           {canPhoto && <ReceiptButton busy={reading} onFile={readPhoto} className="grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink active:bg-fill" />}
         </div>
+
+        <FileEditor groupId={id} files={files} onChange={setFiles} onUpload={(f) => uploaded.current.add(f.id)} busyExternal={attaching} />
 
         <fieldset>
           <legend className="mb-2 text-base font-semibold">Chi ha pagato?</legend>

@@ -286,7 +286,25 @@ export interface GroupExpense extends GroupRecordBase {
   split?: { mode: SplitMode; values: Record<string, number> }
   date: string
   category: GroupCategory
+  /** allegati che giustificano la spesa (foto dello scontrino, bolletta): il file cifrato sta sul server, vedi attachments.ts */
+  files?: GroupFile[]
   deleted?: boolean
+}
+
+/** un allegato di una spesa del gruppo: qui solo come si chiama e cosa è, il contenuto si scarica a richiesta */
+export interface GroupFile {
+  id: string
+  name: string
+  type: 'image/jpeg' | 'application/pdf'
+  /** byte, prima della cifratura */
+  size: number
+}
+
+/** un allegato già scaricato o caricato da questo dispositivo: non si sincronizza, si riscarica se manca */
+export interface GroupFileRow {
+  groupId: string
+  id: string
+  blob: Blob
 }
 
 /** soldi dati da una persona all'altra per pareggiare i conti */
@@ -347,6 +365,7 @@ class GruzzoloDB extends Dexie {
   local!: EntityTable<LocalRow, 'key'>
   groups!: EntityTable<GroupRow, 'id'>
   groupRecords!: Table<GroupRecordRow, [string, string]>
+  groupFiles!: Table<GroupFileRow, [string, string]>
 
   constructor() {
     super('gruzzolo')
@@ -375,6 +394,9 @@ class GruzzoloDB extends Dexie {
     this.version(4).stores({
       debts: 'id, kind',
       transactions: 'id, date, kind, accountId, toAccountId, holdingId, categoryId, recurringId, debtId',
+    })
+    this.version(5).stores({
+      groupFiles: '[groupId+id], groupId',
     })
   }
 }

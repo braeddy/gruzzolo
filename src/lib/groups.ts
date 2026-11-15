@@ -298,7 +298,8 @@ class GroupError extends Error {
 }
 
 const keyCache = new Map<string, Promise<Keys>>()
-function groupKeys(code: string) {
+/** id sul server, chiave per entrare e chiave per cifrare, ricavati dal codice del gruppo (anche per gli allegati) */
+export function groupKeys(code: string) {
   let k = keyCache.get(code)
   if (!k) {
     k = deriveKeys(code, salt)
@@ -739,6 +740,7 @@ async function cleanupOrphans() {
   if (orphanAcc.length) await db.accounts.bulkDelete(orphanAcc.map((a) => a.id))
   const ids = new Set(groups.map((g) => g.id))
   await db.groupRecords.filter((r) => !ids.has(r.groupId)).delete()
+  await db.groupFiles.filter((r) => !ids.has(r.groupId)).delete()
 }
 
 // ---------- per il consulente ----------

@@ -12,6 +12,10 @@ import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
 import { formatIban, groupCategories, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
 import { eur } from '../../lib/money'
 import { safePhoto } from '../../lib/photo'
+import { FileList } from '../../components/GroupFiles'
+import { icons } from '../../components/icons'
+
+const Clip = icons.allegato
 import { offerUndo } from '../../lib/undo'
 
 type Entry = { kind: 'spesa'; item: GroupExpense } | { kind: 'pagamento'; item: GroupPayment }
@@ -401,6 +405,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
           </span>
           <span className="block text-sm text-muted">
             {shortDate(x.date)} · {paidByMe ? 'hai pagato tu' : `ha pagato ${state.name(x.paidBy)}`}
+            {!!x.files?.length && <Clip className="ml-1.5 inline size-3.5 align-[-2px]" aria-label={x.files.length === 1 ? 'con un allegato' : `con ${x.files.length} allegati`} />}
           </span>
         </span>
         <span className="shrink-0 text-right">
@@ -416,6 +421,11 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
       </button>
       {open && (
         <div className="px-4 pb-3 pl-14">
+          {!!x.files?.length && (
+            <div className="mb-3">
+              <FileList groupId={id} files={x.files} />
+            </div>
+          )}
           <ul className="space-y-1 text-base">
             {shares.map(([who, v]) => (
               <li key={who} className="flex items-baseline justify-between gap-2">
