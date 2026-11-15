@@ -18,7 +18,7 @@ export function GroupsPage() {
   if (!list) return <Splash />
   return (
     <Screen
-      title="Gruppi"
+      title={<span className="font-poster">Gruppi</span>}
       right={
         list.length > 0 ? (
           <HeaderLink to="/gruppi/nuovo" label="Nuovo gruppo">
@@ -64,19 +64,19 @@ function Totals({ list }: { list: GroupView[] }) {
   const owed = loaded.reduce((s, v) => s + Math.max(0, v.state.myBalance), 0)
   const owe = loaded.reduce((s, v) => s + Math.max(0, -v.state.myBalance), 0)
   return (
-    <section className="rounded-2xl bg-hero p-4 text-white">
-      <p className="text-base text-white/70">{list.length === 1 ? 'Nel tuo gruppo' : `In tutti i tuoi ${list.length} gruppi`}</p>
+    <section className="rounded-3xl bg-poster p-5 font-poster text-white">
+      <p className="text-base text-white/75">{list.length === 1 ? 'Nel tuo gruppo' : `In tutti i tuoi ${list.length} gruppi`}</p>
       {owed === 0 && owe === 0 ? (
-        <p className="mt-1 text-2xl font-bold">Sei in pari con tutti</p>
+        <p className="mt-1 text-[2.25rem] leading-tight font-extrabold tracking-tight">Sei in pari con tutti</p>
       ) : (
         <div className="mt-2 grid grid-cols-2 gap-3">
           <div>
-            <p className="text-sm text-white/70">Ti devono</p>
-            <p className={`text-[1.75rem] leading-tight font-extrabold tabular-nums ${owed ? 'text-hero-saved' : 'text-white/45'}`}>{eur(owed, { round: owed >= 10000 || !owed })}</p>
+            <p className="text-base text-white/75">Ti devono</p>
+            <p className={`text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums ${owed ? 'text-hero-saved' : 'text-white/45'}`}>{eur(owed, { round: owed >= 10000 || !owed })}</p>
           </div>
           <div>
-            <p className="text-sm text-white/70">Devi</p>
-            <p className={`text-[1.75rem] leading-tight font-extrabold tabular-nums ${owe ? 'text-hero-out' : 'text-white/45'}`}>{eur(owe, { round: owe >= 10000 || !owe })}</p>
+            <p className="text-base text-white/75">Devi</p>
+            <p className={`text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums ${owe ? 'text-hero-out' : 'text-white/45'}`}>{eur(owe, { round: owe >= 10000 || !owe })}</p>
           </div>
         </div>
       )}
@@ -89,14 +89,14 @@ function GroupCard({ view }: { view: GroupView }) {
   const { group, state, unread, loaded } = view
   const lastDate = state.expenses.reduce((d, x) => (x.date > d ? x.date : d), '')
   return (
-    <Link to={`/gruppi/${group.id}`} className="block rounded-2xl bg-card p-4 hover:bg-fill/60 active:bg-fill">
+    <Link to={`/gruppi/${group.id}`} className="block rounded-3xl bg-card p-4 font-poster hover:bg-fill/60 active:bg-fill">
       <span className="flex items-center gap-3">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-friends-soft text-[2rem] leading-none" aria-hidden="true">
           {loaded ? state.info.emoji : group.emoji}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate text-lg font-bold">{loaded ? state.info.name : group.name}</span>
+            <span className="truncate text-[1.375rem] leading-tight font-extrabold tracking-tight">{loaded ? state.info.name : group.name}</span>
             {unread > 0 && (
               <span className="shrink-0 rounded-full bg-friends px-2 text-sm font-semibold text-white" aria-label={`${unread} novità`}>
                 {unread}
@@ -105,7 +105,7 @@ function GroupCard({ view }: { view: GroupView }) {
           </span>
           {loaded ? (
             <span className="mt-1 flex items-center gap-2">
-              <AvatarStack members={state.members} me={group.memberId} />
+              <AvatarStack members={state.members} me={group.memberId} tone={state.tone} />
               <span className="truncate text-sm text-muted">
                 {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
               </span>
@@ -120,7 +120,7 @@ function GroupCard({ view }: { view: GroupView }) {
           <span className="min-w-0 text-sm text-muted">
             {state.total > 0 ? (
               <>
-                Spesi <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>
+                Spesi <strong className="font-bold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>
                 {lastDate && <> · ultima spesa {shortDate(lastDate)}</>}
               </>
             ) : (

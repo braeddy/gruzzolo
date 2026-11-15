@@ -4,7 +4,7 @@ import { ArrowRight, ChevronRight, Pencil, Plus, Settings, Share2 } from 'lucide
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SwipeRow } from '../../components/SwipeRow'
-import { Avatar, AvatarStack, BalanceBars, InviteCard, LiveBadge, shareText } from '../../components/groupParts'
+import { Avatar, AvatarStack, BalanceBars, InviteCard, LiveBadge, shareText, toneBg } from '../../components/groupParts'
 import { groupReport } from '../../lib/report'
 import { Button, ButtonLink, buttonClass, Notice, Segmented } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
@@ -50,7 +50,7 @@ export function GroupPage() {
 
   return (
     <Screen
-      title={`${state.info.emoji} ${state.info.name}`}
+      title={<span className="font-poster font-bold">{`${state.info.emoji} ${state.info.name}`}</span>}
       back="/gruppi"
       right={
         <Link to={`/gruppi/${id}/impostazioni`} aria-label="Persone e impostazioni del gruppo" title="Persone e impostazioni" className="grid size-11 place-items-center rounded-full hover:bg-ink/5">
@@ -120,28 +120,53 @@ export function GroupPage() {
   )
 }
 
-/** il riquadro scuro in cima al gruppo: chi c'è, il tuo saldo in grande, quanto ha speso il gruppo e la tua parte */
+/**
+ * il riquadro viola in cima al gruppo, stile poster: il tuo saldo enorme, le facce di tutti, poi chi ha pagato quanto
+ * (una striscia, un colore per persona) e quanto ha speso il gruppo
+ */
 function GroupHero({ view }: { view: GroupView }) {
   const { group, state } = view
+  const me = group.memberId
   const b = state.myBalance
+  const payers = state.stats.filter((m) => m.paid > 0).sort((x, y) => y.paid - x.paid)
+  const paidTotal = Math.max(1, payers.reduce((s, m) => s + m.paid, 0))
   return (
-    <section className="rounded-2xl bg-hero p-4 text-white">
+    <section className="rounded-3xl bg-poster p-5 font-poster text-white">
       <div className="flex items-center justify-between gap-3">
-        <AvatarStack members={state.members} me={group.memberId} max={6} ring="ring-2 ring-hero" />
-        <span className="text-sm text-white/70">
+        <AvatarStack members={state.members} me={me} tone={state.tone} max={6} ring="ring-2 ring-poster" />
+        <span className="text-base text-white/75">
           {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
         </span>
       </div>
-      <p className="mt-3 text-base text-white/70">{b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari'}</p>
-      {b !== 0 && <p className={`text-[2.75rem] leading-tight font-extrabold tracking-tight tabular-nums ${b > 0 ? 'text-hero-saved' : 'text-hero-out'}`}>{eur(Math.abs(b))}</p>}
-      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
+      <p className="mt-4 text-lg text-white/75">{b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari'}</p>
+      {b !== 0 && <p className={`text-[3.75rem] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums ${b > 0 ? 'text-hero-saved' : 'text-hero-out'}`}>{eur(Math.abs(b))}</p>}
+      {payers.length > 1 && (
+        <div className="mt-5">
+          <p className="text-sm text-white/75">Chi ha pagato quanto</p>
+          <div className="mt-1.5 flex h-3.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+            {payers.map((m) => (
+              <span key={m.id} className={`h-full ${toneBg[state.tone(m.id)]}`} style={{ width: `${(m.paid / paidTotal) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
+            {payers.map((m) => (
+              <li key={m.id} className="flex items-center gap-1.5 text-base">
+                <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} size="xs" />
+                <span className="text-white/85">{m.id === me ? 'Tu' : m.name}</span>
+                <span className="font-bold tabular-nums">{eur(m.paid, { round: true })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
         <div>
-          <p className="text-sm text-white/70">Spese del gruppo</p>
-          <p className="text-lg font-bold tabular-nums">{eur(state.total, { round: true })}</p>
+          <p className="text-sm text-white/75">Spese del gruppo</p>
+          <p className="text-[1.625rem] leading-tight font-extrabold tracking-tight tabular-nums">{eur(state.total, { round: true })}</p>
         </div>
         <div>
-          <p className="text-sm text-white/70">La tua parte</p>
-          <p className="text-lg font-bold tabular-nums">{eur(state.myShare, { round: true })}</p>
+          <p className="text-sm text-white/75">La tua parte</p>
+          <p className="text-[1.625rem] leading-tight font-extrabold tracking-tight tabular-nums">{eur(state.myShare, { round: true })}</p>
         </div>
       </div>
     </section>
@@ -159,7 +184,7 @@ function SpendingStrip({ state, me }: { state: GroupState; me: string }) {
   const total = Math.max(1, parts.reduce((s, p) => s + p.amount, 0))
   return (
     <section className="mt-4 rounded-2xl bg-card p-4">
-      <h2 className="text-base font-semibold">In cosa avete speso</h2>
+      <h2 className="font-poster text-lg font-extrabold tracking-tight">In cosa avete speso</h2>
       <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
         {parts.map((p, i) => (
           <span key={p.key} className="h-full bg-friends first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.amount / total) * 100}%`, opacity: shades[i] }} />
@@ -208,8 +233,8 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
   return (
     <div className="py-3 last:pb-0">
       <Link to={`/gruppi/${group.id}/pagamento?${new URLSearchParams({ da: t.from, a: t.to, importo: String(t.amount) })}`} className="flex min-h-11 items-center gap-3">
-        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} size="sm" />
-        <span className="min-w-0 flex-1 text-base">
+        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} tone={state.tone(iOwe ? t.to : t.from)} />
+        <span className="min-w-0 flex-1 font-poster text-lg">
           {short ? (
             <>
               {iOwe ? 'a ' : 'da '}
@@ -270,7 +295,7 @@ function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer)
         </section>
       )}
       <section className="mt-4 overflow-hidden rounded-2xl bg-card">
-        <BalanceBars stats={state.stats} me={me} />
+        <BalanceBars stats={state.stats} me={me} tone={state.tone} />
       </section>
       {state.total > 0 && (
         <>
@@ -308,9 +333,9 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
       <SpendingStrip state={state} me={me} />
       {months.map((m) => (
         <section key={m.month} className="mt-4">
-          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1 text-[0.9375rem] font-medium text-muted">
-            <span className="capitalize">{monthLabel(m.month)}</span>
-            {m.total > 0 && <span className="tabular-nums">{eur(m.total, { round: true })}</span>}
+          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1.5 font-poster">
+            <span className="text-[1.375rem] leading-tight font-extrabold tracking-tight capitalize">{monthLabel(m.month)}</span>
+            {m.total > 0 && <span className="text-base font-bold text-muted tabular-nums">{eur(m.total, { round: true })}</span>}
           </h2>
           <div className="overflow-hidden rounded-2xl bg-card">
             {m.items.map((e) => {
@@ -320,14 +345,12 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                 return (
                   <SwipeRow key={p.id} label={`pagamento di ${state.name(p.from)}`} onDelete={() => removeGroupEntry(id, p)}>
                     <Link to={`/gruppi/${id}/pagamento/${p.id}`} draggable={false} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-fill/50">
-                      {/* chi ha dato i soldi e, nell'angolo, chi li ha ricevuti */}
+                      {/* la faccia di chi ha dato i soldi e, nell'angolo, la stretta di mano */}
                       <span className="relative shrink-0" aria-hidden="true">
-                        <span className="grid size-11 place-items-center rounded-xl bg-fill text-[1.375rem] leading-none">🤝</span>
-                        <span className="absolute -right-1.5 -bottom-1.5">
-                          <Avatar name={state.fullName(p.from)} me={p.from === me} size="xs" ring="ring-2 ring-card" />
-                        </span>
+                        <Avatar name={state.fullName(p.from)} me={p.from === me} tone={state.tone(p.from)} size="lg" />
+                        <span className="absolute -right-1.5 -bottom-1 text-base leading-none">🤝</span>
                       </span>
-                      <span className="min-w-0 flex-1 text-base font-medium">
+                      <span className="min-w-0 flex-1 font-poster text-lg font-semibold">
                         <span className="flex flex-wrap items-center gap-1">
                           {fresh && <New />}
                           {state.name(p.from)}
@@ -336,7 +359,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                         </span>
                         <span className="block text-sm font-normal text-muted">{shortDate(p.date)} · soldi restituiti</span>
                       </span>
-                      <span className="text-base font-semibold text-muted tabular-nums">{eur(p.amount)}</span>
+                      <span className="font-poster text-lg font-bold text-muted tabular-nums">{eur(p.amount)}</span>
                     </Link>
                   </SwipeRow>
                 )
@@ -359,15 +382,13 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
   return (
     <SwipeRow label={x.title} onDelete={() => removeGroupEntry(id, x)}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fill/50">
-        {/* il tipo di spesa e, nell'angolo, la faccia di chi ha pagato */}
+        {/* la faccia di chi ha pagato, nel suo colore, e nell'angolo il tipo di spesa */}
         <span className="relative shrink-0" aria-hidden="true">
-          <span className="grid size-11 place-items-center rounded-xl bg-fill text-[1.375rem] leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
-          <span className="absolute -right-1.5 -bottom-1.5">
-            <Avatar name={state.fullName(x.paidBy)} me={paidByMe} size="xs" ring="ring-2 ring-card" />
-          </span>
+          <Avatar name={state.fullName(x.paidBy)} me={paidByMe} tone={state.tone(x.paidBy)} size="lg" />
+          <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-medium">
+          <span className="block font-poster text-lg leading-snug font-semibold">
             {fresh && <New />}
             {x.title}
           </span>
@@ -376,7 +397,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className="block text-base font-semibold tabular-nums">{eur(x.amount)}</span>
+          <span className="block font-poster text-xl leading-tight font-extrabold tracking-tight tabular-nums">{eur(x.amount)}</span>
           <span className={`block text-sm tabular-nums ${lent > 0 ? 'text-saved-ink' : 'text-muted'}`}>{lent > 0 ? `+${eur(lent)}` : share ? `tua parte ${eur(share)}` : 'non ti tocca'}</span>
           {/* la barretta: quanta parte della spesa è tua */}
           {share > 0 && share < x.amount && (

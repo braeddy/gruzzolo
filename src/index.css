@@ -72,6 +72,34 @@
   --color-s1: #2a78d6;
   --color-s2: #eb6834;
   --color-s3: #1baf7a;
+
+  /* Gruppi, stile «poster»: un carattere tutto loro (solo lì), un riquadro viola scuro in cima
+     e un colore per persona, uguale su tutti i telefoni (l'ordine è quello in cui le persone sono entrate).
+     I sei colori passano il controllo per il daltonismo (validate_palette.js) e stanno sempre con l'iniziale. */
+  --font-poster: "Bricolage Grotesque", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-poster: #241d52;
+  --color-p1: #6250d6;
+  --color-p1-on: #ffffff;
+  --color-p2: #e87ba4;
+  --color-p2-on: #14201b;
+  --color-p3: #eda100;
+  --color-p3-on: #14201b;
+  --color-p4: #2a78d6;
+  --color-p4-on: #ffffff;
+  --color-p5: #1baf7a;
+  --color-p5-on: #14201b;
+  --color-p6: #eb6834;
+  --color-p6-on: #14201b;
+}
+
+/* il carattere dei gruppi è dentro l'app (niente internet): solo l'alfabeto latino, con l'asse
+   «dimensione ottica» che fa i numeri grandi più stretti e i testi piccoli più leggibili */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2-variations');
 }
 
 /* Tema scuro: stessi nomi di colore, valori diversi. Lo imposta src/lib/theme.ts
@@ -126,6 +154,20 @@
   --color-s1: #3987e5;
   --color-s2: #d95926;
   --color-s3: #199e70;
+
+  --color-poster: #221b47;
+  --color-p1: #9085e9;
+  --color-p1-on: #0e1210;
+  --color-p2: #d55181;
+  --color-p2-on: #0e1210;
+  --color-p3: #c98500;
+  --color-p3-on: #0e1210;
+  --color-p4: #3987e5;
+  --color-p4-on: #0e1210;
+  --color-p5: #199e70;
+  --color-p5-on: #0e1210;
+  --color-p6: #d95926;
+  --color-p6-on: #0e1210;
   color-scheme: dark;
 }
 

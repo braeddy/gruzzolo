@@ -107,7 +107,7 @@ export function GroupSettingsPage() {
                 </div>
               ) : (
                 <div key={m.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
-                  <Avatar name={m.name} me={m.id === me} size="sm" />
+                  <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-base font-semibold">
                     {m.name}
                     {m.id === me && <span className="font-normal text-muted"> (tu)</span>}

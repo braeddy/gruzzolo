@@ -102,6 +102,8 @@ export interface GroupState {
   name: (id: string) => string
   /** il nome vero, anche per te (name scrive "Tu") */
   fullName: (id: string) => string
+  /** il colore della persona (0-5): segue l'ordine in cui si è entrati, quindi è lo stesso su tutti i telefoni */
+  tone: (id: string) => number
   expenses: GroupExpense[]
   payments: GroupPayment[]
   balances: Map<string, number>
@@ -159,6 +161,7 @@ export function groupState(records: GroupRecord[], me: string): GroupState {
     allMembers: members,
     name: (id) => (id === me ? 'Tu' : fullName(id)),
     fullName,
+    tone: (id) => Math.max(0, members.findIndex((m) => m.id === id)) % 6,
     expenses,
     payments,
     balances,

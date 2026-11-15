@@ -88,6 +88,13 @@ describe('chi deve a chi', () => {
     ])
   })
 
+  it('ogni persona ha lo stesso colore su tutti i telefoni, qualunque sia il tuo', () => {
+    const da = groupState(records, 'a')
+    const dc = groupState([...records].reverse(), 'c')
+    for (const id of ['a', 'b', 'c']) expect(dc.tone(id)).toBe(da.tone(id))
+    expect(new Set(['a', 'b', 'c'].map(da.tone)).size).toBe(3)
+  })
+
   it('persona per persona: quanto ha pagato, quanto le toccava', () => {
     const s = groupState(records, 'a')
     expect(s.stats.find((m) => m.id === 'b')).toEqual({ id: 'b', name: 'Bruno', paid: 3000, share: 4000, balance: -1000 })

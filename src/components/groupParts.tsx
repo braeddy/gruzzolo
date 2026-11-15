@@ -33,29 +33,34 @@ export function BalanceInline({ balance }: { balance: number }) {
   )
 }
 
-/** l'iniziale di una persona in un cerchietto: si riconosce a colpo d'occhio chi è chi */
-export function Avatar({ name, me, size = 'md', ring = '' }: { name: string; me?: boolean; size?: 'xs' | 'sm' | 'md'; ring?: string }) {
-  const box = size === 'xs' ? 'size-5 text-[0.6875rem]' : size === 'sm' ? 'size-7 text-sm' : 'size-10 text-base'
+/** i colori delle persone (index.css, p1…p6): scritti per intero perché Tailwind li trovi */
+const tones = ['bg-p1 text-p1-on', 'bg-p2 text-p2-on', 'bg-p3 text-p3-on', 'bg-p4 text-p4-on', 'bg-p5 text-p5-on', 'bg-p6 text-p6-on']
+export const toneBg = ['bg-p1', 'bg-p2', 'bg-p3', 'bg-p4', 'bg-p5', 'bg-p6']
+
+/** l'iniziale di una persona in un cerchietto del suo colore: si riconosce a colpo d'occhio chi è chi */
+export function Avatar({ name, me, tone, size = 'md', ring = '' }: { name: string; me?: boolean; tone?: number; size?: 'xs' | 'sm' | 'md' | 'lg'; ring?: string }) {
+  const box = size === 'xs' ? 'size-5 text-[0.6875rem]' : size === 'sm' ? 'size-7 text-sm' : size === 'lg' ? 'size-11 text-lg' : 'size-10 text-base'
+  const color = tone !== undefined ? tones[tone % tones.length] : me ? 'bg-friends text-white' : 'bg-friends-soft text-friends-ink'
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full font-bold uppercase ${box} ${me ? 'bg-friends text-white' : 'bg-friends-soft text-friends-ink'} ${ring}`} aria-hidden="true">
+    <span className={`grid shrink-0 place-items-center rounded-full font-poster font-extrabold uppercase ${box} ${color} ${ring}`} aria-hidden="true">
       {name.trim().charAt(0) || '?'}
     </span>
   )
 }
 
 /** le facce del gruppo una sopra l'altra, come nelle chat di gruppo; oltre `max` un «+N» */
-export function AvatarStack({ members, me, max = 4, ring = 'ring-2 ring-card' }: { members: { id: string; name: string }[]; me: string; max?: number; ring?: string }) {
+export function AvatarStack({ members, me, tone, max = 4, ring = 'ring-2 ring-card' }: { members: { id: string; name: string }[]; me: string; tone?: (id: string) => number; max?: number; ring?: string }) {
   const shown = members.slice(0, max)
   const more = members.length - shown.length
   return (
     <span className="flex items-center" aria-label={`${members.length} ${members.length === 1 ? 'persona' : 'persone'}`}>
       {shown.map((m, i) => (
         <span key={m.id} className={i ? "-ml-1.5" : ""}>
-          <Avatar name={m.name} me={m.id === me} size="sm" ring={ring} />
+          <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} size="sm" ring={ring} />
         </span>
       ))}
       {more > 0 && (
-        <span className={`-ml-1.5 grid size-7 place-items-center rounded-full bg-fill text-sm font-semibold text-muted ${ring}`} aria-hidden="true">
+        <span className={`-ml-1.5 grid size-7 place-items-center rounded-full bg-fill font-poster text-sm font-bold text-muted ${ring}`} aria-hidden="true">
           +{more}
         </span>
       )}
@@ -67,7 +72,7 @@ export function AvatarStack({ members, me, max = 4, ring = 'ring-2 ring-card' }:
 export function BalancePill({ balance }: { balance: number }) {
   const tone = balance > 0 ? 'bg-saved-soft text-saved-ink' : balance < 0 ? 'bg-out-soft text-out-ink' : 'bg-fill text-muted'
   return (
-    <span className={`inline-flex min-h-8 shrink-0 items-center rounded-full px-3 text-sm font-semibold ${tone}`}>
+    <span className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 font-poster text-base font-bold tabular-nums ${tone}`}>
       {balance === 0 ? 'in pari' : `${balanceLabel(balance).toLowerCase()} ${eur(Math.abs(balance), { round: Math.abs(balance) >= 10000 })}`}
     </span>
   )
@@ -77,7 +82,7 @@ export function BalancePill({ balance }: { balance: number }) {
  * persona per persona, una barra che parte dal centro: a destra chi deve ricevere (verde acqua), a sinistra chi deve
  * dare (arancione). Sotto il nome quanto ha pagato e quanto gli toccava: da lì nasce la barra.
  */
-export function BalanceBars({ stats, me }: { stats: { id: string; name: string; paid: number; share: number; balance: number }[]; me: string }) {
+export function BalanceBars({ stats, me, tone }: { stats: { id: string; name: string; paid: number; share: number; balance: number }[]; me: string; tone?: (id: string) => number }) {
   const max = Math.max(1, ...stats.map((s) => Math.abs(s.balance)))
   return (
     <ul className="divide-y divide-line">
@@ -85,11 +90,11 @@ export function BalanceBars({ stats, me }: { stats: { id: string; name: string; 
         const w = `${Math.max(m.balance ? 3 : 0, (Math.abs(m.balance) / max) * 50)}%`
         return (
           <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-            <Avatar name={m.name} me={m.id === me} />
+            <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} />
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-base font-medium">{m.id === me ? 'Tu' : m.name}</span>
-                <span className={`shrink-0 text-base font-semibold tabular-nums ${balanceTone(m.balance)}`}>
+                <span className="truncate font-poster text-lg font-bold">{m.id === me ? 'Tu' : m.name}</span>
+                <span className={`shrink-0 font-poster text-lg font-extrabold tabular-nums ${balanceTone(m.balance)}`}>
                   {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? (m.id === me ? 'ricevi' : 'riceve') : m.id === me ? 'dai' : 'dà'} ${eur(Math.abs(m.balance))}`}
                 </span>
               </p>

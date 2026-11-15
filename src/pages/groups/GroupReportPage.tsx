@@ -81,7 +81,7 @@ export function GroupReportPage() {
             <ul className="divide-y divide-line">
               {rep.people.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-                  <Avatar name={p.name} size="sm" />
+                  <Avatar name={p.name} tone={view.state.tone(p.id)} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-medium">{p.name}</span>
                     <span className="block text-sm text-muted tabular-nums">la sua parte {r0(p.share)}</span>
