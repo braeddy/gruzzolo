@@ -504,7 +504,27 @@ export async function removeGroupEntry(id: string, entry: GroupExpense | GroupPa
   offerUndo(entry.type === 'expense' ? 'Spesa eliminata per tutto il gruppo' : 'Pagamento eliminato', () => saveRecords(id, [draft]))
 }
 
-export async function createGroup(opts: { name: string; emoji: string; myName: string; others: string[]; accountId?: string }) {
+/**
+ * la spesa o il pagamento del gruppo da cui nasce un tuo movimento (id `g-<gruppo>-<record>-q|a|p`).
+ * Serve a eliminarlo trascinando la riga in Movimenti: si elimina nel gruppo, per tutti, con «Annulla».
+ */
+export async function groupEntryOfTransaction(txId: string): Promise<{ groupId: string; entry: GroupExpense | GroupPayment } | null> {
+  const g = groupOfTransaction(await db.groups.toArray(), txId)
+  if (!g) return null
+  const recId = txId.slice(prefixOf(g.id).length).replace(/-[qap]$/, '')
+  const row = await db.groupRecords.get([g.id, recId])
+  const entry = row?.data
+  if (!entry || (entry.type !== 'expense' && entry.type !== 'payment') || entry.deleted) return null
+  return { groupId: g.id, entry }
+}
+
+/** elimina nel gruppo la spesa o il pagamento da cui nasce un movimento */
+export async function removeGroupMovement(txId: string) {
+  const found = await groupEntryOfTransaction(txId)
+  if (found) await removeGroupEntry(found.groupId, found.entry)
+}
+
+export async function createGroup(opts:{ name: string; emoji: string; myName: string; others: string[]; accountId?: string }) {
   const code = newCode(15)
   const keys = await groupKeys(code)
   const at = Date.now()

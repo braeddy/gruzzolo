@@ -7,6 +7,7 @@ import { eur } from '../lib/money'
 import { dayLabel } from '../lib/dates'
 import { txKinds } from '../lib/labels'
 import { removeTransaction } from '../lib/ops'
+import { removeGroupMovement } from '../lib/groups'
 
 /** descrizione e icona di un movimento, uguali ovunque */
 export function describeTx(d: Data, t: Transaction) {
@@ -58,8 +59,13 @@ export function TxRow({ data, tx, withDay = false, peek = false }: { data: Data;
       </span>
     </Link>
   )
-  // la tua parte di una spesa di gruppo si cambia solo dal gruppo: qui verrebbe riscritta
-  if (fromGroup) return row
+  // la tua parte di una spesa di gruppo si cambia solo dal gruppo: trascinandola si elimina la spesa nel gruppo, per tutti
+  if (fromGroup)
+    return (
+      <SwipeRow label={`${title} per tutto il gruppo`} peek={peek} onDelete={() => removeGroupMovement(tx.id)}>
+        {row}
+      </SwipeRow>
+    )
   return (
     <SwipeRow label={title} peek={peek} onDelete={() => removeTransaction(tx)}>
       {row}

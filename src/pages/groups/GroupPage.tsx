@@ -4,7 +4,8 @@ import { ArrowRight, ChevronRight, Pencil, Plus, Settings, Share2 } from 'lucide
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SwipeRow } from '../../components/SwipeRow'
-import { Avatar, BalanceText, InviteCard, LiveBadge, shareText } from '../../components/groupParts'
+import { Avatar, AvatarStack, BalanceBars, InviteCard, LiveBadge, shareText } from '../../components/groupParts'
+import { groupReport } from '../../lib/report'
 import { Button, ButtonLink, buttonClass, Notice, Segmented } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
 import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
@@ -82,16 +83,14 @@ export function GroupPage() {
       )}
 
       {/* a che punto sei e, se c'è da sistemare qualcosa, il modo di farlo: è la prima cosa che si cerca aprendo un gruppo */}
-      <section className="rounded-2xl bg-card p-4">
-        <BalanceText balance={state.myBalance} big />
-        {mine.length > 0 && (
-          <div className="mt-2 divide-y divide-line">
-            {mine.map((t) => (
-              <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={settle} short showAmount={mine.length > 1} />
-            ))}
-          </div>
-        )}
-      </section>
+      <GroupHero view={view} />
+      {mine.length > 0 && (
+        <section className="mt-3 divide-y divide-line rounded-2xl bg-card px-4 pb-3">
+          {mine.map((t) => (
+            <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={settle} short showAmount={mine.length > 1} />
+          ))}
+        </section>
+      )}
 
       <div className="mt-4">
         <Segmented<Tab>
@@ -118,6 +117,65 @@ export function GroupPage() {
         </div>
       </div>
     </Screen>
+  )
+}
+
+/** il riquadro scuro in cima al gruppo: chi c'è, il tuo saldo in grande, quanto ha speso il gruppo e la tua parte */
+function GroupHero({ view }: { view: GroupView }) {
+  const { group, state } = view
+  const b = state.myBalance
+  return (
+    <section className="rounded-2xl bg-hero p-4 text-white">
+      <div className="flex items-center justify-between gap-3">
+        <AvatarStack members={state.members} me={group.memberId} max={6} ring="ring-2 ring-hero" />
+        <span className="text-sm text-white/70">
+          {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
+        </span>
+      </div>
+      <p className="mt-3 text-base text-white/70">{b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari'}</p>
+      {b !== 0 && <p className={`text-[2.75rem] leading-tight font-extrabold tracking-tight tabular-nums ${b > 0 ? 'text-hero-saved' : 'text-hero-out'}`}>{eur(Math.abs(b))}</p>}
+      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
+        <div>
+          <p className="text-sm text-white/70">Spese del gruppo</p>
+          <p className="text-lg font-bold tabular-nums">{eur(state.total, { round: true })}</p>
+        </div>
+        <div>
+          <p className="text-sm text-white/70">La tua parte</p>
+          <p className="text-lg font-bold tabular-nums">{eur(state.myShare, { round: true })}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** in cosa ha speso il gruppo, in una striscia sola: le tinte di viola dicono «gruppo», la legenda dice cosa */
+const shades = [1, 0.72, 0.5, 0.34, 0.22]
+function SpendingStrip({ state, me }: { state: GroupState; me: string }) {
+  const cats = groupReport(state, me).categories
+  if (cats.length < 2) return null
+  const top = cats.slice(0, 4)
+  const rest = cats.slice(4).reduce((s, c) => s + c.amount, 0)
+  const parts = [...top.map((c) => ({ key: c.key, label: c.label, emoji: c.emoji, amount: c.amount })), ...(rest ? [{ key: 'altro-resto', label: 'Il resto', emoji: '➕', amount: rest }] : [])]
+  const total = Math.max(1, parts.reduce((s, p) => s + p.amount, 0))
+  return (
+    <section className="mt-4 rounded-2xl bg-card p-4">
+      <h2 className="text-base font-semibold">In cosa avete speso</h2>
+      <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+        {parts.map((p, i) => (
+          <span key={p.key} className="h-full bg-friends first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.amount / total) * 100}%`, opacity: shades[i] }} />
+        ))}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {parts.map((p, i) => (
+          <li key={p.key} className="flex min-w-0 items-center gap-1.5 text-sm">
+            <span className="size-2.5 shrink-0 rounded-full bg-friends" style={{ opacity: shades[i] }} aria-hidden="true" />
+            <span aria-hidden="true">{p.emoji}</span>
+            <span className="min-w-0 truncate">{p.label}</span>
+            <span className="ml-auto shrink-0 font-semibold tabular-nums">{Math.round((p.amount / total) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -212,26 +270,10 @@ function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer)
         </section>
       )}
       <section className="mt-4 overflow-hidden rounded-2xl bg-card">
-        {state.stats.map((m) => (
-          <div key={m.id} className="flex items-center gap-3 px-4 py-3">
-            <Avatar name={m.name} me={m.id === me} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-medium">{m.id === me ? 'Tu' : m.name}</p>
-              <p className="text-sm text-muted tabular-nums">
-                ha pagato {eur(m.paid, { round: true })} su {eur(m.share, { round: true })}
-              </p>
-            </div>
-            <p className={`shrink-0 text-right text-base font-semibold tabular-nums ${m.balance > 0 ? 'text-saved-ink' : m.balance < 0 ? 'text-out-ink' : 'text-muted'}`}>
-              {m.balance === 0 ? 'in pari' : eur(m.balance, { sign: true })}
-            </p>
-          </div>
-        ))}
+        <BalanceBars stats={state.stats} me={me} />
       </section>
       {state.total > 0 && (
         <>
-          <p className="mt-3 px-1 text-base text-muted">
-            In tutto il gruppo ha speso <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>.
-          </p>
           <ButtonLink to={`/gruppi/${group.id}/resoconto`} variant="secondary" className="mt-3 w-full">
             Resoconto del gruppo
           </ButtonLink>
@@ -263,6 +305,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
 
   return (
     <>
+      <SpendingStrip state={state} me={me} />
       {months.map((m) => (
         <section key={m.month} className="mt-4">
           <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1 text-[0.9375rem] font-medium text-muted">
@@ -277,8 +320,12 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                 return (
                   <SwipeRow key={p.id} label={`pagamento di ${state.name(p.from)}`} onDelete={() => removeGroupEntry(id, p)}>
                     <Link to={`/gruppi/${id}/pagamento/${p.id}`} draggable={false} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-fill/50">
-                      <span className="w-7 shrink-0 text-center text-[1.375rem] leading-none" aria-hidden="true">
-                        🤝
+                      {/* chi ha dato i soldi e, nell'angolo, chi li ha ricevuti */}
+                      <span className="relative shrink-0" aria-hidden="true">
+                        <span className="grid size-11 place-items-center rounded-xl bg-fill text-[1.375rem] leading-none">🤝</span>
+                        <span className="absolute -right-1.5 -bottom-1.5">
+                          <Avatar name={state.fullName(p.from)} me={p.from === me} size="xs" ring="ring-2 ring-card" />
+                        </span>
                       </span>
                       <span className="min-w-0 flex-1 text-base font-medium">
                         <span className="flex flex-wrap items-center gap-1">
@@ -312,8 +359,12 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
   return (
     <SwipeRow label={x.title} onDelete={() => removeGroupEntry(id, x)}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fill/50">
-        <span className="w-7 shrink-0 text-center text-[1.375rem] leading-none" aria-hidden="true">
-          {groupCategories[x.category]?.emoji ?? '📦'}
+        {/* il tipo di spesa e, nell'angolo, la faccia di chi ha pagato */}
+        <span className="relative shrink-0" aria-hidden="true">
+          <span className="grid size-11 place-items-center rounded-xl bg-fill text-[1.375rem] leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
+          <span className="absolute -right-1.5 -bottom-1.5">
+            <Avatar name={state.fullName(x.paidBy)} me={paidByMe} size="xs" ring="ring-2 ring-card" />
+          </span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-medium">
@@ -327,6 +378,12 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
         <span className="shrink-0 text-right">
           <span className="block text-base font-semibold tabular-nums">{eur(x.amount)}</span>
           <span className={`block text-sm tabular-nums ${lent > 0 ? 'text-saved-ink' : 'text-muted'}`}>{lent > 0 ? `+${eur(lent)}` : share ? `tua parte ${eur(share)}` : 'non ti tocca'}</span>
+          {/* la barretta: quanta parte della spesa è tua */}
+          {share > 0 && share < x.amount && (
+            <span className="mt-1 ml-auto block h-1.5 w-16 rounded-full bg-fill" aria-hidden="true">
+              <span className="block h-full rounded-full bg-friends" style={{ width: `${Math.max(6, (share / x.amount) * 100)}%` }} />
+            </span>
+          )}
         </span>
       </button>
       {open && (

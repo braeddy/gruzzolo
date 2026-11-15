@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router'
 import { Copy, Plus, X } from 'lucide-react'
 import { HeaderLink, Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { BalanceInline } from '../../components/groupParts'
+import { AvatarStack, BalancePill } from '../../components/groupParts'
+import { shortDate } from '../../lib/dates'
+import { eur } from '../../lib/money'
 import { Button, ButtonLink, ErrorMessage, Notice, TextField } from '../../components/ui'
 import { formatCode } from '../../lib/crypto'
 import { isLiquid, ownAccounts } from '../../lib/finance'
@@ -40,9 +42,10 @@ export function GroupsPage() {
         </div>
       ) : (
         <>
-          <div className="overflow-hidden rounded-2xl bg-card">
+          <Totals list={list} />
+          <div className="mt-3 space-y-3">
             {list.map((v) => (
-              <GroupRow key={v.group.id} view={v} />
+              <GroupCard key={v.group.id} view={v} />
             ))}
           </div>
           <Link to="/gruppi/entra" className="mt-3 flex min-h-11 w-fit items-center px-1 text-base font-medium text-brand-ink">
@@ -54,21 +57,79 @@ export function GroupsPage() {
   )
 }
 
-function GroupRow({ view }: { view: GroupView }) {
-  const { group, state, unread, loaded } = view
+/** il riquadro scuro in cima: in tutti i gruppi insieme, quanto ti devono e quanto devi */
+function Totals({ list }: { list: GroupView[] }) {
+  const loaded = list.filter((v) => v.loaded)
+  if (!loaded.length) return null
+  const owed = loaded.reduce((s, v) => s + Math.max(0, v.state.myBalance), 0)
+  const owe = loaded.reduce((s, v) => s + Math.max(0, -v.state.myBalance), 0)
   return (
-    <Link to={`/gruppi/${group.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-fill/60 active:bg-fill">
-      <span className="w-8 shrink-0 text-center text-2xl leading-none" aria-hidden="true">
-        {loaded ? state.info.emoji : group.emoji}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-medium">
-          {loaded ? state.info.name : group.name}
-          {unread > 0 && <span className="ml-2 inline-block size-2 rounded-full bg-friends align-middle" aria-label={`${unread} novità`} />}
+    <section className="rounded-2xl bg-hero p-4 text-white">
+      <p className="text-base text-white/70">{list.length === 1 ? 'Nel tuo gruppo' : `In tutti i tuoi ${list.length} gruppi`}</p>
+      {owed === 0 && owe === 0 ? (
+        <p className="mt-1 text-2xl font-bold">Sei in pari con tutti</p>
+      ) : (
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-sm text-white/70">Ti devono</p>
+            <p className={`text-[1.75rem] leading-tight font-extrabold tabular-nums ${owed ? 'text-hero-saved' : 'text-white/45'}`}>{eur(owed, { round: owed >= 10000 || !owed })}</p>
+          </div>
+          <div>
+            <p className="text-sm text-white/70">Devi</p>
+            <p className={`text-[1.75rem] leading-tight font-extrabold tabular-nums ${owe ? 'text-hero-out' : 'text-white/45'}`}>{eur(owe, { round: owe >= 10000 || !owe })}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** un gruppo come scheda: simbolo grande, le facce di chi c'è, quanto avete speso e il tuo saldo */
+function GroupCard({ view }: { view: GroupView }) {
+  const { group, state, unread, loaded } = view
+  const lastDate = state.expenses.reduce((d, x) => (x.date > d ? x.date : d), '')
+  return (
+    <Link to={`/gruppi/${group.id}`} className="block rounded-2xl bg-card p-4 hover:bg-fill/60 active:bg-fill">
+      <span className="flex items-center gap-3">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-friends-soft text-[2rem] leading-none" aria-hidden="true">
+          {loaded ? state.info.emoji : group.emoji}
         </span>
-        <span className="block truncate text-sm text-muted">{loaded ? `${state.members.length} ${state.members.length === 1 ? 'persona' : 'persone'}` : 'Carico le spese…'}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-lg font-bold">{loaded ? state.info.name : group.name}</span>
+            {unread > 0 && (
+              <span className="shrink-0 rounded-full bg-friends px-2 text-sm font-semibold text-white" aria-label={`${unread} novità`}>
+                {unread}
+              </span>
+            )}
+          </span>
+          {loaded ? (
+            <span className="mt-1 flex items-center gap-2">
+              <AvatarStack members={state.members} me={group.memberId} />
+              <span className="truncate text-sm text-muted">
+                {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
+              </span>
+            </span>
+          ) : (
+            <span className="block text-sm text-muted">Carico le spese…</span>
+          )}
+        </span>
       </span>
-      {loaded && <BalanceInline balance={state.myBalance} />}
+      {loaded && (
+        <span className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+          <span className="min-w-0 text-sm text-muted">
+            {state.total > 0 ? (
+              <>
+                Spesi <strong className="font-semibold text-ink tabular-nums">{eur(state.total, { round: true })}</strong>
+                {lastDate && <> · ultima spesa {shortDate(lastDate)}</>}
+              </>
+            ) : (
+              'Ancora nessuna spesa'
+            )}
+          </span>
+          <BalancePill balance={state.myBalance} />
+        </span>
+      )}
     </Link>
   )
 }
