@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Pencil, Plus, UserRoundX } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Avatar, InviteCard } from '../../components/groupParts'
+import { Avatar, InviteCard, PhotoPicker } from '../../components/groupParts'
 import { Button, ErrorMessage, SelectField, TextField, Toggle } from '../../components/ui'
 import { newId, nowIso, setSetting, type PayInfo } from '../../lib/db'
 import { isLiquid, ownAccounts } from '../../lib/finance'
@@ -16,6 +16,7 @@ import {
   paypalName,
   saveRecords,
   shareMyPayment,
+  shareMyPhoto,
   updateGroupPrefs,
   useGroup,
   validIban,
@@ -107,7 +108,7 @@ export function GroupSettingsPage() {
                 </div>
               ) : (
                 <div key={m.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
-                  <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} size="sm" />
+                  <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} photo={state.photo(m.id)} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-base font-semibold">
                     {m.name}
                     {m.id === me && <span className="font-normal text-muted"> (tu)</span>}
@@ -186,10 +187,36 @@ export function GroupSettingsPage() {
           </section>
         )}
 
+        <section>
+          <h2 className="mb-2 px-1 text-lg font-bold">La tua foto</h2>
+          <div className="rounded-2xl bg-card p-4">
+            <PhotoPicker
+              what="la tua foto"
+              photo={data.settings.groupPhoto ?? undefined}
+              fallback={<Avatar name={state.fullName(me)} tone={state.tone(me)} size="xl" />}
+              onChange={async (p) => {
+                await setSetting('groupPhoto', p)
+                await shareMyPhoto(p)
+              }}
+            />
+            <p className="mt-3 text-sm text-muted">La vedono le persone di tutti i tuoi gruppi, al posto dell’iniziale.</p>
+          </div>
+        </section>
+
         <PaymentCard current={data.settings.payment} />
 
         <section>
           <div className="space-y-3 rounded-2xl bg-card p-4">
+            <PhotoPicker
+              what="la foto del gruppo"
+              square
+              photo={state.info.photo}
+              fallback={<span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-friends-soft text-[2.5rem] leading-none" aria-hidden="true">{currentEmoji}</span>}
+              onChange={async (p) => {
+                const { photo: _old, ...info } = state.info
+                await saveRecords(id, [p ? { ...info, photo: p } : info])
+              }}
+            />
             <TextField label="Nome del gruppo" value={currentName} onChange={(e) => setName(e.target.value)} />
             <div className="flex flex-wrap gap-2">
               {groupEmojis.map((x) => (

@@ -6,6 +6,7 @@ import { Splash } from '../../components/Splash'
 import { AvatarStack, BalancePill } from '../../components/groupParts'
 import { shortDate } from '../../lib/dates'
 import { eur } from '../../lib/money'
+import { safePhoto } from '../../lib/photo'
 import { Button, ButtonLink, ErrorMessage, Notice, TextField } from '../../components/ui'
 import { formatCode } from '../../lib/crypto'
 import { isLiquid, ownAccounts } from '../../lib/finance'
@@ -91,9 +92,13 @@ function GroupCard({ view }: { view: GroupView }) {
   return (
     <Link to={`/gruppi/${group.id}`} className="block rounded-3xl bg-card p-4 font-poster hover:bg-fill/60 active:bg-fill">
       <span className="flex items-center gap-3">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-friends-soft text-[2rem] leading-none" aria-hidden="true">
-          {loaded ? state.info.emoji : group.emoji}
-        </span>
+        {loaded && safePhoto(state.info.photo) ? (
+          <img src={safePhoto(state.info.photo)} alt="" aria-hidden="true" className="size-14 shrink-0 rounded-2xl object-cover" />
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-friends-soft text-[2rem] leading-none" aria-hidden="true">
+            {loaded ? state.info.emoji : group.emoji}
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-[1.375rem] leading-tight font-extrabold tracking-tight">{loaded ? state.info.name : group.name}</span>

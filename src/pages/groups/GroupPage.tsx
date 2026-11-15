@@ -11,6 +11,7 @@ import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
 import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
 import { formatIban, groupCategories, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
 import { eur } from '../../lib/money'
+import { safePhoto } from '../../lib/photo'
 import { offerUndo } from '../../lib/undo'
 
 type Entry = { kind: 'spesa'; item: GroupExpense } | { kind: 'pagamento'; item: GroupPayment }
@@ -40,6 +41,8 @@ export function GroupPage() {
   const me = group.memberId
   const seen = seenAtOpen.current ?? 0
   const mine = state.transfers.filter((t) => t.from === me || t.to === me)
+  // con la foto del gruppo il simbolo lascia il posto alla foto, in cima al riquadro
+  const groupPhoto = safePhoto(state.info.photo)
 
   /** un tocco solo: la cifra è già quella giusta. Se era diversa si annulla, o si tocca la riga per scriverla */
   async function settle(t: Transfer) {
@@ -50,7 +53,7 @@ export function GroupPage() {
 
   return (
     <Screen
-      title={<span className="font-poster font-bold">{`${state.info.emoji} ${state.info.name}`}</span>}
+      title={<span className="font-poster font-bold">{groupPhoto ? state.info.name : `${state.info.emoji} ${state.info.name}`}</span>}
       back="/gruppi"
       right={
         <Link to={`/gruppi/${id}/impostazioni`} aria-label="Persone e impostazioni del gruppo" title="Persone e impostazioni" className="grid size-11 place-items-center rounded-full hover:bg-ink/5">
@@ -130,13 +133,17 @@ function GroupHero({ view }: { view: GroupView }) {
   const b = state.myBalance
   const payers = state.stats.filter((m) => m.paid > 0).sort((x, y) => y.paid - x.paid)
   const paidTotal = Math.max(1, payers.reduce((s, m) => s + m.paid, 0))
+  const photo = safePhoto(state.info.photo)
   return (
     <section className="rounded-3xl bg-poster p-5 font-poster text-white">
-      <div className="flex items-center justify-between gap-3">
-        <AvatarStack members={state.members} me={me} tone={state.tone} max={6} ring="ring-2 ring-poster" />
-        <span className="text-base text-white/75">
-          {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
-        </span>
+      <div className="flex items-center gap-3">
+        {photo && <img src={photo} alt={`Foto del gruppo ${state.info.name}`} className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/20" />}
+        <div className={photo ? 'min-w-0 space-y-1' : 'flex flex-1 items-center justify-between gap-3'}>
+          <AvatarStack members={state.members} me={me} tone={state.tone} max={6} ring="ring-2 ring-poster" />
+          <p className="text-base text-white/75">
+            {state.members.length} {state.members.length === 1 ? 'persona' : 'persone'}
+          </p>
+        </div>
       </div>
       <p className="mt-4 text-lg text-white/75">{b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari'}</p>
       {b !== 0 && <p className={`text-[3.75rem] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums ${b > 0 ? 'text-hero-saved' : 'text-hero-out'}`}>{eur(Math.abs(b))}</p>}
@@ -151,7 +158,7 @@ function GroupHero({ view }: { view: GroupView }) {
           <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
             {payers.map((m) => (
               <li key={m.id} className="flex items-center gap-1.5 text-base">
-                <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} size="xs" />
+                <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} photo={state.photo(m.id)} size="xs" />
                 <span className="text-white/85">{m.id === me ? 'Tu' : m.name}</span>
                 <span className="font-bold tabular-nums">{eur(m.paid, { round: true })}</span>
               </li>
@@ -233,7 +240,7 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
   return (
     <div className="py-3 last:pb-0">
       <Link to={`/gruppi/${group.id}/pagamento?${new URLSearchParams({ da: t.from, a: t.to, importo: String(t.amount) })}`} className="flex min-h-11 items-center gap-3">
-        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} tone={state.tone(iOwe ? t.to : t.from)} />
+        <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} tone={state.tone(iOwe ? t.to : t.from)} photo={state.photo(iOwe ? t.to : t.from)} />
         <span className="min-w-0 flex-1 font-poster text-lg">
           {short ? (
             <>
@@ -295,7 +302,7 @@ function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer)
         </section>
       )}
       <section className="mt-4 overflow-hidden rounded-2xl bg-card">
-        <BalanceBars stats={state.stats} me={me} tone={state.tone} />
+        <BalanceBars stats={state.stats} me={me} tone={state.tone} photo={state.photo} />
       </section>
       {state.total > 0 && (
         <>
@@ -347,7 +354,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                     <Link to={`/gruppi/${id}/pagamento/${p.id}`} draggable={false} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-fill/50">
                       {/* la faccia di chi ha dato i soldi e, nell'angolo, la stretta di mano */}
                       <span className="relative shrink-0" aria-hidden="true">
-                        <Avatar name={state.fullName(p.from)} me={p.from === me} tone={state.tone(p.from)} size="lg" />
+                        <Avatar name={state.fullName(p.from)} me={p.from === me} tone={state.tone(p.from)} photo={state.photo(p.from)} size="lg" />
                         <span className="absolute -right-1.5 -bottom-1 text-base leading-none">🤝</span>
                       </span>
                       <span className="min-w-0 flex-1 font-poster text-lg font-semibold">
@@ -384,7 +391,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-fill/50">
         {/* la faccia di chi ha pagato, nel suo colore, e nell'angolo il tipo di spesa */}
         <span className="relative shrink-0" aria-hidden="true">
-          <Avatar name={state.fullName(x.paidBy)} me={paidByMe} tone={state.tone(x.paidBy)} size="lg" />
+          <Avatar name={state.fullName(x.paidBy)} me={paidByMe} tone={state.tone(x.paidBy)} photo={state.photo(x.paidBy)} size="lg" />
           <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
         </span>
         <span className="min-w-0 flex-1">

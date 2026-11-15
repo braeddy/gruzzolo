@@ -247,6 +247,8 @@ export interface GroupInfo extends GroupRecordBase {
   name: string
   emoji: string
   createdAt: string
+  /** foto del gruppo, piccola (data URL JPEG, vedi photo.ts): se c'è prende il posto del simbolo */
+  photo?: string
 }
 
 /** come una persona vuole ricevere i soldi nei gruppi: lo vedono solo le persone dei suoi gruppi */
@@ -263,6 +265,8 @@ export interface GroupMember extends GroupRecordBase {
   name: string
   joinedAt: string
   pay?: PayInfo
+  /** foto profilo, piccola (data URL JPEG, vedi photo.ts): se c'è prende il posto dell'iniziale */
+  photo?: string
   /** tolta dal gruppo: non si può più scegliere, ma il nome resta sulle spese vecchie */
   left?: boolean
 }
@@ -463,6 +467,8 @@ export interface Settings {
   geminiLink: string | null
   /** i tuoi dati per ricevere i soldi, messi nella tua scheda di ogni gruppo */
   payment: PayInfo | null
+  /** la tua foto profilo nei gruppi (data URL piccolo), messa nella tua scheda di ogni gruppo */
+  groupPhoto: string | null
   /** per ogni mese (AAAA-MM): la tua nota e l'obiettivo che ti sei dato per il mese dopo */
   monthPlans: Record<string, MonthPlan>
 }
@@ -509,6 +515,7 @@ export const defaultSettings: Settings = {
   payFirstPct: 20,
   geminiLink: null,
   payment: null,
+  groupPhoto: null,
   monthPlans: {},
 }
 

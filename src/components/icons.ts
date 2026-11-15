@@ -20,6 +20,7 @@ import {
   Repeat,
   Scale,
   ScanText,
+  Camera,
   Scissors,
   Settings,
   Sparkles,
@@ -51,6 +52,8 @@ export const icons = {
   sposta: ArrowLeftRight,
   // lo scontrino da far leggere all'AI: foto, immagine o PDF
   scontrino: ScanText,
+  // foto profilo e foto del gruppo
+  foto: Camera,
   // la gestione del mese
   budget: Target,
   fisse: Repeat,

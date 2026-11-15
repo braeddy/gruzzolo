@@ -1,3 +1,4 @@
+import { safePhoto } from './photo'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -104,6 +105,8 @@ export interface GroupState {
   fullName: (id: string) => string
   /** il colore della persona (0-5): segue l'ordine in cui si è entrati, quindi è lo stesso su tutti i telefoni */
   tone: (id: string) => number
+  /** la foto profilo della persona, se l'ha messa */
+  photo: (id: string) => string | undefined
   expenses: GroupExpense[]
   payments: GroupPayment[]
   balances: Map<string, number>
@@ -162,6 +165,7 @@ export function groupState(records: GroupRecord[], me: string): GroupState {
     name: (id) => (id === me ? 'Tu' : fullName(id)),
     fullName,
     tone: (id) => Math.max(0, members.findIndex((m) => m.id === id)) % 6,
+    photo: (id) => safePhoto(members.find((m) => m.id === id)?.photo),
     expenses,
     payments,
     balances,
@@ -533,12 +537,13 @@ export async function createGroup(opts:{ name: string; emoji: string; myName: st
   const at = Date.now()
   const me = newId()
   const info: GroupInfo = { type: 'info', name: opts.name, emoji: opts.emoji, createdAt: nowIso(), at, by: me }
-  const pay = (await getSettings()).payment
+  const { payment: pay, groupPhoto: photo } = await getSettings()
   const members: GroupMember[] = [opts.myName, ...opts.others].map((name, i) => ({
     type: 'member',
     id: i === 0 ? me : newId(),
     name,
     ...(i === 0 && pay ? { pay } : {}),
+    ...(i === 0 && photo ? { photo } : {}),
     joinedAt: new Date(at + i).toISOString(),
     at,
     by: me,
@@ -601,11 +606,12 @@ export async function joinGroup(p: GroupPreview, who: { memberId?: string; newNa
   await db.local.put({ key: seqKey(p.id), value: p.last })
   await db.local.put({ key: seenKey(p.id), value: Date.now() })
   await db.groups.put(g)
-  const pay = (await getSettings()).payment
-  if (who.newName) await saveRecords(p.id, [{ type: 'member', id: memberId, name: who.newName, joinedAt: nowIso(), ...(pay ? { pay } : {}) }])
+  const { payment: pay, groupPhoto: photo } = await getSettings()
+  if (who.newName) await saveRecords(p.id, [{ type: 'member', id: memberId, name: who.newName, joinedAt: nowIso(), ...(pay ? { pay } : {}), ...(photo ? { photo } : {}) }])
   else {
     await mirrorGroup(p.id)
     if (pay) await shareMyPayment(pay, p.id)
+    if (photo) await shareMyPhoto(photo, p.id)
   }
   return g
 }
@@ -893,6 +899,19 @@ export async function shareMyPayment(pay: PayInfo | null, only?: string) {
     if (!mine || JSON.stringify(mine.pay ?? null) === JSON.stringify(pay)) continue
     const { pay: _old, ...rest } = mine
     await saveRecords(g.id, [pay ? { ...rest, pay } : rest])
+  }
+}
+
+/** la tua foto profilo nella tua scheda di ogni gruppo (null = la togli): come i dati per ricevere i soldi */
+export async function shareMyPhoto(photo: string | null, only?: string) {
+  const groups = only ? [await db.groups.get(only)] : await db.groups.toArray()
+  for (const g of groups) {
+    if (!g) continue
+    const rows = await db.groupRecords.where('groupId').equals(g.id).toArray()
+    const mine = rows.map((r) => r.data).find((r): r is GroupMember => r.type === 'member' && r.id === g.memberId)
+    if (!mine || (mine.photo ?? null) === photo) continue
+    const { photo: _old, ...rest } = mine
+    await saveRecords(g.id, [photo ? { ...rest, photo } : rest])
   }
 }
 

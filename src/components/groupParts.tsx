@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Check, CloudOff, Copy, LoaderCircle, Share2 } from 'lucide-react'
 import { Button } from './ui'
 import type { GroupMember, GroupRow } from '../lib/db'
@@ -6,6 +6,9 @@ import { formatCode } from '../lib/crypto'
 import { inviteText, type LiveStatus } from '../lib/groups'
 import { addDays, today } from '../lib/dates'
 import { eur } from '../lib/money'
+import { photoFromFile, safePhoto } from '../lib/photo'
+import { offerUndo } from '../lib/undo'
+import { icons } from './icons'
 
 const balanceLabel = (b: number) => (b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari')
 const balanceTone = (b: number) => (b > 0 ? 'text-saved-ink' : b < 0 ? 'text-out-ink' : 'text-muted')
@@ -36,10 +39,15 @@ export function BalanceInline({ balance }: { balance: number }) {
 /** i colori delle persone (index.css, p1…p6): scritti per intero perché Tailwind li trovi */
 const tones = ['bg-p1 text-p1-on', 'bg-p2 text-p2-on', 'bg-p3 text-p3-on', 'bg-p4 text-p4-on', 'bg-p5 text-p5-on', 'bg-p6 text-p6-on']
 export const toneBg = ['bg-p1', 'bg-p2', 'bg-p3', 'bg-p4', 'bg-p5', 'bg-p6']
+const toneRing = ['ring-p1', 'ring-p2', 'ring-p3', 'ring-p4', 'ring-p5', 'ring-p6']
 
-/** l'iniziale di una persona in un cerchietto del suo colore: si riconosce a colpo d'occhio chi è chi */
-export function Avatar({ name, me, tone, size = 'md', ring = '' }: { name: string; me?: boolean; tone?: number; size?: 'xs' | 'sm' | 'md' | 'lg'; ring?: string }) {
-  const box = size === 'xs' ? 'size-5 text-[0.6875rem]' : size === 'sm' ? 'size-7 text-sm' : size === 'lg' ? 'size-11 text-lg' : 'size-10 text-base'
+/** la foto della persona o, se non l'ha messa, l'iniziale in un cerchietto del suo colore: si riconosce a colpo d'occhio chi è chi */
+export function Avatar({ name, me, tone, photo, size = 'md', ring = '' }: { name: string; me?: boolean; tone?: number; photo?: string; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; ring?: string }) {
+  const box = size === 'xs' ? 'size-5 text-[0.6875rem]' : size === 'sm' ? 'size-7 text-sm' : size === 'lg' ? 'size-11 text-lg' : size === 'xl' ? 'size-24 text-[2.5rem]' : 'size-10 text-base'
+  const src = safePhoto(photo)
+  // sulla foto resta un bordo del colore della persona: così la striscia «chi ha pagato quanto» si legge lo stesso
+  const edge = ring || (tone !== undefined ? `ring-2 ${toneRing[tone % toneRing.length]}` : '')
+  if (src) return <img src={src} alt="" aria-hidden="true" draggable={false} className={`shrink-0 rounded-full bg-fill object-cover ${box} ${edge}`} />
   const color = tone !== undefined ? tones[tone % tones.length] : me ? 'bg-friends text-white' : 'bg-friends-soft text-friends-ink'
   return (
     <span className={`grid shrink-0 place-items-center rounded-full font-poster font-extrabold uppercase ${box} ${color} ${ring}`} aria-hidden="true">
@@ -49,14 +57,14 @@ export function Avatar({ name, me, tone, size = 'md', ring = '' }: { name: strin
 }
 
 /** le facce del gruppo una sopra l'altra, come nelle chat di gruppo; oltre `max` un «+N» */
-export function AvatarStack({ members, me, tone, max = 4, ring = 'ring-2 ring-card' }: { members: { id: string; name: string }[]; me: string; tone?: (id: string) => number; max?: number; ring?: string }) {
+export function AvatarStack({ members, me, tone, max = 4, ring = 'ring-2 ring-card' }: { members: { id: string; name: string; photo?: string }[]; me: string; tone?: (id: string) => number; max?: number; ring?: string }) {
   const shown = members.slice(0, max)
   const more = members.length - shown.length
   return (
     <span className="flex items-center" aria-label={`${members.length} ${members.length === 1 ? 'persona' : 'persone'}`}>
       {shown.map((m, i) => (
         <span key={m.id} className={i ? "-ml-1.5" : ""}>
-          <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} size="sm" ring={ring} />
+          <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} photo={m.photo} size="sm" ring={ring} />
         </span>
       ))}
       {more > 0 && (
@@ -82,7 +90,7 @@ export function BalancePill({ balance }: { balance: number }) {
  * persona per persona, una barra che parte dal centro: a destra chi deve ricevere (verde acqua), a sinistra chi deve
  * dare (arancione). Sotto il nome quanto ha pagato e quanto gli toccava: da lì nasce la barra.
  */
-export function BalanceBars({ stats, me, tone }: { stats: { id: string; name: string; paid: number; share: number; balance: number }[]; me: string; tone?: (id: string) => number }) {
+export function BalanceBars({ stats, me, tone, photo }: { stats: { id: string; name: string; paid: number; share: number; balance: number }[]; me: string; tone?: (id: string) => number; photo?: (id: string) => string | undefined }) {
   const max = Math.max(1, ...stats.map((s) => Math.abs(s.balance)))
   return (
     <ul className="divide-y divide-line">
@@ -90,7 +98,7 @@ export function BalanceBars({ stats, me, tone }: { stats: { id: string; name: st
         const w = `${Math.max(m.balance ? 3 : 0, (Math.abs(m.balance) / max) * 50)}%`
         return (
           <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-            <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} />
+            <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} photo={photo?.(m.id)} />
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline justify-between gap-2">
                 <span className="truncate font-poster text-lg font-bold">{m.id === me ? 'Tu' : m.name}</span>
@@ -110,6 +118,59 @@ export function BalanceBars({ stats, me, tone }: { stats: { id: string; name: st
         )
       })}
     </ul>
+  )
+}
+
+/**
+ * scegli, cambi o togli una foto (la tua o quella del gruppo). Un solo pulsante senza `capture`: il telefono propone
+ * fotocamera o galleria. Togliere si fa subito, con «Annulla».
+ */
+export function PhotoPicker({ photo, fallback, square, what, onChange }: { photo?: string; fallback: ReactNode; square?: boolean; what: string; onChange: (photo: string | null) => Promise<void> }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const src = safePhoto(photo)
+  const Icon = icons.foto
+
+  async function pick(file?: File) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      await onChange(await photoFromFile(file))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  async function remove() {
+    const old = src
+    await onChange(null)
+    offerUndo(`${what[0].toUpperCase()}${what.slice(1)} tolta`, () => onChange(old ?? null))
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-4">
+        {src ? <img src={src} alt={what} className={`size-20 shrink-0 object-cover ${square ? 'rounded-2xl' : 'rounded-full'}`} /> : fallback}
+        <div className="min-w-0 flex-1 space-y-2">
+          <Button variant="secondary" size="sm" busy={busy} onClick={() => input.current?.click()} className="w-full">
+            <Icon className="size-5" aria-hidden="true" />
+            {src ? 'Cambia foto' : 'Scegli una foto'}
+          </Button>
+          {src && (
+            <button type="button" onClick={remove} className="flex min-h-11 w-full items-center justify-center text-base font-semibold text-muted">
+              Togli la foto
+            </button>
+          )}
+        </div>
+      </div>
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} aria-label={`Scegli ${what}`} />
+      {error && <p className="mt-2 text-sm text-bad-ink">{error}</p>}
+    </div>
   )
 }
 
