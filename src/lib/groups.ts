@@ -1,3 +1,4 @@
+import type { ImportedGroup } from './groupImport'
 import { safePhoto } from './photo'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -503,6 +504,35 @@ export async function saveRecords(id: string, drafts: Draft<GroupRecord>[]) {
   await db.groupRecords.bulkPut(rows)
   await mirrorGroup(id)
   pullGroup(id).catch(() => {})
+}
+
+/**
+ * le spese e i rimborsi portati da un'altra app (groupImport.ts), nel gruppo appena creato con le stesse persone.
+ * I nomi diventano le persone del gruppo; la categoria si indovina dal titolo, come quando si scrive una spesa.
+ * Le spese con una data passata non diventano tuoi movimenti dei mesi scorsi: contano nel saldo iniziale (mirrorGroup).
+ */
+export async function addImported(id: string, imported: ImportedGroup) {
+  const st = groupState((await db.groupRecords.where('groupId').equals(id).toArray()).map((r) => r.data), '')
+  const idOf = new Map(st.members.map((m) => [m.name.trim(), m.id]))
+  const who = (name: string) => {
+    const found = idOf.get(name.trim())
+    if (!found) throw new Error(`Nel gruppo manca ${name}.`)
+    return found
+  }
+  const drafts: Draft<GroupRecord>[] = [
+    ...imported.expenses.map((e): Draft<GroupExpense> => ({
+      type: 'expense',
+      id: newId(),
+      title: e.title,
+      amount: e.amount,
+      paidBy: who(e.paidBy),
+      shares: Object.fromEntries(Object.entries(e.shares).map(([n, v]) => [who(n), v])),
+      date: e.date,
+      category: guessGroupCategory(e.title) ?? 'altro',
+    })),
+    ...imported.payments.map((p): Draft<GroupPayment> => ({ type: 'payment', id: newId(), from: who(p.from), to: who(p.to), amount: p.amount, date: p.date })),
+  ]
+  await saveRecords(id, drafts)
 }
 
 /** toglie una spesa o un pagamento per tutto il gruppo, con qualche secondo per tornare indietro */
