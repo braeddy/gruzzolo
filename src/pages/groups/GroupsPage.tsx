@@ -19,7 +19,7 @@ export function GroupsPage() {
   if (!list) return <Splash />
   return (
     <Screen
-      title={<span className="font-poster">Gruppi</span>}
+      title="Gruppi"
       right={
         list.length > 0 ? (
           <HeaderLink to="/gruppi/nuovo" label="Nuovo gruppo">
@@ -65,7 +65,7 @@ function Totals({ list }: { list: GroupView[] }) {
   const owed = loaded.reduce((s, v) => s + Math.max(0, v.state.myBalance), 0)
   const owe = loaded.reduce((s, v) => s + Math.max(0, -v.state.myBalance), 0)
   return (
-    <section className="rounded-3xl bg-poster p-5 font-poster text-white">
+    <section className="hero-surface hero-friends rounded-3xl p-5">
       <p className="text-base text-white/75">{list.length === 1 ? 'Nel tuo gruppo' : `In tutti i tuoi ${list.length} gruppi`}</p>
       {owed === 0 && owe === 0 ? (
         <p className="mt-1 text-[2.25rem] leading-tight font-extrabold tracking-tight">Sei in pari con tutti</p>
@@ -90,7 +90,7 @@ function GroupCard({ view }: { view: GroupView }) {
   const { group, state, unread, loaded } = view
   const lastDate = state.expenses.reduce((d, x) => (x.date > d ? x.date : d), '')
   return (
-    <Link to={`/gruppi/${group.id}`} className="block rounded-3xl bg-card p-4 font-poster hover:bg-fill/60 active:bg-fill">
+    <Link to={`/gruppi/${group.id}`} className="block rounded-3xl bg-card p-4 hover:bg-fill/60 active:bg-fill">
       <span className="flex items-center gap-3">
         {loaded && safePhoto(state.info.photo) ? (
           <img src={safePhoto(state.info.photo)} alt="" aria-hidden="true" className="size-14 shrink-0 rounded-2xl object-cover" />
@@ -343,7 +343,7 @@ export function GroupJoinPage() {
                   role="radio"
                   aria-checked={choice === o.id}
                   onClick={() => setChoice(o.id)}
-                  className={`flex h-14 w-full items-center rounded-xl px-4 text-left text-lg font-medium ${choice === o.id ? 'bg-brand text-white' : 'bg-card'}`}
+                  className={`flex h-14 w-full items-center rounded-2xl px-4 text-left text-lg font-medium ${choice === o.id ? 'bg-brand text-white' : 'bg-card'}`}
                 >
                   {o.label}
                 </button>

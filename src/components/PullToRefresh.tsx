@@ -24,6 +24,8 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<unknown>
       setPull(0)
     }
     const onStart = (e: TouchEvent) => {
+      // dentro un foglio aperto il dito trascina il foglio, non aggiorna
+      if ((e.target as Element | null)?.closest?.('[data-sheet]')) return (startY.current = null)
       startY.current = !busy.current && window.scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null
     }
     const onMove = (e: TouchEvent) => {
@@ -74,7 +76,7 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<unknown>
       style={{ top: `calc(env(safe-area-inset-top) + ${pulling ? 4 + pull * 0.6 : 60}px)` }}
     >
       <span
-        className="flex items-center gap-2 rounded-full bg-card px-4 py-2 text-base font-semibold text-ink shadow-lg ring-1 ring-line"
+        className="glass-strong flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold text-ink"
         style={{ opacity: pulling ? Math.min(1, pull / threshold) : 1 }}
       >
         {state.kind === 'busy' ? (

@@ -65,10 +65,13 @@ function BudgetBar({ spent, fixed, budget }: { spent: number; fixed: number; bud
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.min(100, Math.round((spent / budget) * 100))}
-      className="mt-2 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-white/15"
+      className="relative mt-2.5 block h-3 overflow-hidden rounded-full bg-white/[.12] shadow-[inset_0_1px_2px_rgba(0,0,0,.4),inset_0_-1px_0_rgba(255,255,255,.12)]"
     >
-      {spent > 0 && <span className="rounded-full bg-hero-out" style={{ width: width(spent) }} />}
-      {fixed > 0 && <span className="rounded-full bg-hero-out/50" style={{ width: width(fixed) }} />}
+      {/* un tubo di vetro che si riempie di liquido quando apri il mese */}
+      <span className="absolute inset-0 flex origin-left animate-[fill-in_1s_var(--ease-spring)] gap-0.5">
+        {spent > 0 && <span className="rounded-full bg-[linear-gradient(180deg,#ffa27a,var(--color-hero-out)_55%,#e65d2a)] shadow-[inset_0_1px_0_rgba(255,255,255,.5),inset_-3px_0_4px_-2px_rgba(255,255,255,.35)]" style={{ width: width(spent) }} />}
+        {fixed > 0 && <span className="rounded-full bg-hero-out/45 shadow-[inset_0_1px_0_rgba(255,255,255,.25)]" style={{ width: width(fixed) }} />}
+      </span>
     </span>
   )
 }
@@ -92,10 +95,10 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
       : undefined
 
   return (
-    <section aria-label={`Il mese: ${monthLabel(month)}`} className="mb-6 break-inside-avoid rounded-3xl bg-hero p-5 text-white">
+    <section aria-label={`Il mese: ${monthLabel(month)}`} className="hero-surface mb-6 break-inside-avoid rounded-3xl p-5 pt-6">
       <Link to={movements} className="block">
         <span className="block text-base text-white/85">Hai speso</span>
-        <span className="mt-0.5 block text-[min(3.25rem,13vw)] leading-none font-extrabold tracking-tight tabular-nums">{exact(f.expense)}</span>
+        <span className="mt-1 block text-[min(3.75rem,15vw)] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums">{exact(f.expense)}</span>
       </Link>
 
       {limit && (
@@ -120,7 +123,7 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
             )}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-lg font-semibold">{free < 0 ? '⚠ Oltre il budget' : f.current ? 'Restano' : 'Avanzati'}</p>
-              <p className="text-2xl font-extrabold tracking-tight tabular-nums">{exact(Math.abs(free))}</p>
+              <p className="text-[1.75rem] font-extrabold tracking-[-0.025em] tabular-nums">{exact(Math.abs(free))}</p>
             </div>
           </div>
 
@@ -135,7 +138,7 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
         </>
       )}
 
-      <div className="mt-4 space-y-1.5 border-t border-white/20 pt-3">
+      <div className="mt-4 space-y-1.5 border-t border-white/[.12] pt-3">
         {f.income > 0 ? (
           <HeroRow
             label={f.estimated ? 'Entrate previste' : 'Entrate'}
@@ -225,7 +228,7 @@ export function ManageWidget() {
     { to: '/debiti', label: 'Debiti', icon: icons.debiti },
   ]
   return (
-    <nav aria-label="Gestisci il mese" className="mb-6 grid break-inside-avoid grid-cols-4 gap-2">
+    <nav aria-label="Gestisci il mese" className="mb-6 grid break-inside-avoid grid-cols-4 gap-2 lg:hidden">
       {items.map(({ to, label, icon: Icon }) => (
         <Link key={to} to={to} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2 text-center text-sm font-medium hover:bg-fill/60 active:bg-fill">
           <Icon className="size-[22px]" strokeWidth={1.9} aria-hidden="true" />

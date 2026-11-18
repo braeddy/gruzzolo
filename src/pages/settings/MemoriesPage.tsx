@@ -36,7 +36,7 @@ export function MemoriesPage() {
           aria-label="Aggiungi un ricordo"
           className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <button type="submit" disabled={!text.trim()} aria-label="Aggiungi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white disabled:opacity-30">
+        <button type="submit" disabled={!text.trim()} aria-label="Aggiungi" className="glass-tint grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30">
           <ArrowUp className="size-5" aria-hidden="true" />
         </button>
       </form>

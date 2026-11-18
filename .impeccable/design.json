@@ -1,0 +1,810 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-18T16:41:18.622Z",
+  "title": "Design System: Gruzzolo",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Verde Gruzzolo",
+        "canonical": "#00855a",
+        "oklch": "oklch(54.5% 0.120 161.9)",
+        "tonalRamp": [
+          "#001600",
+          "#003410",
+          "#00542d",
+          "#00754b",
+          "#29986c",
+          "#54bc8e",
+          "#7ae2b1",
+          "#a1ffd6"
+        ]
+      },
+      "brand-strong": {
+        "role": "primary",
+        "displayName": "Verde Gruzzolo scuro",
+        "canonical": "#006f4b",
+        "oklch": "oklch(47.9% 0.105 162.3)",
+        "tonalRamp": [
+          "#001600",
+          "#003314",
+          "#005230",
+          "#0b734f",
+          "#3c966f",
+          "#62ba91",
+          "#87dfb5",
+          "#acffd9"
+        ]
+      },
+      "brand-ink": {
+        "role": "primary",
+        "displayName": "Verde inchiostro",
+        "canonical": "#006a46",
+        "oklch": "oklch(46.3% 0.103 161.3)",
+        "tonalRamp": [
+          "#001500",
+          "#003313",
+          "#005230",
+          "#14734e",
+          "#40956e",
+          "#65b990",
+          "#8adeb4",
+          "#afffd9"
+        ]
+      },
+      "brand-light": {
+        "role": "primary",
+        "displayName": "Verde luce",
+        "canonical": "#34e0a3",
+        "oklch": "oklch(80.8% 0.161 163.6)",
+        "tonalRamp": [
+          "#001800",
+          "#00380c",
+          "#005928",
+          "#007b46",
+          "#009f67",
+          "#00c388",
+          "#42e9ac",
+          "#80ffd2"
+        ]
+      },
+      "brand-soft": {
+        "role": "primary",
+        "displayName": "Verde tenue",
+        "canonical": "#dcf4e9",
+        "oklch": "oklch(94.7% 0.029 166.5)",
+        "tonalRamp": [
+          "#010f08",
+          "#172a22",
+          "#33473f",
+          "#52675e",
+          "#72887e",
+          "#95aba1",
+          "#b8d0c5",
+          "#ddf5ea"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Sfondo",
+        "canonical": "#eef2ef",
+        "oklch": "oklch(95.7% 0.006 153.8)",
+        "tonalRamp": [
+          "#090c0a",
+          "#232624",
+          "#404341",
+          "#5f6260",
+          "#808381",
+          "#a2a6a3",
+          "#c6cac7",
+          "#ecf0ed"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Scheda",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Campo",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Inchiostro",
+        "canonical": "#12201a",
+        "oklch": "oklch(22.8% 0.023 165.8)",
+        "tonalRamp": [
+          "#030e09",
+          "#1a2922",
+          "#37463f",
+          "#56665e",
+          "#76877f",
+          "#98aaa2",
+          "#bccec6",
+          "#e1f4eb"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Grigio leggibile",
+        "canonical": "#4a5751",
+        "oklch": "oklch(44.4% 0.019 166.0)",
+        "tonalRamp": [
+          "#040e09",
+          "#1c2823",
+          "#394540",
+          "#58655f",
+          "#788680",
+          "#9ba9a2",
+          "#becdc6",
+          "#e3f3eb"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Linea",
+        "canonical": "#e6e9e5",
+        "oklch": "oklch(93.1% 0.006 137.8)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#242623",
+          "#404340",
+          "#5f625f",
+          "#808380",
+          "#a3a6a2",
+          "#c7cac6",
+          "#ecefeb"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "Riempimento",
+        "canonical": "#eef1ed",
+        "oklch": "oklch(95.5% 0.006 137.8)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#242623",
+          "#404340",
+          "#5f625f",
+          "#808380",
+          "#a3a6a2",
+          "#c7cac6",
+          "#ecefeb"
+        ]
+      },
+      "fill-strong": {
+        "role": "neutral",
+        "displayName": "Riempimento forte",
+        "canonical": "#dfe4df",
+        "oklch": "oklch(91.4% 0.009 145.5)",
+        "tonalRamp": [
+          "#090c09",
+          "#232623",
+          "#3f433f",
+          "#5e635e",
+          "#7f847f",
+          "#a2a6a2",
+          "#c6cbc6",
+          "#ebf0eb"
+        ]
+      },
+      "thumb": {
+        "role": "neutral",
+        "displayName": "Pillola dei selettori",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "in": {
+        "role": "secondary",
+        "displayName": "Azzurro entrate",
+        "canonical": "#2a78d6",
+        "oklch": "oklch(57.5% 0.163 255.5)",
+        "tonalRamp": [
+          "#000042",
+          "#00196c",
+          "#003c95",
+          "#055fba",
+          "#3582e1",
+          "#59a6ff",
+          "#7eccff",
+          "#a9f2ff"
+        ]
+      },
+      "in-ink": {
+        "role": "secondary",
+        "displayName": "Azzurro entrate, testo",
+        "canonical": "#1c5aa8",
+        "oklch": "oklch(47.3% 0.140 256.4)",
+        "tonalRamp": [
+          "#00003e",
+          "#001c66",
+          "#003e8a",
+          "#2360af",
+          "#4683d4",
+          "#68a7fb",
+          "#8cccff",
+          "#b0f2ff"
+        ]
+      },
+      "in-soft": {
+        "role": "secondary",
+        "displayName": "Azzurro entrate, sfondo",
+        "canonical": "#e7f0fb",
+        "oklch": "oklch(95.2% 0.018 253.3)",
+        "tonalRamp": [
+          "#060c12",
+          "#1f262e",
+          "#3c434b",
+          "#5a626b",
+          "#7b838d",
+          "#9ea6b0",
+          "#c1cad5",
+          "#e6effa"
+        ]
+      },
+      "out": {
+        "role": "secondary",
+        "displayName": "Arancione uscite",
+        "canonical": "#eb6834",
+        "oklch": "oklch(67.1% 0.175 40.6)",
+        "tonalRamp": [
+          "#320000",
+          "#5b0000",
+          "#860000",
+          "#ad2d00",
+          "#d5531b",
+          "#fd7845",
+          "#ff9e6c",
+          "#ffc99b"
+        ]
+      },
+      "out-ink": {
+        "role": "secondary",
+        "displayName": "Arancione uscite, testo",
+        "canonical": "#b3401e",
+        "oklch": "oklch(52.8% 0.157 36.5)",
+        "tonalRamp": [
+          "#300000",
+          "#590000",
+          "#810500",
+          "#a73510",
+          "#ce5938",
+          "#f67d5b",
+          "#ffa27f",
+          "#ffcaa7"
+        ]
+      },
+      "out-soft": {
+        "role": "secondary",
+        "displayName": "Arancione uscite, sfondo",
+        "canonical": "#fcece6",
+        "oklch": "oklch(95.4% 0.019 41.8)",
+        "tonalRamp": [
+          "#120805",
+          "#2d221e",
+          "#4b3f3a",
+          "#6b5e59",
+          "#8d7f79",
+          "#b0a19c",
+          "#d5c5c0",
+          "#fbebe5"
+        ]
+      },
+      "saved": {
+        "role": "secondary",
+        "displayName": "Verde acqua da parte",
+        "canonical": "#1baf7a",
+        "oklch": "oklch(66.9% 0.141 162.1)",
+        "tonalRamp": [
+          "#001700",
+          "#00360b",
+          "#005729",
+          "#007848",
+          "#009b68",
+          "#37c08a",
+          "#65e5ad",
+          "#8effd2"
+        ]
+      },
+      "saved-ink": {
+        "role": "secondary",
+        "displayName": "Verde acqua, testo",
+        "canonical": "#0a6b4c",
+        "oklch": "oklch(46.9% 0.096 164.3)",
+        "tonalRamp": [
+          "#001502",
+          "#003218",
+          "#005134",
+          "#187253",
+          "#429473",
+          "#67b895",
+          "#8bddb9",
+          "#b0ffde"
+        ]
+      },
+      "saved-soft": {
+        "role": "secondary",
+        "displayName": "Verde acqua, sfondo",
+        "canonical": "#dcf4e9",
+        "oklch": "oklch(94.7% 0.029 166.5)",
+        "tonalRamp": [
+          "#010f08",
+          "#172a22",
+          "#33473f",
+          "#52675e",
+          "#72887e",
+          "#95aba1",
+          "#b8d0c5",
+          "#ddf5ea"
+        ]
+      },
+      "friends": {
+        "role": "secondary",
+        "displayName": "Viola amici",
+        "canonical": "#6250d6",
+        "oklch": "oklch(52.7% 0.197 283.4)",
+        "tonalRamp": [
+          "#120048",
+          "#250072",
+          "#3e219f",
+          "#5945ca",
+          "#786af2",
+          "#988eff",
+          "#bbb6ff",
+          "#e0deff"
+        ]
+      },
+      "friends-ink": {
+        "role": "secondary",
+        "displayName": "Viola amici, testo",
+        "canonical": "#4f3db8",
+        "oklch": "oklch(45.7% 0.185 282.9)",
+        "tonalRamp": [
+          "#110045",
+          "#24006f",
+          "#3c249c",
+          "#5849c4",
+          "#776deb",
+          "#9791ff",
+          "#bab7ff",
+          "#e0dfff"
+        ]
+      },
+      "friends-soft": {
+        "role": "secondary",
+        "displayName": "Viola amici, sfondo",
+        "canonical": "#efebfb",
+        "oklch": "oklch(94.8% 0.022 297.4)",
+        "tonalRamp": [
+          "#0c0913",
+          "#26232e",
+          "#43404c",
+          "#625f6c",
+          "#83808e",
+          "#a6a2b1",
+          "#cac6d6",
+          "#f0ecfc"
+        ]
+      },
+      "hero": {
+        "role": "neutral",
+        "displayName": "Riquadro del mese",
+        "canonical": "#142a21",
+        "oklch": "oklch(26.3% 0.033 165.7)",
+        "tonalRamp": [
+          "#000f08",
+          "#142a21",
+          "#31483e",
+          "#50675d",
+          "#70897e",
+          "#92aca0",
+          "#b6d0c4",
+          "#dbf6e9"
+        ]
+      },
+      "hero-out": {
+        "role": "secondary",
+        "displayName": "Arancione brace",
+        "canonical": "#ff7a45",
+        "oklch": "oklch(72.7% 0.176 41.2)",
+        "tonalRamp": [
+          "#320000",
+          "#5b0000",
+          "#860000",
+          "#ad2d00",
+          "#d55317",
+          "#fd7843",
+          "#ff9e6a",
+          "#ffc999"
+        ]
+      },
+      "hero-saved": {
+        "role": "secondary",
+        "displayName": "Verde acqua acceso",
+        "canonical": "#3ee0a5",
+        "oklch": "oklch(81.0% 0.157 163.8)",
+        "tonalRamp": [
+          "#001800",
+          "#00370d",
+          "#005929",
+          "#007b47",
+          "#009e68",
+          "#00c38a",
+          "#4ae9ad",
+          "#82ffd3"
+        ]
+      },
+      "poster": {
+        "role": "neutral",
+        "displayName": "Notte viola",
+        "canonical": "#231c50",
+        "oklch": "oklch(26.9% 0.092 284.5)",
+        "tonalRamp": [
+          "#0b002f",
+          "#221b4f",
+          "#3d3970",
+          "#5c5993",
+          "#7c7ab7",
+          "#9e9ddd",
+          "#c2c1ff",
+          "#e7e7ff"
+        ]
+      },
+      "good": {
+        "role": "tertiary",
+        "displayName": "Bene",
+        "canonical": "#0ca30c",
+        "oklch": "oklch(62.1% 0.207 142.6)",
+        "tonalRamp": [
+          "#001600",
+          "#003500",
+          "#005700",
+          "#007b00",
+          "#009f00",
+          "#43c33e",
+          "#77e770",
+          "#a6ff9e"
+        ]
+      },
+      "good-ink": {
+        "role": "tertiary",
+        "displayName": "Bene, testo",
+        "canonical": "#006300",
+        "oklch": "oklch(43.3% 0.147 142.5)",
+        "tonalRamp": [
+          "#001400",
+          "#003300",
+          "#005300",
+          "#1f751b",
+          "#469841",
+          "#6abc64",
+          "#8ee187",
+          "#b5ffae"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Attenzione",
+        "canonical": "#fab219",
+        "oklch": "oklch(81.1% 0.164 78.5)",
+        "tonalRamp": [
+          "#260000",
+          "#4a0d00",
+          "#6e2e00",
+          "#924f00",
+          "#b67200",
+          "#dc9500",
+          "#ffba2a",
+          "#ffe16d"
+        ]
+      },
+      "warn-ink": {
+        "role": "tertiary",
+        "displayName": "Attenzione, testo",
+        "canonical": "#8a5a00",
+        "oklch": "oklch(50.8% 0.108 73.3)",
+        "tonalRamp": [
+          "#230000",
+          "#421700",
+          "#633600",
+          "#855600",
+          "#a9772e",
+          "#ce9a53",
+          "#f4be77",
+          "#ffe49c"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Problema",
+        "canonical": "#d03b3b",
+        "oklch": "oklch(57.5% 0.186 25.2)",
+        "tonalRamp": [
+          "#340000",
+          "#5e0000",
+          "#890000",
+          "#b31923",
+          "#dc4645",
+          "#ff6d66",
+          "#ff958c",
+          "#ffc1b6"
+        ]
+      },
+      "bad-ink": {
+        "role": "tertiary",
+        "displayName": "Problema, testo",
+        "canonical": "#a32020",
+        "oklch": "oklch(46.7% 0.167 26.6)",
+        "tonalRamp": [
+          "#320000",
+          "#5b0000",
+          "#850001",
+          "#ac2a28",
+          "#d45149",
+          "#fc756b",
+          "#ff9a8e",
+          "#ffc5b7"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "hero-figure": {
+        "displayName": "Cifra del mese",
+        "purpose": "Solo «Hai speso» nel riquadro scuro."
+      },
+      "display": {
+        "displayName": "Titolo grande",
+        "purpose": "Titolo delle quattro sezioni; scorrendo diventa il titolo piccolo della barra."
+      },
+      "headline": {
+        "displayName": "Titolo di sezione",
+        "purpose": "Sopra le schede, sullo sfondo."
+      },
+      "title": {
+        "displayName": "Titolo della barra",
+        "purpose": "Sottopagine e fogli."
+      },
+      "body": {
+        "displayName": "Testo",
+        "purpose": "Il testo normale, 16px."
+      },
+      "detail": {
+        "displayName": "Dettaglio",
+        "purpose": "Righe secondarie, il minimo."
+      },
+      "tab-label": {
+        "displayName": "Etichetta della barra",
+        "purpose": "Solo la capsula in basso, in px."
+      }
+    },
+    "shadows": [
+      {
+        "name": "glass",
+        "value": "inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim), 0 0 0 0.5px var(--glass-line), 0 12px 32px -12px rgba(14,40,30,.28), 0 2px 8px -2px rgba(14,40,30,.08)",
+        "purpose": "Tutto ciò che galleggia; insieme a backdrop-filter: blur(24px) saturate(1.8)."
+      },
+      {
+        "name": "glass-tint",
+        "value": "inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.14), 0 10px 22px -10px rgba(0,110,74,.7), 0 2px 6px -2px rgba(0,80,54,.35)",
+        "purpose": "Vetro verde delle azioni principali."
+      },
+      {
+        "name": "hero",
+        "value": "inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.06), 0 3px 8px -4px rgba(6,40,27,.35)",
+        "purpose": "Il riquadro scuro del mese e dei gruppi."
+      },
+      {
+        "name": "sheet",
+        "value": "inset 0 1px 0 rgba(255,255,255,.55), 0 -10px 40px -12px rgba(0,0,0,.3)",
+        "purpose": "Il foglio che sale."
+      },
+      {
+        "name": "thumb",
+        "value": "0 1px 2px rgba(0,0,0,.1), 0 4px 12px -4px rgba(0,0,0,.16)",
+        "purpose": "La pillola dei selettori."
+      },
+      {
+        "name": "glass-off",
+        "value": "0 0 0 1px var(--color-line), 0 6px 18px -10px rgba(0,0,0,.25)",
+        "purpose": "Vetro spento (interruttore, Riduci trasparenza): superficie piena color scheda."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.32, 1.15, 0.52, 1)",
+        "purpose": "Molla leggera: pressioni, goccia attiva, pillola dei selettori, interruttori, riempimento del budget (1s)."
+      },
+      {
+        "name": "ease-soft",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Uscita morbida: veli, foglio che sale (0.5s), sfondo del foglio (0.35s)."
+      },
+      {
+        "name": "sheet-out",
+        "value": "cubic-bezier(0.4, 0, 1, 1) 0.36s",
+        "purpose": "Il foglio che scende chiudendosi."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation/transition 0.01ms",
+        "purpose": "Con Riduci movimento tutto arriva subito alla fine."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lg",
+        "value": "64rem",
+        "purpose": "Da qui pannello laterale di vetro al posto della capsula e fogli al centro."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Pulsante principale",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Vetro verde: solo per le azioni principali.",
+      "html": "<button class=\"ds-btn-primary\">Salva il movimento</button>",
+      "css": ".ds-btn-primary { color: #fff; background: linear-gradient(180deg, #0a9a68 0%, #00855a 50%, #00744e 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.14), 0 10px 22px -10px rgba(0,110,74,.7), 0 2px 6px -2px rgba(0,80,54,.35); font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; font-size: 1.125rem; font-weight: 600; min-height: 3.25rem; padding: .5rem 1.5rem; border: none; border-radius: 9999px; cursor: pointer; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1), filter .3s; } .ds-btn-primary:hover { filter: brightness(1.05); } .ds-btn-primary:active { transform: scale(.97); } .ds-btn-primary:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    },
+    {
+      "name": "Pulsante secondario",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Pillola grigia trasparente per le azioni normali.",
+      "html": "<button class=\"ds-btn-secondary\">Annulla</button>",
+      "css": ".ds-btn-secondary { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; font-size: 1.125rem; font-weight: 600; min-height: 3.25rem; padding: .5rem 1.5rem; border: none; border-radius: 9999px; color: var(--color-ink, #12201a); background: rgba(18,32,26,.07); cursor: pointer; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1), background-color .3s; } .ds-btn-secondary:hover { background: rgba(18,32,26,.1); } .ds-btn-secondary:active { transform: scale(.97); } .ds-btn-secondary:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    },
+    {
+      "name": "Pulsante tondo di vetro",
+      "kind": "button",
+      "refersTo": "icon-button-glass",
+      "description": "Nella barra in alto: indietro, chiudi, mese prima/dopo, impostazioni.",
+      "html": "<button class=\"ds-icon-glass\" aria-label=\"Indietro\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m15 18-6-6 6-6\"/></svg></button>",
+      "css": ".ds-icon-glass { background: linear-gradient(180deg, var(--glass-sheen, rgba(255,255,255,.28)), transparent 55%), var(--glass-bg, rgba(255,255,255,.7)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.45), 0 0 0 .5px rgba(18,32,26,.07), 0 12px 32px -12px rgba(14,40,30,.28), 0 2px 8px -2px rgba(14,40,30,.08); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: none; border-radius: 9999px; color: var(--color-ink, #12201a); cursor: pointer; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-icon-glass:active { transform: scale(.9); } .ds-icon-glass:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Scelta rapida; quella scelta è verde pieno, mai vetro.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">🍕 Cibo</button><button class=\"ds-chip\" aria-pressed=\"false\">🚌 Trasporti</button></div>",
+      "css": ".ds-chips { display: flex; gap: .5rem; } .ds-chip { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: inline-flex; align-items: center; gap: .375rem; height: 2.75rem; padding: 0 1rem; border: none; border-radius: 9999px; font-size: 1rem; font-weight: 500; color: var(--color-ink, #12201a); background: rgba(18,32,26,.07); cursor: pointer; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1), background-color .3s; } .ds-chip:hover { background: rgba(18,32,26,.1); } .ds-chip:active { transform: scale(.95); } .ds-chip[aria-pressed=\"true\"] { background: var(--color-brand, #00855a); color: #fff; } .ds-chip:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo pieno con bordo sottile; fuoco verde.",
+      "html": "<label class=\"ds-field\"><span>Nota</span><input class=\"ds-input\" placeholder=\"pizza 12 €\"></label>",
+      "css": ".ds-field { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: block; } .ds-field span { display: block; margin-bottom: .375rem; font-size: 1rem; font-weight: 600; color: var(--color-ink, #12201a); } .ds-input { box-sizing: border-box; width: 100%; height: 3rem; padding: 0 1rem; font: inherit; font-size: 1rem; color: var(--color-ink, #12201a); background: var(--color-field, #fff); border: 1px solid var(--color-line, #e6e9e5); border-radius: 1rem; outline: none; transition: border-color .2s, box-shadow .2s; } .ds-input:focus { border-color: var(--color-brand, #00855a); box-shadow: 0 0 0 2px rgba(0,133,90,.2); }"
+    },
+    {
+      "name": "Scheda",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Contenuto pieno: titolo fuori, riquadro bianco a 24px senza bordi né ombre.",
+      "html": "<section class=\"ds-widget\"><h2>Movimenti</h2><div class=\"ds-card\"><div class=\"ds-row\"><span>🍕 Pizza</span><b>12,00 €</b></div><div class=\"ds-row\"><span>🚌 Autobus</span><b>2,00 €</b></div></div></section>",
+      "css": ".ds-widget { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; color: var(--color-ink, #12201a); } .ds-widget h2 { margin: 0 0 .5rem; padding: 0 .25rem; font-size: 1.125rem; font-weight: 700; } .ds-card { background: var(--color-card, #fff); border-radius: 1.5rem; overflow: hidden; } .ds-row { display: flex; justify-content: space-between; align-items: center; min-height: 3.5rem; padding: .75rem 1rem; font-size: 1rem; box-sizing: border-box; } .ds-row + .ds-row { border-top: 1px solid var(--color-line, #e6e9e5); } .ds-row b { font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Barra delle sezioni",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Capsula di vetro con goccia attiva che scivola, e accanto il cerchio verde Aggiungi.",
+      "html": "<nav class=\"ds-tabs\"><ul class=\"ds-capsule\"><span class=\"ds-drop\"></span><li class=\"on\">Mese</li><li>Movimenti</li><li>Gruppi</li><li>Consulente</li></ul><a class=\"ds-add\" href=\"#\" aria-label=\"Aggiungi\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></a></nav>",
+      "css": ".ds-tabs { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: flex; align-items: center; gap: .5rem; max-width: 36rem; } .ds-capsule { background: linear-gradient(180deg, var(--glass-sheen, rgba(255,255,255,.28)), transparent 55%), var(--glass-bg-strong, rgba(255,255,255,.82)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.45), 0 0 0 .5px rgba(18,32,26,.07), 0 12px 32px -12px rgba(14,40,30,.28), 0 2px 8px -2px rgba(14,40,30,.08); position: relative; display: flex; flex: 1; height: 64px; margin: 0; padding: 0 4px; list-style: none; border-radius: 9999px; align-items: center; } .ds-capsule li { position: relative; flex: 1; display: grid; place-items: center; height: 56px; font-size: 11px; font-weight: 600; letter-spacing: -.01em; color: rgba(18,32,26,.75); } .ds-capsule li.on { color: var(--color-brand-ink, #006a46); } .ds-drop { position: absolute; top: 4px; left: 4px; height: 56px; width: calc((100% - 8px) / 4); border-radius: 9999px; background: rgba(18,32,26,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.85); transition: transform .5s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add { color: #fff; background: linear-gradient(180deg, #0a9a68 0%, #00855a 50%, #00744e 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.14), 0 10px 22px -10px rgba(0,110,74,.7), 0 2px 6px -2px rgba(0,80,54,.35); display: grid; place-items: center; width: 64px; height: 64px; flex-shrink: 0; border-radius: 9999px; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add:active { transform: scale(.9); } .ds-add:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    },
+    {
+      "name": "Riquadro del mese",
+      "kind": "custom",
+      "refersTo": "month-hero",
+      "description": "L'unico oggetto scuro: «Hai speso» enorme e il tubo del budget che si riempie.",
+      "html": "<section class=\"ds-hero\"><span class=\"ds-hero-label\">Hai speso</span><span class=\"ds-hero-figure\">842,30 €</span><span class=\"ds-hero-label\">su <b>1.400 €</b> di budget</span><span class=\"ds-tube\"><span class=\"ds-liquid\" style=\"width:60%\"></span><span class=\"ds-fixed\" style=\"width:12%\"></span></span><div class=\"ds-hero-row\"><span>Restano</span><b>392,70 €</b></div></section>",
+      "css": "@keyframes ds-fill { from { transform: scaleX(0); } } .ds-hero { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: block; color: #fff; border-radius: 2rem; padding: 1.5rem 1.25rem 1.25rem; background: radial-gradient(110% 85% at 100% 0%, rgba(52,214,160,.34), transparent 58%), radial-gradient(90% 75% at 0% 100%, rgba(42,120,214,.22), transparent 62%), linear-gradient(160deg, #1a352b, #0e1d17); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.06), 0 3px 8px -4px rgba(6,40,27,.35); } .ds-hero-label { display: block; font-size: 1rem; color: rgba(255,255,255,.85); } .ds-hero-label b { color: #fff; } .ds-hero-figure { display: block; margin: .25rem 0 .5rem; font-size: min(3.75rem, 15vw); line-height: .95; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .ds-tube { position: relative; display: flex; gap: 2px; height: .75rem; margin-top: .625rem; overflow: hidden; border-radius: 9999px; background: rgba(255,255,255,.12); box-shadow: inset 0 1px 2px rgba(0,0,0,.4), inset 0 -1px 0 rgba(255,255,255,.12); transform-origin: left; animation: ds-fill 1s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-liquid { border-radius: 9999px; background: linear-gradient(180deg, #ffa27a, #ff7a45 55%, #e65d2a); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset -3px 0 4px -2px rgba(255,255,255,.35); } .ds-fixed { border-radius: 9999px; background: rgba(255,122,69,.45); } .ds-hero-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1rem; font-size: 1.125rem; font-weight: 600; } .ds-hero-row b { font-size: 1.75rem; font-weight: 800; letter-spacing: -.025em; font-variant-numeric: tabular-nums; } @media (prefers-reduced-motion: reduce) { .ds-tube { animation: none; } }"
+    },
+    {
+      "name": "Selettore a segmenti",
+      "kind": "custom",
+      "refersTo": "chip",
+      "description": "La scelta è una pillola che scivola sotto l'opzione toccata.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><span class=\"ds-thumb\"></span><button aria-checked=\"true\" role=\"radio\">Uscita</button><button role=\"radio\" aria-checked=\"false\">Entrata</button></div>",
+      "css": ".ds-seg { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; position: relative; display: flex; padding: 4px; border-radius: 9999px; background: rgba(18,32,26,.07); max-width: 20rem; } .ds-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - .5rem) / 2); border-radius: 9999px; background: var(--color-thumb, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 4px 12px -4px rgba(0,0,0,.16); transition: transform .5s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-seg button { position: relative; flex: 1; min-height: 2.5rem; border: none; background: none; border-radius: 9999px; font: inherit; font-size: 1rem; font-weight: 600; color: var(--color-muted, #4a5751); cursor: pointer; } .ds-seg button[aria-checked=\"true\"] { color: var(--color-ink, #12201a); } .ds-seg button:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Il vetro sopra il foglio",
+    "overview": "Gruzzolo segue Liquid Glass come lo usa Apple in iOS 26: i contenuti sono fogli pieni, bianchi e calmi, appoggiati su uno sfondo con una sfumatura tenue (verde menta in alto a sinistra, azzurro in alto a destra, neutro in basso, fermo mentre si scorre). Sopra i contenuti galleggiano solo i comandi: la capsula delle sezioni, il cerchio verde «Aggiungi», i pulsanti tondi in alto, «Annulla». Quelli sono di vetro e lasciano intravedere la sfumatura.\n\nIn cima alla pagina del mese c'è un solo oggetto scuro, il riquadro del mese, con una luce dentro: lì si legge in un'occhiata quanto hai speso sul budget. Tutto il resto è chiaro, piatto, senza bordi né ombre. Premium vuol dire curato e calmo, non decorato: niente «glassmorphism» su tutto e niente cruscotto grigio a riquadri.\n\nSafari non sa fare la vera rifrazione della lente di Apple: qui il vetro è sfocatura + saturazione + un riflesso sul bordo superiore + un'ombra morbida. Basta questo; non si simula la lente con trucchi.",
+    "keyCharacteristics": [
+      "Vetro solo sullo strato che galleggia; contenuti pieni.",
+      "Un oggetto scuro per schermata (il riquadro del mese, o quello viola del gruppo).",
+      "Verde brand per azioni principali e selezioni; colori dei soldi fissi.",
+      "Tutto in pillole e angoli morbidi concentrici.",
+      "Movimento a molla leggera; fermo con «Riduci movimento».",
+      "Il vetro diventa pieno con «Riduci trasparenza», «Aumenta contrasto» o l'interruttore «Effetto vetro»."
+    ],
+    "rules": [
+      {
+        "name": "La regola dei colori che non cambiano",
+        "body": "Azzurro entrate, arancione uscite, verde acqua da parte, viola amici, verde brand azioni: ovunque, nel tema chiaro e scuro. Verde e rosso non si usano per entrate e uscite (non passano il controllo per il daltonismo).",
+        "section": "colors"
+      },
+      {
+        "name": "La regola dei nomi, non dei valori",
+        "body": "Nei componenti solo i nomi (`bg-card`, `text-muted`, `bg-out-soft`): il tema scuro ridefinisce i valori sotto `data-tema=\"scuro\"`. Niente `bg-white` né colori Tailwind fissi, tranne il bianco dentro il riquadro scuro.",
+        "section": "colors"
+      },
+      {
+        "name": "La regola del rem",
+        "body": "Tutte le misure di testo in rem, perché «Grandezza del testo» deve cambiare tutto; l'eccezione sono solo la barra in basso e il suo pallino delle novità.",
+        "section": "typography"
+      },
+      {
+        "name": "La regola del vetro che galleggia",
+        "body": "Il vetro c'è solo su quello che sta sopra i contenuti (barre, pulsanti tondi, capsula, pannello laterale, «Annulla», «Tira giù per aggiornare», la casella della chat). Mai su schede, righe, elenchi o fogli con moduli.",
+        "section": "elevation"
+      },
+      {
+        "name": "La regola dell'oggetto scuro",
+        "body": "Un solo blocco scuro per schermata, in cima: il riquadro del mese, o quello viola nei gruppi.",
+        "section": "elevation"
+      },
+      {
+        "name": "La regola del vetro che si spegne",
+        "body": "Con «Riduci trasparenza», «Aumenta contrasto», l'interruttore «Effetto vetro» spento o un browser che non sfoca, ogni vetro diventa una superficie piena color scheda con un bordo sottile (netto con «Aumenta contrasto») e il velo diventa lo sfondo pieno. Ogni nuovo vetro deve usare le classi `.glass`, così si spegne da solo.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** mettere i contenuti in schede piene (`bg-card`, 24px) sullo sfondo con la sfumatura.",
+      "**Do** usare le classi `.glass`, `.glass-strong` e `.glass-tint` per tutto quello che galleggia, così il vetro si spegne da solo quando serve.",
+      "**Do** usare il verde brand per azioni principali e selezioni, e `glass-tint` solo per le azioni.",
+      "**Do** tenere testi normalmente a 1rem (minimo 0.875rem) e tutto ciò che si tocca alto almeno 2.75rem (44px).",
+      "**Do** usare la molla (`--ease-spring`) per pressioni e cose che scivolano, l'uscita morbida (`--ease-soft`) per veli e fogli; con «Riduci movimento» tutto arriva subito alla fine.",
+      "**Do** aprire modifica e inserimento in un foglio che sale, con la «X» a sinistra e «Salva» a destra."
+    ],
+    "donts": [
+      "**Don't** mettere il vetro su schede, righe, elenchi, moduli o chip scelti.",
+      "**Don't** aggiungere un secondo blocco scuro nella stessa schermata.",
+      "**Don't** usare colori fissi o colori Tailwind nei componenti, né cambiare il significato dei colori dei soldi.",
+      "**Don't** usare misure `text-[Npx]` fuori dalla barra in basso.",
+      "**Don't** aggiungere bordi o ombre alle schede di contenuto.",
+      "**Don't** imitare la rifrazione della lente di Apple: vetro = sfocatura, saturazione, riflesso in alto, ombra morbida."
+    ]
+  }
+}

@@ -40,7 +40,7 @@ export function Shell() {
   const { pathname } = useLocation()
   const news = useGroupNews()
   return (
-    <div className="flex min-h-dvh flex-col lg:pl-64">
+    <div className="flex min-h-dvh flex-col lg:pl-66">
       <Sidebar news={news} />
       {/* in cima a ogni pagina: tira giù per aggiornare sincronizzazione e gruppi */}
       <PullToRefresh onRefresh={refreshAll} />
@@ -51,17 +51,17 @@ export function Shell() {
       {topLevel.has(pathname) && (
         <>
           {/* spazio vuoto alto quanto la barra, così l'ultimo contenuto non finisce sotto */}
-          <div aria-hidden="true" className="h-[calc(5.5rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden" />
-          <TabBar news={news} />
+          <div aria-hidden="true" className="h-[calc(64px+var(--tabbar-bottom)+0.5rem)] shrink-0 lg:hidden" />
+          <TabBar news={news} pathname={pathname} />
         </>
       )}
-      <UndoToast />
+      <UndoToast tabBar={topLevel.has(pathname)} />
     </div>
   )
 }
 
 /** dopo un'eliminazione: si può tornare indietro per qualche secondo */
-function UndoToast() {
+function UndoToast({ tabBar }: { tabBar: boolean }) {
   const offer = useUndoOffer()
   const { pathname } = useLocation()
   // cambiando pagina l'occasione è passata: non deve restare appesa sopra un'altra cosa
@@ -75,9 +75,12 @@ function UndoToast() {
   }, [pathname, shownOn])
   if (!offer) return null
   return (
-    <div role="status" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-1.5 pr-1.5 pl-4 text-base text-canvas lg:bottom-6">
+    <div
+      role="status"
+      className={`glass-strong fixed inset-x-4 z-40 mx-auto flex max-w-md animate-[pop-in_.45s_var(--ease-spring)] items-center gap-3 rounded-full py-1.5 pr-1.5 pl-5 text-base text-ink lg:bottom-6 ${tabBar ? 'bottom-[calc(64px+var(--tabbar-bottom)+0.75rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]'}`}
+    >
       <span className="min-w-0 flex-1">{offer.text}</span>
-      <button type="button" onClick={() => runUndo()} className="min-h-11 shrink-0 rounded-xl px-3 font-bold active:bg-canvas/10">
+      <button type="button" onClick={() => runUndo()} className="min-h-11 shrink-0 rounded-full px-4 font-bold text-brand-ink active:bg-ink/[.07]">
         Annulla
       </button>
     </div>
@@ -95,22 +98,22 @@ function Badge({ n }: { n: number }) {
 
 function TabItem({ to, label, icon: Icon, news }: { to: string; label: string; icon: (typeof sections)[number]['icon']; news: number }) {
   return (
-    <li className="min-w-0 flex-1">
+    <li className="relative min-w-0 flex-1">
       <NavLink
         to={to}
         end={to === '/'}
         className={({ isActive }) =>
           // misure in px: la barra resta uguale anche con il testo grande, così i nomi non escono
-          `flex h-[62px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-brand-ink' : 'text-muted'}`
+          `flex h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold tracking-[-0.01em] transition-[color,transform] duration-300 active:scale-95 ${isActive ? 'text-brand-ink' : 'text-ink/75'}`
         }
       >
         {({ isActive }) => (
           <>
             <span className="relative grid h-7 w-10 place-items-center">
-              <Icon className="size-6" strokeWidth={isActive ? 2.5 : 1.9} aria-hidden="true" />
+              <Icon className="size-6" strokeWidth={isActive ? 2.4 : 1.9} aria-hidden="true" />
               {to === '/gruppi' && <Badge n={news} />}
             </span>
-            <span className="max-w-full truncate px-0.5">{label}</span>
+            <span className="max-w-full truncate">{label}</span>
           </>
         )}
       </NavLink>
@@ -118,41 +121,58 @@ function TabItem({ to, label, icon: Icon, news }: { to: string; label: string; i
   )
 }
 
-function TabBar({ news }: { news: number }) {
-  const [a, b, c, d] = sections
+/**
+ * telefono: una capsula di vetro con le quattro sezioni, staccata dai bordi come in iOS 26, e accanto il cerchio verde per
+ * aggiungere, la cosa che si fa più spesso. Sotto la sezione attiva una goccia più chiara che scivola da una all'altra.
+ */
+function TabBar({ news, pathname }: { news: number; pathname: string }) {
+  const active = sections.findIndex((s) => s.to === pathname)
   return (
-    <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-0 z-30 bg-card/95 pb-safe backdrop-blur-md lg:hidden">
-      <ul className="mx-auto flex max-w-xl items-center">
-        <TabItem {...a} news={news} />
-        <TabItem {...b} news={news} />
-        {/* la cosa che si fa più spesso: sempre al centro, sempre sotto il pollice */}
-        <li className="flex min-w-0 flex-1 justify-center">
-          <Link to="/nuovo" aria-label="Aggiungi un movimento" title="Aggiungi" className="grid size-14 place-items-center rounded-full bg-brand text-white active:scale-95">
-            <icons.aggiungi className="size-7" strokeWidth={2.6} aria-hidden="true" />
-          </Link>
-        </li>
-        <TabItem {...c} news={news} />
-        <TabItem {...d} news={news} />
-      </ul>
-    </nav>
+    <>
+      {/* i contenuti che passano sotto la barra sfumano, invece di tagliarsi di netto */}
+      <div aria-hidden="true" className="edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(64px+var(--tabbar-bottom)+1rem)] lg:hidden" />
+      <nav aria-label="Sezioni" className="fixed inset-x-0 bottom-(--tabbar-bottom) z-30 mx-auto flex max-w-xl items-center gap-2 px-3 lg:hidden">
+        <ul className="glass-strong relative flex h-[64px] min-w-0 flex-1 items-center rounded-full px-1">
+          {active >= 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 left-1 h-[56px] w-[calc((100%-8px)/4)] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
+              style={{ transform: `translateX(${active * 100}%)` }}
+            />
+          )}
+          {sections.map((s) => (
+            <TabItem key={s.to} {...s} news={news} />
+          ))}
+        </ul>
+        <Link
+          to="/nuovo"
+          aria-label="Aggiungi un movimento"
+          title="Aggiungi"
+          className="glass-tint grid size-[64px] shrink-0 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90"
+        >
+          <icons.aggiungi className="size-7" strokeWidth={2.6} aria-hidden="true" />
+        </Link>
+      </nav>
+    </>
   )
 }
 
 const sideItem = ({ isActive }: { isActive: boolean }) =>
-  `flex h-12 items-center gap-3 rounded-xl px-3 text-base font-semibold transition ${isActive ? 'bg-brand-soft text-brand-ink' : 'text-ink hover:bg-fill'}`
+  `flex h-12 items-center gap-3 rounded-full px-4 text-base font-semibold transition ${isActive ? 'bg-ink/[.07] text-brand-ink' : 'text-ink hover:bg-ink/[.05]'}`
 
+/** computer: un pannello di vetro che galleggia a sinistra */
 function Sidebar({ news }: { news: number }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto bg-card px-4 py-5 lg:flex">
-      <Link to="/" className="px-3">
+    <aside className="glass fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-y-auto rounded-3xl px-3 py-5 lg:flex">
+      <Link to="/" className="px-4">
         <Wordmark className="text-[1.875rem]" />
       </Link>
-      <Link to="/nuovo" className="mt-6 flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand text-base font-semibold text-white hover:bg-brand-strong">
+      <Link to="/nuovo" className="glass-tint mt-6 flex h-12 shrink-0 items-center justify-center gap-2 rounded-full text-base font-semibold transition-transform active:scale-[.97]">
         <icons.aggiungi className="size-5" strokeWidth={2.6} aria-hidden="true" />
         Aggiungi
       </Link>
       <nav aria-label="Sezioni" className="mt-6 flex-1">
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           {sections.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink to={to} end={to === '/'} className={sideItem}>
@@ -165,8 +185,8 @@ function Sidebar({ news }: { news: number }) {
             </li>
           ))}
         </ul>
-        <p className="mt-6 mb-1 px-3 text-sm font-semibold text-muted">Gestisci il mese</p>
-        <ul className="space-y-1">
+        <p className="mt-6 mb-1 px-4 text-sm font-semibold text-muted">Gestisci il mese</p>
+        <ul className="space-y-0.5">
           {manage.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink to={to} className={sideItem}>
@@ -177,7 +197,7 @@ function Sidebar({ news }: { news: number }) {
           ))}
         </ul>
       </nav>
-      <SyncBadge className="mt-4 mb-2 px-3" />
+      <SyncBadge className="mt-4 mb-2 px-4" />
       <NavLink to="/impostazioni" className={sideItem}>
         <icons.impostazioni className="size-5" strokeWidth={2} aria-hidden="true" />
         Impostazioni

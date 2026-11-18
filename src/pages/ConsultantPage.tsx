@@ -56,7 +56,7 @@ export function ConsultantPage() {
 
   return (
     <Screen title="Consulente">
-      <form onSubmit={ask} className="flex items-center gap-2 rounded-2xl bg-card p-1.5 pl-4 focus-within:ring-2 focus-within:ring-brand/30">
+      <form onSubmit={ask} className="flex items-center gap-2 rounded-full bg-card p-1.5 pl-5 focus-within:ring-2 focus-within:ring-brand/30">
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -64,7 +64,7 @@ export function ConsultantPage() {
           aria-label="Domanda al consulente"
           className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <button type="submit" aria-label="Chiedi" className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-white">
+        <button type="submit" aria-label="Chiedi" className="glass-tint grid size-11 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90">
           <ArrowUp className="size-5" aria-hidden="true" />
         </button>
       </form>

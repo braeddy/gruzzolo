@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowRight, ChevronRight, Pencil, Plus, Settings, Share2 } from 'lucide-react'
-import { Screen } from '../../components/Screen'
+import { Screen, iconButtonClass } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SwipeRow } from '../../components/SwipeRow'
 import { Avatar, AvatarStack, BalanceBars, InviteCard, LiveBadge, shareText, toneBg } from '../../components/groupParts'
@@ -57,10 +57,10 @@ export function GroupPage() {
 
   return (
     <Screen
-      title={<span className="font-poster font-bold">{groupPhoto ? state.info.name : `${state.info.emoji} ${state.info.name}`}</span>}
+      title={groupPhoto ? state.info.name : `${state.info.emoji} ${state.info.name}`}
       back="/gruppi"
       right={
-        <Link to={`/gruppi/${id}/impostazioni`} aria-label="Persone e impostazioni del gruppo" title="Persone e impostazioni" className="grid size-11 place-items-center rounded-full hover:bg-ink/5">
+        <Link to={`/gruppi/${id}/impostazioni`} aria-label="Persone e impostazioni del gruppo" title="Persone e impostazioni" className={iconButtonClass}>
           <Settings className="size-6" strokeWidth={1.9} />
         </Link>
       }
@@ -115,7 +115,7 @@ export function GroupPage() {
 
       {/* spazio per il pulsante fisso qui sotto */}
       <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
-      <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas from-60% to-transparent px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:left-64">
+      <div className="edge-bottom fixed inset-x-0 bottom-0 z-20 px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:left-66">
         <div className="mx-auto max-w-2xl">
           <ButtonLink to={`/gruppi/${id}/spesa`} className="w-full">
             <Plus className="size-6" aria-hidden="true" />
@@ -139,7 +139,7 @@ function GroupHero({ view }: { view: GroupView }) {
   const paidTotal = Math.max(1, payers.reduce((s, m) => s + m.paid, 0))
   const photo = safePhoto(state.info.photo)
   return (
-    <section className="rounded-3xl bg-poster p-5 font-poster text-white">
+    <section className="hero-surface hero-friends rounded-3xl p-5">
       <div className="flex items-center gap-3">
         {photo && <img src={photo} alt={`Foto del gruppo ${state.info.name}`} className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/20" />}
         <div className={photo ? 'min-w-0 space-y-1' : 'flex flex-1 items-center justify-between gap-3'}>
@@ -195,7 +195,7 @@ function SpendingStrip({ state, me }: { state: GroupState; me: string }) {
   const total = Math.max(1, parts.reduce((s, p) => s + p.amount, 0))
   return (
     <section className="mt-4 rounded-2xl bg-card p-4">
-      <h2 className="font-poster text-lg font-extrabold tracking-tight">In cosa avete speso</h2>
+      <h2 className="text-lg font-extrabold tracking-tight">In cosa avete speso</h2>
       <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
         {parts.map((p, i) => (
           <span key={p.key} className="h-full bg-friends first:rounded-l-full last:rounded-r-full" style={{ width: `${(p.amount / total) * 100}%`, opacity: shades[i] }} />
@@ -245,7 +245,7 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
     <div className="py-3 last:pb-0">
       <Link to={`/gruppi/${group.id}/pagamento?${new URLSearchParams({ da: t.from, a: t.to, importo: String(t.amount) })}`} className="flex min-h-11 items-center gap-3">
         <Avatar name={iOwe ? state.fullName(t.to) : state.fullName(t.from)} tone={state.tone(iOwe ? t.to : t.from)} photo={state.photo(iOwe ? t.to : t.from)} />
-        <span className="min-w-0 flex-1 font-poster text-lg">
+        <span className="min-w-0 flex-1 text-lg">
           {short ? (
             <>
               {iOwe ? 'a ' : 'da '}
@@ -344,7 +344,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
       <SpendingStrip state={state} me={me} />
       {months.map((m) => (
         <section key={m.month} className="mt-4">
-          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1.5 font-poster">
+          <h2 className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
             <span className="text-[1.375rem] leading-tight font-extrabold tracking-tight capitalize">{monthLabel(m.month)}</span>
             {m.total > 0 && <span className="text-base font-bold text-muted tabular-nums">{eur(m.total, { round: true })}</span>}
           </h2>
@@ -361,7 +361,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                         <Avatar name={state.fullName(p.from)} me={p.from === me} tone={state.tone(p.from)} photo={state.photo(p.from)} size="lg" />
                         <span className="absolute -right-1.5 -bottom-1 text-base leading-none">🤝</span>
                       </span>
-                      <span className="min-w-0 flex-1 font-poster text-lg font-semibold">
+                      <span className="min-w-0 flex-1 text-lg font-semibold">
                         <span className="flex flex-wrap items-center gap-1">
                           {fresh && <New />}
                           {state.name(p.from)}
@@ -370,7 +370,7 @@ function ExpenseList({ id, me, state, seen }: { id: string; me: string; state: G
                         </span>
                         <span className="block text-sm font-normal text-muted">{shortDate(p.date)} · soldi restituiti</span>
                       </span>
-                      <span className="font-poster text-lg font-bold text-muted tabular-nums">{eur(p.amount)}</span>
+                      <span className="text-lg font-bold text-muted tabular-nums">{eur(p.amount)}</span>
                     </Link>
                   </SwipeRow>
                 )
@@ -399,7 +399,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
           <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-poster text-lg leading-snug font-semibold">
+          <span className="block text-lg leading-snug font-semibold">
             {fresh && <New />}
             {x.title}
           </span>
@@ -409,7 +409,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className="block font-poster text-xl leading-tight font-extrabold tracking-tight tabular-nums">{eur(x.amount)}</span>
+          <span className="block text-xl leading-tight font-extrabold tracking-tight tabular-nums">{eur(x.amount)}</span>
           <span className={`block text-sm tabular-nums ${lent > 0 ? 'text-saved-ink' : 'text-muted'}`}>{lent > 0 ? `+${eur(lent)}` : share ? `tua parte ${eur(share)}` : 'non ti tocca'}</span>
           {/* la barretta: quanta parte della spesa è tua */}
           {share > 0 && share < x.amount && (

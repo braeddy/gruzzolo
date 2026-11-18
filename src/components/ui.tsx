@@ -14,21 +14,21 @@ type Variant = 'primary' | 'secondary' | 'brand' | 'danger'
 type Size = 'md' | 'sm'
 type Look = { variant?: Variant; size?: Size }
 
-// Pulsante principale verde; secondario grigio chiaro
+// Pulsanti a pillola come in iOS: il principale è verde «vetro colorato», il secondario grigio chiaro
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong',
+  primary: 'glass-tint hover:brightness-105',
   secondary: 'bg-ink/[.07] text-ink hover:bg-ink/10 active:bg-ink/10',
   brand: 'bg-ink text-canvas active:opacity-90',
   danger: 'bg-bad-soft text-bad-ink active:bg-bad-soft',
 }
 
 const sizes: Record<Size, string> = {
-  md: 'min-h-13 rounded-2xl px-6 py-2 text-lg',
-  sm: 'min-h-11 rounded-xl px-4 py-1.5 text-base',
+  md: 'min-h-13 rounded-full px-6 py-2 text-lg',
+  sm: 'min-h-11 rounded-full px-4 py-1.5 text-base',
 }
 
 export function buttonClass({ variant = 'primary', size = 'md' }: Look, className = '') {
-  return `inline-flex items-center justify-center gap-2 text-center leading-tight font-semibold transition-transform active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`
+  return `inline-flex items-center justify-center gap-2 text-center leading-tight font-semibold transition-[transform,background-color,filter] duration-300 ease-spring active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & Look & { busy?: boolean }
@@ -128,17 +128,17 @@ export function TextArea({ label, hint, className, ...props }: AreaProps) {
   )
 }
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 py-1">
+    <label className={`flex items-center gap-3 py-1 ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
       <span className="min-w-0 flex-1">
         <span className="block text-base font-semibold">{label}</span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"
-        className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-fill-strong transition peer-checked:bg-brand after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-card after:shadow after:transition peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ink"
+        className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-fill-strong transition-colors duration-300 peer-checked:bg-brand after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow-[0_2px_6px_rgba(0,0,0,.18),0_0_0_.5px_rgba(0,0,0,.06)] after:transition-transform after:duration-300 after:ease-spring peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-ink"
       />
     </label>
   )
@@ -156,8 +156,17 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[]
   label: string
 }) {
+  const index = options.findIndex((o) => o.value === value)
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-xl bg-ink/[.07] p-1">
+    <div role="radiogroup" aria-label={label} className="relative flex rounded-full bg-ink/[.07] p-1">
+      {/* la scelta è una pillola che scivola sotto l'opzione toccata */}
+      {index >= 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-1 left-1 rounded-full bg-thumb shadow-[0_1px_2px_rgba(0,0,0,.1),0_4px_12px_-4px_rgba(0,0,0,.16)] transition-transform duration-500 ease-spring"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        />
+      )}
       {options.map((o) => (
         <button
           key={o.value}
@@ -165,7 +174,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-10 flex-1 rounded-[10px] px-2 text-base font-semibold transition ${value === o.value ? 'bg-card text-ink' : 'text-muted'}`}
+          className={`relative min-h-10 flex-1 basis-0 rounded-full px-2 text-base font-semibold transition-colors duration-300 ${value === o.value ? 'text-ink' : 'text-muted'}`}
         >
           {o.label}
         </button>
@@ -180,7 +189,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-medium transition ${active ? 'bg-brand text-white' : 'bg-ink/[.07] hover:bg-ink/10 active:bg-ink/10'}`}
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-medium transition-[transform,background-color] duration-300 ease-spring active:scale-95 ${active ? 'bg-brand text-white' : 'bg-ink/[.07] hover:bg-ink/10 active:bg-ink/10'}`}
     >
       {children}
     </button>
@@ -420,7 +429,7 @@ export function SaveButton({ form, onClick, busy, children = 'Salva' }: { form?:
       form={form}
       onClick={onClick}
       disabled={busy}
-      className="mr-1 grid min-h-10 place-items-center rounded-full bg-brand px-4 text-base font-semibold text-white active:bg-brand-strong disabled:opacity-50"
+      className="glass-tint grid min-h-11 place-items-center rounded-full px-5 text-base font-semibold transition-transform duration-300 ease-spring active:scale-95 disabled:opacity-50"
     >
       {children}
     </button>
@@ -429,7 +438,7 @@ export function SaveButton({ form, onClick, busy, children = 'Salva' }: { form?:
 
 /** il mese da guardare, con le frecce per andare avanti e indietro (mai oltre il mese in corso) */
 export function MonthSwitch({ label, canGoForward, onBack, onForward, light = false }: { label: string; canGoForward: boolean; onBack: () => void; onForward: () => void; light?: boolean }) {
-  const button = `grid size-11 place-items-center rounded-full disabled:opacity-25 ${light ? 'text-white hover:bg-white/10 active:bg-white/15' : 'hover:bg-ink/5 active:bg-ink/5'}`
+  const button = `grid size-11 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90 disabled:opacity-25 ${light ? 'text-white hover:bg-white/10 active:bg-white/15' : 'bg-ink/[.06] hover:bg-ink/10'}`
   return (
     <div className="flex items-center justify-between">
       <button type="button" onClick={onBack} aria-label="Mese precedente" className={button}>

@@ -167,7 +167,7 @@ export function ChatPage() {
             e.preventDefault()
             send(text)
           }}
-          className="fixed inset-x-0 bottom-0 z-30 bg-canvas/95 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur lg:left-64"
+          className="edge-bottom fixed inset-x-0 bottom-0 z-30 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:left-66"
         >
           <div className="mx-auto max-w-2xl">
             {gemini.hint && <p role="status" className="mb-2 px-2 text-base text-muted">{gemini.hint}</p>}
@@ -189,14 +189,14 @@ export function ChatPage() {
                 </button>
               </div>
             )}
-            <div className="flex items-end gap-2 rounded-[24px] bg-card p-1.5 pl-3">
+            <div className="glass flex items-end gap-2 rounded-[1.625rem] p-1.5 pl-3">
               {ai && providers[ai.provider].vision && (
                 <>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     aria-label="Allega foto di uno scontrino"
-                    className="grid size-9 shrink-0 place-items-center rounded-full bg-fill text-ink active:bg-fill-strong"
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/[.07] text-ink active:bg-ink/10"
                   >
                     <Camera className="size-5" />
                   </button>
@@ -225,10 +225,10 @@ export function ChatPage() {
                 rows={1}
                 placeholder="Scrivi un messaggio…"
                 aria-label="Messaggio"
-                className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-base outline-none [field-sizing:content]"
+                className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-1.5 text-base outline-none [field-sizing:content]"
               />
               {busy ? (
-                <button type="button" onClick={() => stopper.current?.abort()} aria-label="Ferma la risposta" className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-canvas">
+                <button type="button" onClick={() => stopper.current?.abort()} aria-label="Ferma la risposta" className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-canvas">
                   <Square className="size-4 fill-current" />
                 </button>
               ) : (
@@ -236,7 +236,7 @@ export function ChatPage() {
                   type="submit"
                   disabled={!text.trim() && !image}
                   aria-label={ai ? 'Invia' : 'Chiedi a Gemini'}
-                  className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-white transition disabled:opacity-30"
+                  className="glass-tint grid size-10 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-spring active:scale-90 disabled:opacity-30"
                 >
                   <ArrowUp className="size-5" />
                 </button>
@@ -255,7 +255,7 @@ function Bubble({ message: m, onRetry }: { message: ChatMessage; onRetry?: () =>
       <div className="flex flex-col items-end gap-1">
         {m.image && <img src={m.image} alt="Foto inviata" className="max-h-48 rounded-2xl" />}
         {m.content && (
-          <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-base whitespace-pre-wrap text-white">{m.content}</div>
+          <div className="max-w-[80%] rounded-3xl rounded-br-lg bg-brand px-4 py-2.5 text-base whitespace-pre-wrap text-white">{m.content}</div>
         )}
       </div>
     )

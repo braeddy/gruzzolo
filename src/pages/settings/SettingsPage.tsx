@@ -3,7 +3,7 @@ import { Bell, Bot, Info, LayoutDashboard, Lock, Mic, RefreshCw, SaveAll, Shield
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { icons } from '../../components/icons'
-import { RowLink, Section, Segmented } from '../../components/ui'
+import { RowLink, Section, Segmented, Toggle } from '../../components/ui'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
 import { reminderHour } from '../../lib/push'
@@ -11,6 +11,7 @@ import { savingMethods } from '../../lib/labels'
 import { useSyncState } from '../../lib/sync'
 import { getTextSize, setTextSize, textSizes, type TextSize } from '../../lib/textSize'
 import { getTheme, setTheme, type Theme } from '../../lib/theme'
+import { getGlass, setGlass, systemNoGlass } from '../../lib/glass'
 import { useData } from '../../lib/useData'
 
 // Menu delle impostazioni: quello che si regola una volta e poi non si tocca più. Budget, fisse, salvadanai e debiti stanno nella pagina del mese.
@@ -19,6 +20,7 @@ export function SettingsPage() {
   const sync = useSyncState()
   const [size, setSize] = useState<TextSize>(getTextSize)
   const [tema, setTema] = useState<Theme>(getTheme)
+  const [vetro, setVetro] = useState(getGlass)
   if (!data) return <Splash />
   const s = data.settings
   const backupAge = s.lastBackup ? daysBetween(s.lastBackup.slice(0, 10), today()) : null
@@ -41,7 +43,7 @@ export function SettingsPage() {
                   setSize(t.value)
                   setTextSize(t.value)
                 }}
-                className={`grid size-11 place-items-center rounded-xl font-bold ${size === t.value ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
+                className={`grid size-11 place-items-center rounded-full font-bold transition-transform duration-300 ease-spring active:scale-90 ${size === t.value ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
                 style={{ fontSize: `${13 + i * 4}px` }}
               >
                 A
@@ -62,6 +64,18 @@ export function SettingsPage() {
               { value: 'chiaro', label: 'Chiaro' },
               { value: 'scuro', label: 'Scuro' },
             ]}
+          />
+        </div>
+        <div className="px-4 py-2">
+          <Toggle
+            label="Effetto vetro"
+            hint={systemNoGlass() ? 'Spento da «Riduci trasparenza» o «Aumenta contrasto» del telefono' : 'Spento: barre e pulsanti pieni, più facili da leggere'}
+            disabled={systemNoGlass()}
+            checked={vetro && !systemNoGlass()}
+            onChange={(v) => {
+              setVetro(v)
+              setGlass(v)
+            }}
           />
         </div>
         <RowLink to="/impostazioni/home" icon={LayoutDashboard}>

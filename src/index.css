@@ -4,31 +4,38 @@
    Linguaggio dei colori, uguale ovunque:
      azzurro = entrate · arancione = uscite · verde acqua = da parte · viola = amici e gruppi
      verde brand = azioni principali (pulsanti, selezioni, pagina attiva).
-   Il riquadro del mese è l'unica superficie scura: è il pezzo più importante di ogni schermata.
-   Stile: pulito e piatto. Riquadri senza bordi né ombre sullo sfondo, un solo colore forte per volta. */
+   Stile «Liquid Glass» come lo usa Apple (novembre 2026):
+     - i contenuti sono schede piene e calme (bg-card), senza bordi né ombre, su uno sfondo con una sfumatura tenue;
+     - quello che galleggia sopra i contenuti (barre, pulsanti tondi, fogli, «Annulla») è di vetro: classi .glass qui sotto;
+     - il riquadro del mese è l'unico oggetto scuro (.hero-surface), con una luce dentro.
+   Il vetro torna pieno da solo con «Riduci trasparenza», «Aumenta contrasto» e l'interruttore «Effetto vetro» (lib/glass.ts). */
 @theme {
   /* un carattere solo: su iPhone è il San Francisco arrotondato, altrove il sans del sistema */
   --font-sans: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  --radius-xl: 0.875rem;
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.625rem;
+  /* angoli morbidi come iOS 26; dentro un riquadro l'angolo è più piccolo di quanto è il margine (angoli "concentrici") */
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
 
-  --color-brand: #0b7a53;
-  --color-brand-strong: #08623f;
-  --color-brand-ink: #07633f;
-  --color-brand-light: #3ad6a0;
-  --color-brand-soft: #e2f3eb;
+  /* verde più vivo, sempre almeno 4,5:1 con il testo bianco */
+  --color-brand: #00855a;
+  --color-brand-strong: #006f4b;
+  --color-brand-ink: #006a46;
+  --color-brand-light: #34e0a3;
+  --color-brand-soft: #dcf4e9;
 
-  --color-canvas: #f1f1ed;
+  --color-canvas: #eef2ef;
   --color-card: #ffffff;
   --color-field: #ffffff;
-  --color-ink: #14201b;
+  --color-ink: #12201a;
   /* grigio scuro abbastanza da leggersi bene anche con la vista stanca (contrasto 7:1) */
-  --color-muted: #4d5a54;
-  --color-line: #eaeae4;
-  --color-fill: #f0f0ea;
-  --color-fill-strong: #e3e3db;
+  --color-muted: #4a5751;
+  --color-line: #e6e9e5;
+  --color-fill: #eef1ed;
+  --color-fill-strong: #dfe4df;
+  /* la pillola che scivola nei selettori */
+  --color-thumb: #ffffff;
 
   /* il linguaggio dei soldi: "mark" per barre e pallini, "-ink" per il testo, "-soft" per gli sfondi */
   --color-in: #2a78d6;
@@ -39,15 +46,15 @@
   --color-out-soft: #fcece6;
   --color-saved: #1baf7a;
   --color-saved-ink: #0a6b4c;
-  --color-saved-soft: #e2f3eb;
+  --color-saved-soft: #dcf4e9;
   --color-friends: #6250d6;
   --color-friends-ink: #4f3db8;
   --color-friends-soft: #efebfb;
 
   /* il riquadro del mese: resta scuro anche di giorno, lì dentro il bianco vero va bene */
-  --color-hero: #14231d;
-  --color-hero-out: #e5683e;
-  --color-hero-saved: #1fb07f;
+  --color-hero: #142a21;
+  --color-hero-out: #ff7a45;
+  --color-hero-saved: #3ee0a5;
 
   /* stati: sempre insieme a icona + parola, mai solo colore */
   --color-sky: #0ea5e9;
@@ -63,21 +70,20 @@
   --color-info-soft: #e7f2fb;
   --color-info-ink: #0b5c8a;
 
-  --shadow-add: 0 10px 22px -8px rgba(11, 122, 83, 0.65);
+  --shadow-add: 0 10px 22px -8px rgba(0, 133, 90, 0.6);
 
   /* grafici: griglia, assi ed etichette (cambiano con il tema) */
-  --color-grid: #e7e6df;
-  --color-axis: #7c7b75;
-  --color-label: #14201b;
+  --color-grid: #e4e8e3;
+  --color-axis: #78807b;
+  --color-label: #12201a;
   --color-s1: #2a78d6;
   --color-s2: #eb6834;
   --color-s3: #1baf7a;
 
-  /* Gruppi, stile «poster»: un carattere tutto loro (solo lì), un riquadro viola scuro in cima
-     e un colore per persona, uguale su tutti i telefoni (l'ordine è quello in cui le persone sono entrate).
+  /* Gruppi: il riquadro in cima è scuro come quello del mese, con la luce viola degli amici.
+     Un colore per persona, uguale su tutti i telefoni (l'ordine è quello in cui le persone sono entrate).
      I sei colori passano il controllo per il daltonismo (validate_palette.js) e stanno sempre con l'iniziale. */
-  --font-poster: "Bricolage Grotesque", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --color-poster: #241d52;
+  --color-poster: #231c50;
   --color-p1: #6250d6;
   --color-p1-on: #ffffff;
   --color-p2: #e87ba4;
@@ -90,34 +96,51 @@
   --color-p5-on: #14201b;
   --color-p6: #eb6834;
   --color-p6-on: #14201b;
+
+  /* movimento: una molla leggera (supera di poco e torna) e un'uscita morbida */
+  --ease-spring: cubic-bezier(0.32, 1.15, 0.52, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* il carattere dei gruppi è dentro l'app (niente internet): solo l'alfabeto latino, con l'asse
-   «dimensione ottica» che fa i numeri grandi più stretti e i testi piccoli più leggibili */
-@font-face {
-  font-family: 'Bricolage Grotesque';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 200 800;
-  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2-variations');
+/* Il vetro e lo sfondo: non sono colori da usare come classi, ma ingredienti delle classi .glass */
+:root {
+  --wall-base: #eef2ef;
+  --wall-a: rgba(52, 214, 160, 0.3);
+  --wall-b: rgba(42, 120, 214, 0.17);
+  --wall-c: rgba(222, 214, 186, 0.38);
+
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-sheen: rgba(255, 255, 255, 0.28);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-rim: rgba(255, 255, 255, 0.45);
+  --glass-line: rgba(18, 32, 26, 0.07);
+  --glass-shadow: 0 12px 32px -12px rgba(14, 40, 30, 0.28), 0 2px 8px -2px rgba(14, 40, 30, 0.08);
+  --glass-blur: blur(24px) saturate(1.8);
+  /* il velo che sfuma i contenuti sotto le barre, come in iOS 26 */
+  --edge-tint: rgba(238, 242, 239, 0.92);
+  /* la barra in basso galleggia sopra la linea della Home di iPhone */
+  --tabbar-bottom: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
 }
 
 /* Tema scuro: stessi nomi di colore, valori diversi. Lo imposta src/lib/theme.ts
    mettendo data-tema="scuro" su <html>, quindi tutte le classi (bg-card, text-muted, ...) seguono da sole. */
 [data-tema='scuro'] {
-  --color-ink: #e9eeeb;
-  --color-muted: #a8b3ad;
-  --color-line: #2a322e;
-  --color-fill: #1f2623;
-  --color-fill-strong: #2b3430;
-  --color-field: #181e1b;
-  --color-canvas: #0e1210;
-  --color-card: #181e1b;
+  --color-ink: #eaefec;
+  --color-muted: #a9b4ae;
+  --color-line: #29312d;
+  --color-fill: #1e2522;
+  --color-fill-strong: #2a332f;
+  --color-thumb: #3a4541;
+  --color-field: #171d1a;
+  --color-canvas: #0b100e;
+  --color-card: #161c19;
 
-  --color-brand: #0e8a5f;
-  --color-brand-strong: #0b7450;
-  --color-brand-ink: #62d6a9;
-  --color-brand-soft: #14312a;
+  --color-brand: #00855a;
+  --color-brand-strong: #006f4b;
+  --color-brand-ink: #4fe0ab;
+  --color-brand-light: #34e0a3;
+  --color-brand-soft: #12332a;
 
   --color-in: #3987e5;
   --color-in-ink: #8cbcf6;
@@ -127,12 +150,12 @@
   --color-out-soft: #38211a;
   --color-saved: #199e70;
   --color-saved-ink: #62d6a9;
-  --color-saved-soft: #14312a;
+  --color-saved-soft: #12332a;
   --color-friends: #9085e9;
   --color-friends-ink: #b7a6f5;
   --color-friends-soft: #241f3f;
 
-  --color-hero: #1b2c25;
+  --color-hero: #13241d;
 
   --color-good: #34c759;
   --color-good-ink: #5fd97f;
@@ -148,14 +171,14 @@
 
   --shadow-add: 0 10px 22px -8px rgba(0, 0, 0, 0.8);
 
-  --color-grid: #2a322e;
+  --color-grid: #29312d;
   --color-axis: #8a948e;
-  --color-label: #e9eeeb;
+  --color-label: #eaefec;
   --color-s1: #3987e5;
   --color-s2: #d95926;
   --color-s3: #199e70;
 
-  --color-poster: #221b47;
+  --color-poster: #201946;
   --color-p1: #9085e9;
   --color-p1-on: #0e1210;
   --color-p2: #d55181;
@@ -168,6 +191,20 @@
   --color-p5-on: #0e1210;
   --color-p6: #d95926;
   --color-p6-on: #0e1210;
+
+  --wall-base: #0b100e;
+  --wall-a: rgba(0, 150, 100, 0.22);
+  --wall-b: rgba(40, 100, 200, 0.16);
+  --wall-c: rgba(0, 0, 0, 0);
+
+  --glass-bg: rgba(38, 46, 43, 0.66);
+  --glass-bg-strong: rgba(36, 44, 41, 0.84);
+  --glass-sheen: rgba(255, 255, 255, 0.07);
+  --glass-edge: rgba(255, 255, 255, 0.17);
+  --glass-rim: rgba(255, 255, 255, 0.07);
+  --glass-line: rgba(0, 0, 0, 0.35);
+  --glass-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.7), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+  --edge-tint: rgba(11, 16, 14, 0.9);
   color-scheme: dark;
 }
 
@@ -179,21 +216,57 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--wall-base);
+    scrollbar-color: var(--color-fill-strong) transparent;
+  }
 
-body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
+  /* lo sfondo vero è quello di <html> e la sfumatura qui sotto: il body resta trasparente, altrimenti la coprirebbe */
+  body {
+    background: transparent;
+    color: var(--color-ink);
+    caret-color: var(--color-brand);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  /* la sfumatura dietro tutta l'app: ferma mentre i contenuti scorrono, così il vetro ha qualcosa da far vedere */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 45% at 0% 0%, var(--wall-a), transparent 70%),
+      radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
+      radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
+      var(--wall-base);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-brand) 24%, transparent);
+  }
+
+  /* da tastiera si vede sempre dove sei */
+  :focus-visible {
+    outline: 2.5px solid var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+
+  /* importi incolonnati: le cifre hanno tutte la stessa larghezza */
+  input {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 #root {
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
+  isolation: isolate;
 }
 
 .no-scrollbar {
@@ -201,4 +274,271 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------- vetro ---------- */
+
+@layer components {
+  /* il vetro normale: barre, pulsanti tondi, menu. Luce sul bordo in alto, bordo sottile, ombra morbida */
+  .glass,
+  .glass-strong {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge),
+      inset 0 0 0 1px var(--glass-rim),
+      0 0 0 0.5px var(--glass-line),
+      var(--glass-shadow);
+  }
+  /* più coprente: fogli e avvisi, dove sotto c'è del testo da non confondere */
+  .glass-strong {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 40%), var(--glass-bg-strong);
+  }
+
+  /* vetro colorato di verde: solo per le azioni principali (Aggiungi, Salva) */
+  .glass-tint {
+    color: #fff;
+    background: linear-gradient(180deg, #0a9a68 0%, #00855a 50%, #00744e 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+      0 10px 22px -10px rgba(0, 110, 74, 0.7),
+      0 2px 6px -2px rgba(0, 80, 54, 0.35);
+  }
+
+  /* il velo in cima e in fondo: i contenuti che scorrono sotto le barre sfumano invece di tagliarsi */
+  .edge-top,
+  .edge-bottom {
+    isolation: isolate;
+  }
+  .edge-top::before,
+  .edge-bottom::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .edge-top::before {
+    inset: 0 0 -1.5rem 0;
+    opacity: 0;
+    transition: opacity 0.25s var(--ease-soft);
+    background: linear-gradient(to bottom, var(--edge-tint) 55%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  }
+  .edge-top[data-scrolled]::before {
+    opacity: 1;
+  }
+  .edge-bottom::before {
+    inset: -1.5rem 0 0 0;
+    background: linear-gradient(to top, var(--edge-tint) 25%, transparent);
+    -webkit-mask-image: linear-gradient(to top, #000 40%, transparent);
+    mask-image: linear-gradient(to top, #000 40%, transparent);
+  }
+
+  /* il riquadro del mese: un oggetto scuro con una luce dentro, non un rettangolo */
+  .hero-surface {
+    --glow-a: rgba(52, 214, 160, 0.34);
+    --glow-b: rgba(42, 120, 214, 0.22);
+    --hero-from: #1a352b;
+    --hero-to: #0e1d17;
+    color: #fff;
+    background:
+      radial-gradient(110% 85% at 100% 0%, var(--glow-a), transparent 58%),
+      radial-gradient(90% 75% at 0% 100%, var(--glow-b), transparent 62%),
+      linear-gradient(160deg, var(--hero-from), var(--hero-to));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 3px 8px -4px rgba(6, 40, 27, 0.35);
+  }
+  /* lo stesso oggetto per i gruppi, con la luce viola degli amici */
+  .hero-friends {
+    --glow-a: rgba(150, 136, 255, 0.42);
+    --glow-b: rgba(232, 123, 164, 0.2);
+    --hero-from: #2c2366;
+    --hero-to: #17123a;
+  }
+}
+
+/* Il vetro torna pieno: chi l'ha spento nell'app, chi ha «Riduci trasparenza» e i browser che non sanno sfocare */
+@layer components {
+  [data-vetro='no'] :is(.glass, .glass-strong) {
+    background: var(--color-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--color-line), 0 6px 18px -10px rgba(0, 0, 0, 0.25);
+  }
+  [data-vetro='no'] :is(.edge-top, .edge-bottom)::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+    background: var(--wall-base);
+  }
+  [data-vetro='no'] .edge-bottom::before {
+    background: transparent;
+  }
+  [data-vetro='no'] .edge-top::before {
+    inset: 0;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: 0 0 0 1px var(--color-line), 0 6px 18px -10px rgba(0, 0, 0, 0.25);
+    }
+    :is(.edge-top, .edge-bottom)::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      -webkit-mask-image: none;
+      mask-image: none;
+      background: var(--wall-base);
+    }
+    .edge-bottom::before {
+      background: transparent;
+    }
+    .edge-top::before {
+      inset: 0;
+    }
+  }
+  /* «Aumenta contrasto»: superfici piene e bordi netti */
+  @media (prefers-contrast: more) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-ink) 45%, transparent);
+    }
+    :is(.edge-top, .edge-bottom)::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      -webkit-mask-image: none;
+      mask-image: none;
+      background: var(--wall-base);
+    }
+    .edge-bottom::before {
+      background: transparent;
+    }
+    .edge-top::before {
+      inset: 0;
+    }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is(.glass, .glass-strong) {
+      background: var(--color-card);
+    }
+    :is(.edge-top)::before {
+      background: var(--color-canvas);
+    }
+  }
+}
+
+/* ---------- movimento ---------- */
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(105%);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+/* la barra del budget si riempie come un liquido quando apri il mese */
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* il foglio che sale dal basso (components/Sheet.tsx): segue la parte visibile dello schermo anche con la tastiera aperta */
+.sheet {
+  --vv-top: 0px;
+  --vv-h: 100dvh;
+}
+.sheet-backdrop {
+  background: rgba(8, 20, 15, 0.28);
+  animation: fade-in 0.35s var(--ease-soft);
+}
+[data-tema='scuro'] .sheet-backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.sheet-panel {
+  top: calc(var(--vv-top) + env(safe-area-inset-top) + 0.625rem);
+  height: calc(var(--vv-h) - env(safe-area-inset-top) - 0.625rem);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 -10px 40px -12px rgba(0, 0, 0, 0.3);
+  animation: sheet-in 0.5s var(--ease-soft);
+}
+[data-tema='scuro'] .sheet-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 -10px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.sheet[data-closing] {
+  pointer-events: none;
+}
+/* finché il modulo carica il pannello resta invisibile al suo posto (così il campo da scrivere può già prendere il fuoco),
+   poi sale dal basso */
+.sheet:not([data-ready]) .sheet-panel {
+  opacity: 0;
+  animation: none;
+}
+.sheet[data-closing] .sheet-backdrop {
+  animation: fade-out 0.35s var(--ease-soft) forwards;
+}
+.sheet[data-closing] .sheet-panel {
+  animation: sheet-out 0.36s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (min-width: 64rem) {
+  .sheet-panel {
+    top: calc(var(--vv-top) + 6vh);
+    height: auto;
+    max-height: calc(var(--vv-h) - 12vh);
+    animation: pop-in 0.4s var(--ease-spring);
+  }
+  .sheet[data-closing] .sheet-panel {
+    animation: fade-out 0.2s var(--ease-soft) forwards;
+  }
+}
+
+/* «Riduci movimento»: niente animazioni, si arriva subito alla fine */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -50,7 +50,7 @@ export function Avatar({ name, me, tone, photo, size = 'md', ring = '' }: { name
   if (src) return <img src={src} alt="" aria-hidden="true" draggable={false} className={`shrink-0 rounded-full bg-fill object-cover ${box} ${edge}`} />
   const color = tone !== undefined ? tones[tone % tones.length] : me ? 'bg-friends text-white' : 'bg-friends-soft text-friends-ink'
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full font-poster font-extrabold uppercase ${box} ${color} ${ring}`} aria-hidden="true">
+    <span className={`grid shrink-0 place-items-center rounded-full font-extrabold uppercase ${box} ${color} ${ring}`} aria-hidden="true">
       {name.trim().charAt(0) || '?'}
     </span>
   )
@@ -68,7 +68,7 @@ export function AvatarStack({ members, me, tone, max = 4, ring = 'ring-2 ring-ca
         </span>
       ))}
       {more > 0 && (
-        <span className={`-ml-1.5 grid size-7 place-items-center rounded-full bg-fill font-poster text-sm font-bold text-muted ${ring}`} aria-hidden="true">
+        <span className={`-ml-1.5 grid size-7 place-items-center rounded-full bg-fill text-sm font-bold text-muted ${ring}`} aria-hidden="true">
           +{more}
         </span>
       )}
@@ -80,7 +80,7 @@ export function AvatarStack({ members, me, tone, max = 4, ring = 'ring-2 ring-ca
 export function BalancePill({ balance }: { balance: number }) {
   const tone = balance > 0 ? 'bg-saved-soft text-saved-ink' : balance < 0 ? 'bg-out-soft text-out-ink' : 'bg-fill text-muted'
   return (
-    <span className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 font-poster text-base font-bold tabular-nums ${tone}`}>
+    <span className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-base font-bold tabular-nums ${tone}`}>
       {balance === 0 ? 'in pari' : `${balanceLabel(balance).toLowerCase()} ${eur(Math.abs(balance), { round: Math.abs(balance) >= 10000 })}`}
     </span>
   )
@@ -101,8 +101,8 @@ export function BalanceBars({ stats, me, tone, photo }: { stats: { id: string; n
             <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} photo={photo?.(m.id)} />
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-poster text-lg font-bold">{m.id === me ? 'Tu' : m.name}</span>
-                <span className={`shrink-0 font-poster text-lg font-extrabold tabular-nums ${balanceTone(m.balance)}`}>
+                <span className="truncate text-lg font-bold">{m.id === me ? 'Tu' : m.name}</span>
+                <span className={`shrink-0 text-lg font-extrabold tabular-nums ${balanceTone(m.balance)}`}>
                   {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? (m.id === me ? 'ricevi' : 'riceve') : m.id === me ? 'dai' : 'dà'} ${eur(Math.abs(m.balance))}`}
                 </span>
               </p>

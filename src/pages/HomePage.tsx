@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Share, X } from 'lucide-react'
-import { HeaderLink, Screen } from '../components/Screen'
+import { HeaderLink, Screen, iconButtonClass } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { icons } from '../components/icons'
 import {
@@ -60,9 +60,9 @@ export function homeWidgets(d: Data) {
   return (d.settings.homeWidgets ?? defaultWidgets).filter((w) => allWidgets.includes(w))
 }
 
-/** "Novembre": anche con il testo più grande la parola deve starci intera accanto alle frecce */
+/** "Novembre": le frecce stanno nella barra in alto, il nome del mese ha tutta la riga */
 function MonthTitle({ month }: { month: string }) {
-  return <span className="text-[min(1.875rem,8.5vw)] capitalize">{monthLabel(month).split(' ')[0]}</span>
+  return <span className="capitalize">{monthLabel(month).split(' ')[0]}</span>
 }
 
 // Il titolo della pagina è il mese: tutto ruota attorno a lui, e le frecce portano ai mesi passati con tutta la pagina.
@@ -80,7 +80,7 @@ export function HomePage() {
       subtitle={month.slice(0, 4) !== today().slice(0, 4) ? month.slice(0, 4) : undefined}
       right={
         <>
-          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className="grid size-11 place-items-center rounded-full hover:bg-ink/5 active:bg-ink/5">
+          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente" className={iconButtonClass}>
             <ChevronLeft className="size-6" aria-hidden="true" />
           </button>
           <button
@@ -88,7 +88,7 @@ export function HomePage() {
             onClick={() => setMonth(shiftMonth(month, 1))}
             disabled={month >= now}
             aria-label="Mese successivo"
-            className="grid size-11 place-items-center rounded-full hover:bg-ink/5 active:bg-ink/5 disabled:opacity-25"
+            className={iconButtonClass}
           >
             <ChevronRight className="size-6" aria-hidden="true" />
           </button>

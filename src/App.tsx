@@ -1,6 +1,7 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, type Location } from 'react-router'
+import { lazy, Suspense, useRef, type ComponentType, type ReactNode } from 'react'
 import { Shell } from './components/Shell'
+import { Sheet } from './components/Sheet'
 import { LockGate } from './components/LockGate'
 import { useData } from './lib/useData'
 import { HomePage } from './pages/HomePage'
@@ -58,7 +59,75 @@ export function App() {
     <BrowserRouter>
       <Gate>
         <Suspense fallback={<Splash />}>
-          <Routes>
+          <AppRoutes />
+        </Suspense>
+      </Gate>
+    </BrowserRouter>
+  )
+}
+
+/** gli indirizzi che si aprono come foglio dal basso sopra la pagina di prima: «Aggiungi» e i moduli di modifica */
+const sheetPaths = [
+  /^\/nuovo$/,
+  /^\/movimenti\/nuovo$/,
+  /^\/movimento\/[^/]+$/,
+  /^\/gruppi\/[^/]+\/(spesa|pagamento)(\/[^/]+)?$/,
+  /^\/impostazioni\/ricorrenti\/[^/]+$/,
+  /^\/debiti\/[^/]+$/,
+  /^\/conti\/nuovo$/,
+  /^\/conti\/[^/]+\/modifica$/,
+]
+const isSheet = (path: string) => sheetPaths.some((r) => r.test(path))
+
+/** aperto direttamente (scorciatoia di Siri, link): sotto il foglio c'è la pagina del mese */
+const home: Location = { pathname: '/', search: '', hash: '', state: null, key: 'sotto' }
+
+function AppRoutes() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const sheet = isSheet(location.pathname)
+  // l'ultima pagina normale: resta disegnata sotto il foglio, con il suo stato e il punto in cui eri
+  const base = useRef<Location | null>(null)
+  if (!sheet) base.current = location
+  const under = sheet ? (base.current ?? home) : location
+
+  function dismiss() {
+    if (!base.current || location.key === 'default') navigate(under.pathname + under.search, { replace: true })
+    else navigate(-1)
+  }
+
+  return (
+    <>
+      <div className="contents" inert={sheet}>
+        <MainRoutes location={under} />
+      </div>
+      {sheet && (
+        <Sheet onDismiss={dismiss}>
+          <Routes location={location}>
+            <Route path="/nuovo" element={<TransactionEditPage />} />
+            {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
+            <Route path="/movimenti/nuovo" element={<TransactionEditPage />} />
+            <Route path="/movimento/:id" element={<TransactionEditPage />} />
+            <Route path="/gruppi/:id/spesa" element={<GroupExpensePage />} />
+            <Route path="/gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
+            <Route path="/gruppi/:id/pagamento" element={<GroupPaymentPage />} />
+            <Route path="/gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
+            <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
+            <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
+            <Route path="/debiti/nuovo" element={<DebtEditPage />} />
+            <Route path="/debiti/:id" element={<DebtEditPage />} />
+            <Route path="/conti/nuovo" element={<AccountEditPage />} />
+            <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
+          </Routes>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+function MainRoutes({ location }: { location: Location }) {
+  return (
+          <Routes location={location}>
             <Route path="/benvenuto" element={<OnboardingPage />} />
             <Route path="/collega" element={<JoinPage />} />
             <Route element={<Shell />}>
@@ -68,10 +137,6 @@ export function App() {
               <Route path="gruppi/nuovo" element={<GroupNewPage />} />
               <Route path="gruppi/entra" element={<GroupJoinPage />} />
               <Route path="gruppi/:id" element={<GroupPage />} />
-              <Route path="gruppi/:id/spesa" element={<GroupExpensePage />} />
-              <Route path="gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
-              <Route path="gruppi/:id/pagamento" element={<GroupPaymentPage />} />
-              <Route path="gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
               <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
               <Route path="gruppi/:id/resoconto" element={<GroupReportPage />} />
               <Route path="consulente" element={<ConsultantPage />} />
@@ -81,31 +146,21 @@ export function App() {
               <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
               <Route path="investimenti/*" element={<Navigate to="/" replace />} />
               <Route path="mercati/*" element={<Navigate to="/" replace />} />
-              <Route path="nuovo" element={<TransactionEditPage />} />
-              {/* stesso modulo, indirizzo più chiaro: lo usano la scorciatoia di Siri e i link */}
-              <Route path="movimenti/nuovo" element={<TransactionEditPage />} />
-              <Route path="/movimento/:id" element={<TransactionEditPage />} />
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/posso" element={<AffordPage />} />
-              <Route path="/conti/nuovo" element={<AccountEditPage />} />
               <Route path="/conti/:id" element={<AccountPage />} />
-              <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
               <Route path="/impostazioni" element={<SettingsPage />} />
               <Route path="/mese" element={<MonthReviewPage />} />
               <Route path="/mese/:month" element={<MonthReviewPage />} />
               <Route path="/anno" element={<YearReviewPage />} />
               <Route path="/anno/:year" element={<YearReviewPage />} />
               <Route path="/debiti" element={<DebtsPage />} />
-              <Route path="/debiti/nuovo" element={<DebtEditPage />} />
-              <Route path="/debiti/:id" element={<DebtEditPage />} />
               <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
               <Route path="/impostazioni/metodo" element={<MethodPage />} />
               <Route path="/impostazioni/conti" element={<AccountsPage />} />
               <Route path="/impostazioni/categorie" element={<CategoriesPage />} />
               <Route path="/impostazioni/budget" element={<BudgetsPage />} />
               <Route path="/impostazioni/ricorrenti" element={<RecurringPage />} />
-              <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
-              <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
               <Route path="/impostazioni/ai" element={<AiPage />} />
               <Route path="/impostazioni/memorie" element={<MemoriesPage />} />
               <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
@@ -119,9 +174,6 @@ export function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Suspense>
-      </Gate>
-    </BrowserRouter>
   )
 }
 

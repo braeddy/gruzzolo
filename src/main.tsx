@@ -8,10 +8,12 @@ import { startAutoSync } from './lib/sync'
 import { startGroupSync } from './lib/groups'
 import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
+import { applyGlass } from './lib/glass'
 
-// testo e tema scelti in Impostazioni (prima di disegnare, così non "saltano")
+// testo, tema e vetro scelti in Impostazioni (prima di disegnare, così non "saltano")
 applyTextSize()
 applyTheme()
+applyGlass()
 watchTheme()
 
 // Chiede al telefono di non cancellare mai i dati dell'app per fare spazio
