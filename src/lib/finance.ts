@@ -664,6 +664,16 @@ export function savingTarget(d: Data): SavingTarget {
   if (income <= 0)
     return { amount: Math.max(goals, emergencyNeed), share: 0, methodShare, emergencyNeed, goals, limited: false, reason: 'Non conosco le tue entrate.' }
 
+  // Con un metodo scelto (50/30/20, paga prima te stesso) la quota è quella del metodo, né più né meno: il budget
+  // consigliato è le entrate meno quella quota. Fondo emergenza e obiettivi si riempiono con questi soldi.
+  // Prima la quota saliva per il fondo (fino al 30%) e il budget non tornava con «entrate meno il 20%».
+  if (method === '50-30-20' || method === 'paga-prima-te') {
+    const amount = Math.round(income * methodShare)
+    const why = [`il ${Math.round(methodShare * 100)}% delle entrate, come dice il metodo`]
+    if (emergencyNeed > 0) why.push(`servono ${r(emergencyNeed)} al mese per completare il fondo emergenza: vengono da qui`)
+    return { amount, share: methodShare, methodShare, emergencyNeed, goals, limited: false, reason: why.join('; ') }
+  }
+
   const ideal = Math.min(Math.max(Math.round(income * methodShare), emergencyNeed, goals), Math.round(income * 0.3))
   const room = Math.max(0, income - spendingFloors(d).total)
   const limited = ideal > room

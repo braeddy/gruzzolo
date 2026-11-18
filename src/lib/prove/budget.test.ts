@@ -45,6 +45,28 @@ describe('quanto mettere da parte', () => {
   it('senza entrate non inventa percentuali', () => {
     expect(savingTarget(data()).share).toBe(0)
   })
+
+  // vita(): fondo emergenza vuoto, quindi senza metodo la quota sale per riempirlo
+  const metodo = (method: 'nessuno' | '50-30-20' | 'paga-prima-te', payFirstPct = 20) => {
+    const d = vita(210000)
+    return { ...d, settings: { ...d.settings, method, payFirstPct } }
+  }
+
+  it('con il 50/30/20 si mette da parte il 20%, anche se il fondo emergenza è vuoto: il budget è l’80%', () => {
+    const d = metodo('50-30-20')
+    expect(savingTarget(d).amount).toBe(42000)
+    expect(spendingLimit(d)).toEqual({ amount: 168000, chosen: false })
+  })
+
+  it('con «paga prima te stesso» vale la percentuale scelta', () => {
+    const d = metodo('paga-prima-te', 30)
+    expect(savingTarget(d).amount).toBe(63000)
+    expect(spendingLimit(d)?.amount).toBe(147000)
+  })
+
+  it('senza metodo la quota sale per completare il fondo emergenza', () => {
+    expect(savingTarget(metodo('nessuno')).amount).toBeGreaterThan(42000)
+  })
 })
 
 describe('proposta di budget', () => {
