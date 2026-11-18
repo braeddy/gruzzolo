@@ -277,10 +277,13 @@ export function TransactionEditPage() {
           ]}
         />
 
-        <div className="flex items-baseline justify-center gap-1 py-1">
+        {/* tutta la riga apre il campo dell'importo: il campo vuoto è largo quanto lo «0», e toccando lì accanto
+            si finiva nella descrizione qui sotto, con la tastiera completa invece di quella dei numeri */}
+        <label htmlFor="importo" className="flex min-h-20 cursor-text items-baseline justify-center gap-1 py-3">
           <input
             id="importo"
             inputMode="decimal"
+            enterKeyHint="next"
             autoComplete="off"
             placeholder="0"
             aria-label="Importo in euro"
@@ -291,7 +294,7 @@ export function TransactionEditPage() {
             className="max-w-[80%] bg-transparent text-center text-[3.25rem] leading-none font-extrabold tracking-tight outline-none placeholder:text-muted/40"
           />
           <span className="text-3xl font-bold text-muted">€</span>
-        </div>
+        </label>
 
         {kind !== 'trasferimento' && (
           <div>
