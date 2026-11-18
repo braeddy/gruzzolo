@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, monthly, recurring, tx } from './dati'
 import { plannedIncome, proposeBudgets, savingTarget, spendingFloors } from '../budgetPlan'
-import { emergency, monthBudget, monthSpending, envelopeTotals, safeToSpend, spendingLimit, split503020 } from '../finance'
+import { budgetMode, emergency, monthBudget, monthSpending, envelopeTotals, safeToSpend, spendingLimit, spentUntil, split503020 } from '../finance'
 import { monthOf, shiftMonth, today } from '../dates'
 import { frequencyStep } from '../labels'
 import { nextOccurrence } from '../ops'
@@ -199,6 +199,38 @@ describe('la proposta e il budget consigliato sono la stessa cifra', () => {
       const ristoranti = p.lines.find((l) => l.categoryId === catId('Ristoranti'))!
       expect(ristoranti.amount).toBeGreaterThanOrEqual(9500)
     }
+  })
+})
+
+describe('usare l’app solo per vedere le spese', () => {
+  const con = (d: ReturnType<typeof vita>, settings: Partial<ReturnType<typeof vita>['settings']>) => ({ ...d, settings: { ...d.settings, ...settings } })
+
+  it('senza budget non c’è nessun tetto, anche se le entrate si conoscono', () => {
+    const d = con(vita(), { budgetMode: 'nessuno', monthlyBudget: 120000 })
+    expect(spendingLimit(d)).toBeNull()
+    expect(monthSpending(d, monthOf(today())).limit).toBeNull()
+    // la cifra scritta prima resta da parte: tornando a «Lo scrivo io» si ritrova
+    expect(monthBudget(d, monthOf(today())).total).toBe(0)
+  })
+
+  it('chi usava l’app prima tiene quello che aveva', () => {
+    expect(budgetMode(con(vita(), { budgetMode: null, monthlyBudget: 120000 }))).toBe('scelto')
+    expect(budgetMode(con(vita(), { budgetMode: null, monthlyBudget: null }))).toBe('consigliato')
+    expect(spendingLimit(con(vita(), { budgetMode: null, monthlyBudget: null }))?.chosen).toBe(false)
+  })
+
+  it('«Lo scrivo io» senza una cifra non usa quello consigliato', () => {
+    expect(spendingLimit(con(vita(), { budgetMode: 'scelto', monthlyBudget: null }))).toBeNull()
+    expect(spendingLimit(con(vita(), { budgetMode: 'scelto', monthlyBudget: 90000 }))).toEqual({ amount: 90000, chosen: true })
+  })
+
+  it('il confronto con il mese prima conta solo fino allo stesso giorno', () => {
+    const prev = shiftMonth(monthOf(today()), -1)
+    const d = data({ transactions: [tx({ amount: 1000, date: `${prev}-03` }), tx({ amount: 2000, date: `${prev}-10` }), tx({ amount: 500, date: `${prev}-10`, kind: 'entrata' })] })
+    expect(spentUntil(d, prev, 9)).toBe(1000)
+    expect(spentUntil(d, prev, 10)).toBe(3000)
+    // un mese più corto: il giorno 31 vale fino all'ultimo
+    expect(spentUntil(d, prev, 31)).toBe(3000)
   })
 })
 

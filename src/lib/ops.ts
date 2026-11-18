@@ -1,4 +1,4 @@
-import { db, newId, nowIso, type Account, type Debt, type Recurring, type Transaction } from './db'
+import { db, setSetting, newId, nowIso, type Account, type Debt, type Recurring, type Transaction } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
 import { offerUndo } from './undo'
@@ -111,6 +111,19 @@ export async function removeAccount(id: string) {
   if (used > 0) await db.accounts.update(id, { archived: true })
   else await db.accounts.delete(id)
   await db.recurring.filter((r) => r.accountId === id || r.toAccountId === id).modify({ active: false })
+}
+
+// ---------- budget ----------
+
+/**
+ * il budget del mese scritto a mano. 0 vuol dire «nessun budget»: chi lo cancella non vuole che torni quello consigliato
+ * (prima, con la cifra vuota, ricompariva il budget calcolato dalle entrate)
+ */
+export async function saveMonthlyBudget(cents: number) {
+  await db.transaction('rw', db.settings, async () => {
+    await setSetting('monthlyBudget', cents > 0 ? cents : null)
+    await setSetting('budgetMode', cents > 0 ? 'scelto' : 'nessuno')
+  })
 }
 
 // ---------- debiti ----------

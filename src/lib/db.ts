@@ -431,6 +431,8 @@ export function nowIso() {
 
 // ---------- impostazioni ----------
 
+export type BudgetMode = 'nessuno' | 'consigliato' | 'scelto'
+
 export type IncomeType = 'fisso' | 'variabile' | 'studente' | 'pensione' | 'nessuno'
 export type SavingMethod = 'nessuno' | '50-30-20' | 'buste' | 'paga-prima-te'
 
@@ -444,8 +446,6 @@ export interface Profile {
   /** spese mensili stimate, idem */
   declaredExpenses: number
   dependents: number
-  /** mesi di spese che il fondo emergenza dovrebbe coprire */
-  emergencyMonths: number
   goals: string
   notes: string
 }
@@ -456,7 +456,6 @@ export const defaultProfile: Profile = {
   declaredIncome: 0,
   declaredExpenses: 0,
   dependents: 0,
-  emergencyMonths: 6,
   goals: '',
   notes: '',
 }
@@ -481,8 +480,13 @@ export interface Settings {
   homeWidgets: WidgetId[] | null
   /** commento dell'AI sulla chiusura di un mese */
   monthReview: { month: string; text: string; createdAt: string } | null
-  /** quanto vuoi spendere al massimo ogni mese (null = somma dei budget delle categorie) */
+  /** quanto vuoi spendere al massimo ogni mese, scritto da te: conta solo se `budgetMode` è «scelto» */
   monthlyBudget: number | null
+  /**
+   * che budget usare: nessuno (si guardano solo le spese), quello consigliato dalle entrate o quello scritto a mano.
+   * null = chi usava l'app prima che si potesse scegliere: «scelto» se aveva scritto una cifra, altrimenti «consigliato» (finance.ts: budgetMode)
+   */
+  budgetMode: BudgetMode | null
   /** metodo "paga prima te stesso": percentuale delle entrate da mettere da parte subito */
   payFirstPct: number
   /** i tuoi dati per ricevere i soldi, messi nella tua scheda di ogni gruppo */
@@ -531,6 +535,7 @@ export const defaultSettings: Settings = {
   homeWidgets: null,
   monthReview: null,
   monthlyBudget: null,
+  budgetMode: null,
   payFirstPct: 20,
   payment: null,
   groupPhoto: null,

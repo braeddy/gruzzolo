@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { ChevronDown, Sparkles, Wand2 } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, ButtonLink, ErrorMessage, Meter, Toggle } from '../../components/ui'
+import { Button, ButtonLink, ErrorMessage, Meter, Segmented, Toggle } from '../../components/ui'
 import { proposeBudgetsWithAi } from '../../lib/assistant'
 import { plannedIncome, proposeBudgets, type BudgetPlan, type PlanRule } from '../../lib/budgetPlan'
-import { db, setSetting, type Category } from '../../lib/db'
+import { db, setSetting, type BudgetMode, type Category } from '../../lib/db'
 import { monthOf, today } from '../../lib/dates'
-import { categoryAverages, monthBudget, monthSpending, monthTotals, spendingLimit, type Data } from '../../lib/finance'
+import { budgetMode, categoryAverages, monthBudget, monthSpending, monthTotals, spendingLimit, type Data } from '../../lib/finance'
 import { centsToInput, eur, parseAmount, pct } from '../../lib/money'
+import { saveMonthlyBudget } from '../../lib/ops'
 import { useData } from '../../lib/useData'
 
 const r = (c: number) => eur(c, { round: true })
@@ -30,6 +31,7 @@ export function BudgetsPage() {
   const ai = data.settings.ai
   const envelopes = data.settings.method === 'buste'
   const showCategories = openCategories ?? (envelopes || data.budgets.length > 0)
+  const mode = budgetMode(data)
 
   function show(p: BudgetPlan) {
     setPlan(p)
@@ -60,6 +62,7 @@ export function BudgetsPage() {
     const total = lines.reduce((s, l) => s + l.cents, 0) + plan.margin
     await db.transaction('rw', db.budgets, db.settings, async () => {
       await setSetting('monthlyBudget', total || null)
+      if (total) await setSetting('budgetMode', 'scelto')
       if (withDetail)
         for (const l of lines) {
           if (l.cents > 0) await db.budgets.put({ categoryId: l.id, monthly: l.cents })
@@ -86,23 +89,30 @@ export function BudgetsPage() {
           />
         ) : (
           <>
-            <GeneralBudget data={data} month={month} />
-            <section className="rounded-2xl bg-card p-4">
-              <h2 className="text-lg font-bold">Non sai quanto mettere?</h2>
-              <p className="mt-1 text-base text-muted">Parto da quanto guadagni: prima il risparmio, poi il resto. Puoi cambiare la proposta prima di applicarla.</p>
-              <div className="mt-3 grid gap-2">
-                {ai && (
-                  <Button onClick={proposeWithAi} busy={busy}>
-                    {!busy && <Sparkles className="size-5" aria-hidden="true" />}
-                    Proposta con l’AI
-                  </Button>
-                )}
-                <Button variant={ai ? 'secondary' : 'primary'} onClick={() => show(proposeBudgets(data))}>
-                  <Wand2 className="size-5" aria-hidden="true" />
-                  Proposta automatica
-                </Button>
-              </div>
-            </section>
+            <BudgetChoice mode={mode} />
+            {mode === 'nessuno' ? (
+              <p className="px-1 text-base text-muted">Nel riquadro del mese vedi quanto hai speso, confrontato con il mese prima.</p>
+            ) : (
+              <>
+                <GeneralBudget data={data} month={month} mode={mode} />
+                <section className="rounded-2xl bg-card p-4">
+                  <h2 className="text-lg font-bold">Non sai quanto mettere?</h2>
+                  <p className="mt-1 text-base text-muted">Parto da quanto guadagni: prima il risparmio, poi il resto. Puoi cambiare la proposta prima di applicarla.</p>
+                  <div className="mt-3 grid gap-2">
+                    {ai && (
+                      <Button onClick={proposeWithAi} busy={busy}>
+                        {!busy && <Sparkles className="size-5" aria-hidden="true" />}
+                        Proposta con l’AI
+                      </Button>
+                    )}
+                    <Button variant={ai ? 'secondary' : 'primary'} onClick={() => show(proposeBudgets(data))}>
+                      <Wand2 className="size-5" aria-hidden="true" />
+                      Proposta automatica
+                    </Button>
+                  </div>
+                </section>
+              </>
+            )}
           </>
         )}
 
@@ -123,28 +133,51 @@ export function BudgetsPage() {
   )
 }
 
+/** che budget usare: nessuno (si guardano solo le spese), quello consigliato dalle entrate o una cifra scritta a mano */
+function BudgetChoice({ mode }: { mode: BudgetMode }) {
+  return (
+    <Segmented<BudgetMode>
+      label="Budget del mese"
+      value={mode}
+      onChange={(v) => setSetting('budgetMode', v)}
+      options={[
+        { value: 'nessuno', label: 'Nessuno' },
+        { value: 'consigliato', label: 'Consigliato' },
+        { value: 'scelto', label: 'Lo scrivo io' },
+      ]}
+    />
+  )
+}
+
 /** il budget generale: una sola cifra per tutte le spese del mese */
-function GeneralBudget({ data, month }: { data: Data; month: string }) {
+function GeneralBudget({ data, month, mode }: { data: Data; month: string; mode: BudgetMode }) {
   const mb = monthBudget(data, month)
   const manual = data.settings.monthlyBudget
   const income = plannedIncome(data).amount
   const left = income - (manual ?? 0)
-  const suggested = manual === null ? spendingLimit(data) : null
+  const limit = spendingLimit(data)
   const { free, flow } = monthSpending(data, month)
+  // la barra si legge sul budget in uso, scritto o consigliato
+  const total = limit?.amount ?? 0
+  const ratio = total > 0 ? flow.expense / total : 0
   return (
     <section className="rounded-2xl bg-card p-4">
       <h2 className="text-lg font-bold">Quanto vuoi spendere al massimo in un mese</h2>
-      <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={(cents) => setSetting('monthlyBudget', cents || null)} />
-      {manual === null && (
+      {mode === 'scelto' ? (
+        <BigMoneyInput key={`generale-${manual ?? 'vuoto'}`} initial={manual ?? 0} onSave={saveMonthlyBudget} />
+      ) : limit ? (
+        <p className="mt-3 text-[2rem] leading-tight font-extrabold tracking-tight tabular-nums">{r(limit.amount)}</p>
+      ) : null}
+      {mode === 'consigliato' && (
         <p className="mt-2 text-sm text-muted">
-          {suggested?.chosen
-            ? `Finché non scrivi una cifra vale la somma delle tue buste: ${r(suggested.amount)}.`
-            : suggested
-              ? `Finché non scrivi una cifra uso quella consigliata: ${r(suggested.amount)}, cioè le entrate (${r(income)}) meno ${r(income - suggested.amount)} da mettere da parte.`
-              : 'Scrivi quanto guadagni nel profilo: un budget si decide a partire dalle entrate.'}
+          {limit?.chosen
+            ? `È la somma delle tue buste.`
+            : limit
+              ? `Le entrate (${r(income)}) meno ${r(income - limit.amount)} da mettere da parte.`
+              : 'Scrivi quanto guadagni nel profilo: il budget consigliato nasce dalle entrate.'}
         </p>
       )}
-      {manual !== null && income > 0 && (
+      {mode === 'scelto' && (manual ?? 0) > 0 && income > 0 && (
         // la cifra va sempre letta insieme alle entrate: è lì che si vede se è sostenibile
         <p className={`mt-2 text-sm ${left <= 0 ? 'text-bad-ink' : left < income * 0.1 ? 'text-warn-ink' : 'text-muted'}`}>
           {left > 0
@@ -152,11 +185,11 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
             : `⚠ È più di quanto entra in un mese (${r(income)}): così non resta niente da parte.`}
         </p>
       )}
-      {mb.total > 0 && (
+      {total > 0 && (
         <div className="mt-4">
-          <Meter ratio={mb.ratio} label="Budget del mese usato" />
+          <Meter ratio={ratio} label="Budget del mese usato" />
           <p className="mt-2 text-base">
-            Spesi <strong className="tabular-nums">{r(mb.spent)}</strong> su {r(mb.total)}
+            Spesi <strong className="tabular-nums">{r(flow.expense)}</strong> su {r(total)}
             {flow.fixedToCome > 0 ? `, più ${r(flow.fixedToCome)} di spese fisse da pagare` : ''} ·{' '}
             {free >= 0 ? (
               <>
@@ -175,9 +208,14 @@ function GeneralBudget({ data, month }: { data: Data; month: string }) {
 /** campo grande per il budget: si salva quando esci dal campo (o con Invio) */
 function BigMoneyInput({ initial, onSave }: { initial: number; onSave: (cents: number) => void }) {
   const [value, setValue] = useState(initial ? centsToInput(initial) : '')
+  // si salva solo se la cifra è cambiata: toccare il campo e uscire non deve cambiare niente (con 0 il budget si toglie)
+  const commit = () => {
+    const cents = parseAmount(value) ?? 0
+    if (cents !== initial) onSave(cents)
+  }
   function save(e?: FormEvent) {
     e?.preventDefault()
-    onSave(parseAmount(value) ?? 0)
+    commit()
     ;(document.activeElement as HTMLElement | null)?.blur()
   }
   return (
@@ -186,7 +224,7 @@ function BigMoneyInput({ initial, onSave }: { initial: number; onSave: (cents: n
         inputMode="decimal"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={() => onSave(parseAmount(value) ?? 0)}
+        onBlur={commit}
         placeholder="Es. 1.200"
         aria-label="Budget del mese in euro"
         className="h-16 w-full rounded-2xl bg-fill pr-12 pl-4 text-[2rem] font-extrabold tabular-nums outline-none focus:ring-2 focus:ring-brand/30"

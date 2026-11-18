@@ -1,4 +1,5 @@
 import {
+  type BudgetMode,
   db,
   getSettings,
   type Account,
@@ -521,7 +522,8 @@ export function emergency(d: Data) {
   const months = typ.expense > 0 ? fund / typ.expense : fund > 0 ? Infinity : 0
   // se sul salvadanaio del fondo c'è una cifra scritta dall'utente vale quella: due obiettivi diversi nella stessa pagina non tornerebbero
   const chosen = flagged.reduce((s, a) => s + (a.target ?? 0), 0)
-  const usualMonths = d.settings.profile.emergencyMonths || 6
+  // il fondo copre 6 mesi di spese, se sul salvadanaio non c'è una cifra scritta dall'utente
+  const usualMonths = 6
   if (chosen > 0) {
     const targetMonths = typ.expense > 0 ? Math.max(1, Math.round(chosen / typ.expense)) : usualMonths
     return { fund, months, targetMonths, target: chosen, ok: fund >= chosen, flagged: true }
@@ -572,7 +574,7 @@ export function budgetStatus(d: Data, month: string) {
  */
 export function monthBudget(d: Data, month: string) {
   const categories = d.budgets.reduce((s, b) => s + b.monthly, 0)
-  const total = d.settings.monthlyBudget ?? 0
+  const total = chosenBudget(d)
   const spent = monthTotals(d, month).expense
   const days = daysInMonth(month)
   const day = month === monthOf(today()) ? Number(today().slice(8)) : days
@@ -683,17 +685,40 @@ export interface SpendingLimit {
 }
 
 /**
- * Il tetto di spesa del mese: quello scelto dall'utente o, finché non ne sceglie uno, le entrate meno la quota da mettere
+ * Che budget usare. Chi usa l'app solo per vedere quanto spende sceglie «nessuno». Chi la usava prima che si potesse
+ * scegliere (null) tiene quello che aveva: la cifra scritta, altrimenti il budget consigliato.
+ */
+export function budgetMode(d: Data): BudgetMode {
+  return d.settings.budgetMode ?? ((d.settings.monthlyBudget ?? 0) > 0 ? 'scelto' : 'consigliato')
+}
+
+/** il budget scritto a mano, se è quello in uso (0 = nessuno) */
+export function chosenBudget(d: Data) {
+  return budgetMode(d) === 'scelto' ? (d.settings.monthlyBudget ?? 0) : 0
+}
+
+/**
+ * Il tetto di spesa del mese: quello scritto dall'utente o quello consigliato, cioè le entrate meno la quota da mettere
  * da parte. Non sono mai le entrate: i soldi che entrano non sono tutti da spendere (l'utente lo ha detto chiaro: è assurdo).
+ * null: nessun budget (scelto così, o consigliato ma senza entrate note).
  */
 export function spendingLimit(d: Data): SpendingLimit | null {
-  const chosen = d.settings.monthlyBudget ?? 0
+  const mode = budgetMode(d)
+  if (mode === 'nessuno') return null
+  const chosen = chosenBudget(d)
   if (chosen > 0) return { amount: chosen, chosen: true }
   // con il metodo delle buste il piano sono le buste: la loro somma è il budget
   const envelopes = d.settings.method === 'buste' ? d.budgets.reduce((s, b) => s + b.monthly, 0) : 0
   if (envelopes > 0) return { amount: envelopes, chosen: true }
+  if (mode === 'scelto') return null
   const amount = suggestedBudget(d)
   return amount > 0 ? { amount, chosen: false } : null
+}
+
+/** quanto è uscito in un mese fino a un certo giorno compreso: per confrontare «a oggi» con il mese prima */
+export function spentUntil(d: Data, month: string, day: number) {
+  const last = `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, '0')}`
+  return d.transactions.reduce((s, t) => (t.kind === 'uscita' && monthOf(t.date) === month && t.date <= last ? s + t.amount : s), 0)
 }
 
 /** il budget consigliato: le entrate meno la quota da mettere da parte, e comunque mai tutte le entrate. 0 se non si conoscono */

@@ -9,6 +9,7 @@ import { ProgressRing } from './ProgressRing'
 import { BalanceInline } from './groupParts'
 import { SplitRows } from './MethodCharts'
 import {
+  budgetMode,
   budgetStatus,
   debtTotals,
   goalStatus,
@@ -17,6 +18,8 @@ import {
   monthFlow,
   monthSaved,
   monthSpending,
+  monthTotals,
+  spentUntil,
   occurrences,
   pots,
   typical,
@@ -27,7 +30,7 @@ import { insights, type Insight, type Tone as InsightTone } from '../lib/insight
 import { moneyPlan } from '../lib/advisor'
 import { useGroupList } from '../lib/groups'
 import { lastClosedMonth, monthReview, reviewYear, yearReviewTime } from '../lib/report'
-import { addDays, atMonth, dayLabel, monthLabel, monthOf, monthShort, today } from '../lib/dates'
+import { addDays, atMonth, dayLabel, monthLabel, monthOf, monthShort, shiftMonth, today } from '../lib/dates'
 import { eur } from '../lib/money'
 
 const r = (c: number) => eur(c, { round: true })
@@ -85,6 +88,13 @@ const onDay = (day: string | null) => (day ? `il ${Number(day.slice(8))}` : 'que
  */
 export function MonthHero({ data, month }: { data: Data; month: string }) {
   const { flow: f, limit, free, forecastFree, perDay, toSetAside } = monthSpending(data, month)
+  // senza budget (chi guarda solo le spese) il riferimento è il mese prima, fino allo stesso giorno
+  const prev = shiftMonth(month, -1)
+  const prevKnown = !limit && monthTotals(data, prev).count > 0
+  const prevSpent = prevKnown ? spentUntil(data, prev, f.day) : 0
+  // chi ha scelto di non usare un budget non deve sentirsi chiedere lo stipendio
+  const noBudget = budgetMode(data) === 'nessuno'
+  const askIncome = f.current && budgetMode(data) === 'consigliato'
   const movements = `/movimenti?mese=${month}`
   const incomeHint = f.estimated
     ? 'quello che entra di solito'
@@ -100,6 +110,17 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
         <span className="block text-base text-white/85">Hai speso</span>
         <span className="mt-1 block text-[min(3.75rem,15vw)] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums">{exact(f.expense)}</span>
       </Link>
+
+      {!limit && (prevKnown || (f.current && f.pace > 0)) && (
+        <div className="mt-2 space-y-0.5 text-base text-white/85">
+          {prevKnown && (
+            <p>
+              {f.current ? 'Il mese scorso a oggi' : `A ${monthLabel(prev).split(' ')[0]}`}: <span className="font-semibold text-white tabular-nums">{r(prevSpent)}</span>
+            </p>
+          )}
+          {f.current && f.pace > 0 && <p>Circa {r(f.pace)} al giorno</p>}
+        </div>
+      )}
 
       {limit && (
         <>
@@ -138,30 +159,42 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
         </>
       )}
 
-      <div className="mt-4 space-y-1.5 border-t border-white/[.12] pt-3">
-        {f.income > 0 ? (
-          <HeroRow
-            label={f.estimated ? 'Entrate previste' : 'Entrate'}
-            hint={incomeHint}
-            value={exact(f.income)}
-            to={f.estimated ? '/nuovo?tipo=entrata' : f.expectedIncome > 0 ? '/impostazioni/ricorrenti' : movements}
-          />
-        ) : f.current ? (
-          <Link to="/impostazioni/profilo" className="flex min-h-11 items-center justify-between gap-2 text-base font-semibold">
-            Scrivi quanto guadagni
-            <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
-          </Link>
-        ) : (
-          <p className="text-base text-white/85">Nessuna entrata registrata</p>
-        )}
-        {(f.saved !== 0 || toSetAside > 0) && (
-          <HeroRow
-            label={f.saved < 0 ? 'Presi dai risparmi' : 'Messi da parte'}
-            value={f.saved < 0 ? exact(-f.saved) : toSetAside > 0 ? `${r(f.saved)} di ${r(toSetAside)}` : exact(f.saved)}
-            to="/obiettivi"
-          />
-        )}
-      </div>
+      {(!limit && f.fixedToCome > 0) || f.income > 0 || askIncome || !noBudget || f.saved !== 0 || toSetAside > 0 ? (
+        <div className="mt-4 space-y-1.5 border-t border-white/[.12] pt-3">
+          {/* senza budget le spese fisse ancora da pagare stanno qui: sopra c'è solo quello che è già uscito */}
+          {!limit && f.fixedToCome > 0 && (
+            <HeroRow
+              label="Spese fisse da pagare"
+              hint={f.debtsToCome > 0 && f.debtsToCome < f.fixedToCome ? `di cui ${r(f.debtsToCome)} di rate` : f.debtsToCome > 0 ? 'rate dei debiti' : undefined}
+              value={exact(f.fixedToCome)}
+              to={f.debtsToCome === f.fixedToCome ? '/debiti' : '/impostazioni/ricorrenti'}
+            />
+          )}
+          {f.income > 0 ? (
+            <HeroRow
+              label={f.estimated ? 'Entrate previste' : 'Entrate'}
+              hint={incomeHint}
+              value={exact(f.income)}
+              to={f.estimated ? '/nuovo?tipo=entrata' : f.expectedIncome > 0 ? '/impostazioni/ricorrenti' : movements}
+            />
+          ) : askIncome ? (
+            // il budget consigliato nasce dalle entrate: senza, non c'è
+            <Link to="/impostazioni/profilo" className="flex min-h-11 items-center justify-between gap-2 text-base font-semibold">
+              Scrivi quanto guadagni
+              <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+            </Link>
+          ) : noBudget ? null : (
+            <p className="text-base text-white/85">Nessuna entrata registrata</p>
+          )}
+          {(f.saved !== 0 || toSetAside > 0) && (
+            <HeroRow
+              label={f.saved < 0 ? 'Presi dai risparmi' : 'Messi da parte'}
+              value={f.saved < 0 ? exact(-f.saved) : toSetAside > 0 ? `${r(f.saved)} di ${r(toSetAside)}` : exact(f.saved)}
+              to="/obiettivi"
+            />
+          )}
+        </div>
+      ) : null}
 
       {!f.current && f.count > 0 && (
         <Link to={`/mese/${month}`} className="mt-2 -mb-2 flex min-h-11 items-center gap-1 text-base text-white/85">

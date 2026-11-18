@@ -1,5 +1,5 @@
 import { monthLabel, monthOf, today } from './dates'
-import { debtTotals, emergency, friendsBalance, incomeRatios, monthSpending, safeToSpend, setAside, typical, type Data } from './finance'
+import { budgetMode, debtTotals, emergency, friendsBalance, incomeRatios, monthSpending, safeToSpend, setAside, typical, type Data } from './finance'
 import { moneyPlan } from './advisor'
 import { savingMethods } from './labels'
 import { savingTarget } from './budgetPlan'
@@ -59,7 +59,8 @@ function coreContext(d: Data) {
     if (spending.limit) {
       lines.push(`BUDGET DEL MESE: ${e(spending.limit.amount)}, ${spending.limit.chosen ? "scelto dall'utente" : "consigliato dall'app (entrate meno la quota da mettere da parte): l'utente non ne ha scelto uno"}. ${spending.free >= 0 ? `RESTANO ${e(spending.free)} da spendere, circa ${e(spending.perDay)} al giorno` : `È OLTRE IL BUDGET di ${e(-spending.free)}`} (budget meno uscite e spese fisse da pagare): è la cifra che l'utente vede nell'app.`)
       lines.push(`A QUESTO RITMO (${e(f.pace)} al giorno) ${spending.forecastFree >= 0 ? `a fine mese avanzano circa ${e(spending.forecastFree)} del budget` : `supera il budget di circa ${e(-spending.forecastFree)}`}${f.untracked ? `, contando circa ${e(f.untracked)} probabilmente spesi prima del giorno ${f.startDay}, quando l'utente non usava ancora l'app` : ''}. Margine per una spesa in più: ${e(safe.amount)}.`)
-    } else lines.push(`Senza sapere quanto entra non c'è un budget: chiedi lo stipendio prima di dire quanto può spendere.`)
+    } else if (budgetMode(d) === 'nessuno') lines.push("BUDGET: l'utente non usa un budget, segue solo quanto spende. Non proporgliene uno se non lo chiede.")
+    else lines.push(`Senza sapere quanto entra non c'è un budget: chiedi lo stipendio prima di dire quanto può spendere.`)
   } else lines.push('QUESTO MESE: nessun movimento registrato.')
   if (typ.income > 0 || typ.expense > 0)
     lines.push(`MESE TIPICO (${typ.source === 'storico' ? `media ${typ.monthsOfData} mesi` : 'in parte dichiarato'}): entrate ${e(typ.income)}, spese ${e(typ.expense)} (fisse ${e(typ.fixed)}), avanzo ${e(typ.surplus)}.`)

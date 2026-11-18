@@ -34,9 +34,10 @@ export function OnboardingPage() {
       incomeType,
       declaredIncome,
       declaredExpenses: parseAmount(expenses) ?? 0,
-      emergencyMonths: incomeType === 'fisso' || incomeType === 'pensione' ? 6 : 9,
     })
     await setSetting('method', method)
+    // si parte senza budget: l'app mostra quanto spendi. Il budget si sceglie quando si vuole, in «Budget del mese»
+    await setSetting('budgetMode', 'nessuno')
     if (autoSalary && declaredIncome > 0 && incomeType !== 'nessuno') {
       const salary = await db.categories.filter((c) => c.name === 'Stipendio').first()
       // anche il 30 o il 31: nei mesi più corti arriva l'ultimo giorno del mese
@@ -114,7 +115,7 @@ export function OnboardingPage() {
             <>
               <div>
                 <h1 className="text-[1.625rem] font-bold">Quanto guadagni al mese?</h1>
-                <p className="mt-1 text-muted">Da qui nasce il tuo budget: quello che entra, meno quello da mettere da parte. Cifre indicative vanno benissimo.</p>
+                <p className="mt-1 text-muted">Facoltativo: serve se un giorno vorrai un budget. Per vedere solo quanto spendi lascia vuoto e vai avanti.</p>
               </div>
               <SelectField label="Le tue entrate sono" value={incomeType} onChange={(e) => setIncomeType(e.target.value as IncomeType)}>
                 <option value="fisso">Stipendio fisso</option>

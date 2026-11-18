@@ -2,7 +2,7 @@ import type { CategoryGroup, GroupCategory, MonthGoal, Transaction } from './db'
 import { groupCategories, type GroupState } from './groups'
 import { addDays, daysBetween, daysInMonth, endOfMonth, fullDate, monthOf, shiftMonth, today } from './dates'
 import { eur } from './money'
-import { balances, debtStatus, monthSaved, monthSpending, monthTotals, monthlyEquivalent, split503020, typical, type Data } from './finance'
+import { balances, chosenBudget, debtStatus, monthSaved, monthSpending, monthTotals, monthlyEquivalent, split503020, typical, type Data } from './finance'
 
 // I resoconti del mese e dell'anno: tutti i numeri si calcolano qui, così la pagina, il PDF e l'AI dicono le stesse cose.
 // Niente saldi dei conti: si ragiona su quello che è entrato e uscito (come nel resto dell'app).
@@ -283,7 +283,7 @@ export function yearReport(d: Data, year: string): YearReport {
     const m = `${year}-${String(i).padStart(2, '0')}`
     if (m > now) break
     const t = monthTotals(d, m)
-    const plan = d.settings.monthlyBudget
+    const plan = chosenBudget(d)
     months.push({ month: m, income: t.income, expense: t.expense, saved: t.income - t.expense, budget: plan && plan > 0 ? plan : null })
   }
   const withData = months.filter((m) => m.income > 0 || m.expense > 0)

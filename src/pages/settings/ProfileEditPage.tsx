@@ -56,18 +56,6 @@ export function ProfileEditPage() {
         </SelectField>
         <MoneyField label="Entrate nette mensili (stima)" value={income} onChange={(e) => setIncome(e.target.value)} hint="Da qui nasce il budget consigliato: quello che entra, meno quello da mettere da parte." />
         <MoneyField label="Spese mensili (stima)" value={expenses} onChange={(e) => setExpenses(e.target.value)} />
-        <SelectField
-          label="Fondo emergenza desiderato"
-          value={String(p.emergencyMonths)}
-          onChange={(e) => set('emergencyMonths', Number(e.target.value))}
-          hint="Quanti mesi di spese vuoi avere da parte per gli imprevisti. Con entrate variabili meglio di più."
-        >
-          {[3, 4, 6, 9, 12].map((m) => (
-            <option key={m} value={m}>
-              {m} mesi
-            </option>
-          ))}
-        </SelectField>
         <TextArea label="I tuoi obiettivi" value={p.goals} onChange={(e) => set('goals', e.target.value)} placeholder="Es. comprare casa entro 5 anni, andare in pensione a 60" />
         <TextArea label="Altro da sapere" value={p.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Es. ho un finanziamento auto fino al 2027" />
         <Button type="submit" className="w-full">
