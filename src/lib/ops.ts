@@ -1,4 +1,4 @@
-import { db, setSetting, newId, nowIso, type Account, type Debt, type Recurring, type Transaction } from './db'
+import { db, setSetting, newId, nowIso, type Account, type CategoryGroup, type Debt, type Recurring, type Transaction } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
 import { offerUndo } from './undo'
@@ -111,6 +111,25 @@ export async function removeAccount(id: string) {
   if (used > 0) await db.accounts.update(id, { archived: true })
   else await db.accounts.delete(id)
   await db.recurring.filter((r) => r.accountId === id || r.toAccountId === id).modify({ active: false })
+}
+
+// ---------- categorie ----------
+
+/**
+ * una categoria nuova, creata anche al volo mentre scrivi una spesa. Se ce n'è già una con lo stesso nome si usa quella
+ * (se era archiviata torna in uso): due «Palestra» sarebbero due voci da sommare a mano
+ */
+export async function createCategory(input: { name: string; emoji: string; group: CategoryGroup }) {
+  const name = input.name.trim()
+  const same = (await db.categories.toArray()).find((c) => c.name.trim().toLowerCase() === name.toLowerCase() && (c.group === 'entrata') === (input.group === 'entrata'))
+  if (same) {
+    if (same.archived) await db.categories.update(same.id, { archived: false })
+    return same.id
+  }
+  const order = Math.max(0, ...(await db.categories.toArray()).map((c) => c.order)) + 1
+  const id = newId()
+  await db.categories.add({ id, name, emoji: input.emoji || '🔸', group: input.group, order })
+  return id
 }
 
 // ---------- budget ----------

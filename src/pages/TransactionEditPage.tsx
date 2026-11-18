@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { LoaderCircle, Sparkles, Trash2 } from 'lucide-react'
+import { LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import { Button, ButtonLink, Chip, Disclosure, ErrorMessage, Notice, SaveButton, Segmented, SelectField } from '../components/ui'
@@ -11,6 +11,7 @@ import { eur } from '../lib/money'
 import { providers } from '../lib/ai'
 import { receiptFromFile } from '../lib/receipt'
 import { ReceiptButton } from '../components/ReceiptButton'
+import { NewCategory } from '../components/NewCategory'
 import { parseWithAi } from '../lib/assistant'
 import { db, newId, nowIso, type Frequency, type Transaction, type TxKind } from '../lib/db'
 import { addDays, today } from '../lib/dates'
@@ -36,6 +37,7 @@ export function TransactionEditPage() {
   const [categoryId, setCategoryId] = useState<string | undefined>()
   const [categoryTouched, setCategoryTouched] = useState(false)
   const [allCategories, setAllCategories] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [accountId, setAccountId] = useState(params.get('conto') ?? '')
   const [toAccountId, setToAccountId] = useState(params.get('verso') ?? '')
   const [date, setDate] = useState(today())
@@ -338,7 +340,27 @@ export function TransactionEditPage() {
                 </Chip>
               ))}
               {ranked.length > 7 && !allCategories && <Chip onClick={() => setAllCategories(true)}>Altre…</Chip>}
+              {/* la categoria che manca si crea qui, senza lasciare la spesa a metà */}
+              {!creating && (
+                <Chip onClick={() => setCreating(true)}>
+                  <Plus className="size-5" aria-hidden="true" />
+                  Nuova
+                </Chip>
+              )}
             </div>
+            {creating && (
+              <NewCategory
+                income={kind === 'entrata'}
+                // se la descrizione è una parola o due («palestra»), è probabilmente il nome che cerchi
+                initialName={/\d/.test(note) || note.trim().split(/\s+/).length > 2 ? '' : note.trim().charAt(0).toUpperCase() + note.trim().slice(1)}
+                onCreated={(newId) => {
+                  setCategoryId(newId)
+                  setCategoryTouched(true)
+                  setCreating(false)
+                }}
+                onCancel={() => setCreating(false)}
+              />
+            )}
           </fieldset>
         )}
 
