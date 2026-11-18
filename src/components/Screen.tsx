@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronLeft, X } from 'lucide-react'
+import { ProfileButton } from './ProfileButton'
 
 type Props = {
   /** titolo della pagina */
@@ -94,7 +95,15 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
               {title}
             </h1>
           )}
-          <div className="flex items-center justify-end gap-2">{right}</div>
+          <div className="flex items-center justify-end gap-2">
+            {right}
+            {/* nelle sezioni principali, sempre per ultimo: il tuo profilo (sul computer sta nella barra laterale) */}
+            {big && (
+              <span className="lg:hidden">
+                <ProfileButton />
+              </span>
+            )}
+          </div>
         </div>
       </header>
       {big && (

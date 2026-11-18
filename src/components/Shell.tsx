@@ -8,6 +8,7 @@ import { useGroupList } from '../lib/groups'
 import { refreshAll } from '../lib/refresh'
 import { dismissUndo, runUndo, useUndoOffer } from '../lib/undo'
 import { PullToRefresh } from './PullToRefresh'
+import { ProfileSideLink } from './ProfileButton'
 
 // Struttura di tutte le pagine (tranne il benvenuto):
 //  - telefono: capsula in basso con le sezioni e, a destra, il cerchio per aggiungere un movimento
@@ -197,10 +198,7 @@ function Sidebar({ news }: { news: number }) {
         </ul>
       </nav>
       <SyncBadge className="mt-4 mb-2 px-4" />
-      <NavLink to="/impostazioni" className={sideItem}>
-        <icons.impostazioni className="size-5" strokeWidth={2} aria-hidden="true" />
-        Impostazioni
-      </NavLink>
+      <ProfileSideLink />
     </aside>
   )
 }

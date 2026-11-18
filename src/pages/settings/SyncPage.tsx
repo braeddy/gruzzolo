@@ -57,7 +57,7 @@ export function SyncPage() {
             </Button>
           </Card>
           <Notice className="mt-3">
-            Sull’altro dispositivo apri Gruzzolo → Impostazioni → Sincronizzazione → «Ho già un codice» e incollalo. Mandatelo per esempio su WhatsApp a te
+            Sull’altro dispositivo apri Gruzzolo → il tuo profilo (in alto a destra) → Sincronizzazione → «Ho già un codice» e incollalo. Mandatelo per esempio su WhatsApp a te
             stesso. <strong>Non darlo a nessun altro</strong>: chi lo ha vede i tuoi conti.
           </Notice>
 
@@ -174,7 +174,7 @@ export function JoinPage() {
   const [error, setError] = useState('')
   return (
     <Screen title="Collega un dispositivo" back="/benvenuto">
-      <p className="text-base">Sull’altro dispositivo apri Impostazioni → Sincronizzazione, attivala e copia il codice. Poi incollalo qui sotto.</p>
+      <p className="text-base">Sull’altro dispositivo apri Profilo → Sincronizzazione, attivala e copia il codice. Poi incollalo qui sotto.</p>
       <JoinForm onError={setError} onDone={() => navigate('/', { replace: true })} />
       {error && (
         <div className="mt-4">

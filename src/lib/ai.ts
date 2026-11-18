@@ -103,7 +103,7 @@ const humanWait = (seconds: number) => {
 /** traduce un errore del servizio in una spiegazione per chi usa l'app */
 export function classifyError(status: number, body: string): AiError {
   if (status === 401 || /API key not valid|valid API key|API_KEY_INVALID|invalid_api_key/i.test(body))
-    return new AiError('La chiave dell’AI non è valida. Controllala in Impostazioni → Collegamento AI.', status, 'chiave')
+    return new AiError('La chiave dell’AI non è valida. Controllala in Profilo → Collegamento AI.', status, 'chiave')
   if (status === 403 && /location is not supported|not available in your (country|region)|unsupported_country|region/i.test(body))
     return new AiError('Il servizio dell’AI non è disponibile dal paese da cui ti colleghi (hai una VPN accesa?). Spegnila o prova con l’altro servizio (Groq o Gemini).', status, 'paese')
   if (status === 403)

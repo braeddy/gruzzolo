@@ -15,13 +15,13 @@ export function AboutPage() {
       <div className="space-y-3 text-base">
         <SectionTitle>I tuoi dati</SectionTitle>
         <p>Tutto quello che inserisci resta sui tuoi dispositivi. Non ci sono account né collegamenti alla banca: ogni movimento lo inserisci tu (anche scrivendo una frase o fotografando lo scontrino).</p>
-        <p>Se attivi la sincronizzazione, una copia dei dati viene salvata online già cifrata con il tuo codice di 32 caratteri: il server non può leggerla e senza codice nessuno può aprirla. Se perdi il codice lo ritrovi in Impostazioni → Sincronizzazione su un dispositivo collegato.</p>
+        <p>Se attivi la sincronizzazione, una copia dei dati viene salvata online già cifrata con il tuo codice di 32 caratteri: il server non può leggerla e senza codice nessuno può aprirla. Se perdi il codice lo ritrovi in Profilo → Sincronizzazione su un dispositivo collegato.</p>
         <p>Quando usi l’AI, i numeri che servono a risponderti (entrate e spese riassunte, obiettivi, debiti, quanto ti devono gli amici) vengono inviati al servizio che hai scelto (Google Gemini o Groq) con la tua chiave personale.</p>
         <SectionTitle>Gruppi di spese condivise</SectionTitle>
         <p>Ogni gruppo ha un codice di 24 caratteri: chi lo riceve può entrare, vedere e aggiungere le spese del gruppo. Le spese viaggiano cifrate con il codice e si aggiornano ogni pochi secondi su tutti i telefoni con il gruppo aperto. Gruzzolo calcola i saldi e il numero minimo di passaggi di soldi per pareggiare.</p>
         <p>Se lo lasci attivo, la tua parte di ogni spesa diventa un tuo movimento e conta nel tuo mese. Quello che anticipi per gli altri non è una spesa: te lo devono, e lo vedi nel gruppo.</p>
         <SectionTitle>Da tenere d’occhio</SectionTitle>
-        <p>«Da tenere d’occhio» sono controlli fissi sui tuoi numeri (ritmo di spesa, categorie fuori media, budget, fondo emergenza, abbonamenti, obiettivi in ritardo). Puoi metterli nella pagina del mese da Impostazioni → Cosa vedere nella pagina del mese.</p>
+        <p>«Da tenere d’occhio» sono controlli fissi sui tuoi numeri (ritmo di spesa, categorie fuori media, budget, fondo emergenza, abbonamenti, obiettivi in ritardo). Puoi metterli nella pagina del mese da Profilo → Cosa vedere nella pagina del mese.</p>
         <SectionTitle>Il riquadro del mese</SectionTitle>
         <p>In grande c’è quanto hai speso, sotto il budget, cioè quanto puoi spendere al massimo in un mese. La barra lo divide in tre: quello che hai già speso, le spese fisse ancora da pagare e, vuoto, quello che resta. Le tre cifre sommate fanno il budget, al centesimo.</p>
         <p>Il riferimento è il budget e non le entrate, perché i soldi che entrano non sono tutti da spendere. Se non ne hai scelto uno, l’app ne consiglia uno: le entrate meno la quota da mettere da parte (almeno il 20%, di più se manca il fondo emergenza o se hai obiettivi con una scadenza). Lo cambi toccando la barra.</p>

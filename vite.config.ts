@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const background = '#f1f1ed'
+const background = '#eef2ef'
 
 // L'indirizzo dove è pubblicata l'app (npm run pubblica). In sviluppo le chiamate /api vanno lì:
 // chi la pubblica su un altro account Cloudflare scrive qui il suo

@@ -37,6 +37,7 @@ const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => 
 const AccountEditPage = page(() => import('./pages/AccountEditPage'), (m) => m.AccountEditPage)
 const OnboardingPage = page(() => import('./pages/OnboardingPage'), (m) => m.OnboardingPage)
 const SettingsPage = page(() => import('./pages/settings/SettingsPage'), (m) => m.SettingsPage)
+const AppearancePage = page(() => import('./pages/settings/AppearancePage'), (m) => m.AppearancePage)
 const ProfileEditPage = page(() => import('./pages/settings/ProfileEditPage'), (m) => m.ProfileEditPage)
 const MethodPage = page(() => import('./pages/settings/MethodPage'), (m) => m.MethodPage)
 const CategoriesPage = page(() => import('./pages/settings/CategoriesPage'), (m) => m.CategoriesPage)
@@ -149,6 +150,7 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="/anno/:year" element={<YearReviewPage />} />
               <Route path="/debiti" element={<DebtsPage />} />
               <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
+              <Route path="/impostazioni/aspetto" element={<AppearancePage />} />
               <Route path="/impostazioni/metodo" element={<MethodPage />} />
               <Route path="/impostazioni/conti" element={<AccountsPage />} />
               <Route path="/impostazioni/categorie" element={<CategoriesPage />} />

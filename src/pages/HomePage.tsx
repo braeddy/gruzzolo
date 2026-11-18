@@ -1,8 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Share, X } from 'lucide-react'
-import { HeaderLink, Screen, iconButtonClass } from '../components/Screen'
+import { Screen, iconButtonClass } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { icons } from '../components/icons'
 import {
   CategoriesWidget,
   DebtsWidget,
@@ -92,11 +91,6 @@ export function HomePage() {
           >
             <ChevronRight className="size-6" aria-hidden="true" />
           </button>
-          <span className="lg:hidden">
-            <HeaderLink to="/impostazioni" label="Impostazioni">
-              <icons.impostazioni className="size-6" strokeWidth={1.9} />
-            </HeaderLink>
-          </span>
         </>
       }
     >

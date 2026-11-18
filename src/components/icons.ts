@@ -15,8 +15,8 @@ import {
   ScanText,
   Camera,
   Paperclip,
-  Settings,
   Target,
+  UserRound,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -36,7 +36,8 @@ export const icons = {
   movimenti: ReceiptText,
   gruppi: UsersRound,
   aggiungi: Plus,
-  impostazioni: Settings,
+  // tu: profilo e impostazioni (il tasto in alto a destra mostra la tua foto o l'iniziale; questa è la sagoma di riserva)
+  profilo: UserRound,
   // il linguaggio dei soldi
   entrate: ArrowDownLeft,
   uscite: ArrowUpRight,

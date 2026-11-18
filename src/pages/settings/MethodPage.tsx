@@ -8,7 +8,7 @@ import { useData } from '../../lib/useData'
 
 const extra: Record<SavingMethod, string> = {
   nessuno: '',
-  '50-30-20': 'Il gruppo di ogni categoria (necessità o desiderio) si cambia in Impostazioni → Categorie.',
+  '50-30-20': 'Il gruppo di ogni categoria (necessità o desiderio) si cambia in Profilo → Categorie.',
   buste: 'Le buste sono i budget delle categorie: falli preparare dall’app o dall’AI in Budget del mese.',
   'paga-prima-te': 'Imposta un versamento automatico verso un salvadanaio il giorno dopo lo stipendio: così risparmi prima di spendere.',
 }

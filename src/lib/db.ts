@@ -522,7 +522,7 @@ export type WidgetId =
 
 export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'debiti', 'metodo']
 
-/** Home essenziale: il resto si accende in Impostazioni → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
+/** Home essenziale: il resto si accende in Profilo → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
 export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci']
 
 export const defaultSettings: Settings = {

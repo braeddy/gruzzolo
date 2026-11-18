@@ -34,7 +34,7 @@ export function ShortcutPage() {
 
         <Notice tone="warn">
           <strong>Importante:</strong> il comando apre Gruzzolo in Safari, non nell’app sulla schermata Home, e Safari tiene i suoi dati separati. Una volta sola, apri
-          Gruzzolo in Safari e collegalo con il codice di sincronizzazione (Impostazioni → Sincronizzazione): così la spesa salvata lì arriva anche nell’app.
+          Gruzzolo in Safari e collegalo con il codice di sincronizzazione (Profilo → Sincronizzazione): così la spesa salvata lì arriva anche nell’app.
         </Notice>
 
         <SectionTitle>L’indirizzo da incollare</SectionTitle>

@@ -246,6 +246,19 @@
       var(--wall-base);
   }
 
+  /* App installata su iPhone: la striscia dell'ora e della Dynamic Island è di un colore pieno (theme-color = --wall-base).
+     La sfumatura parte da quello stesso colore e si accende piano, così non c'è uno stacco sotto la striscia. */
+  @media (display-mode: standalone) {
+    body::before {
+      background:
+        linear-gradient(to bottom, var(--wall-base), transparent 9rem),
+        radial-gradient(70% 45% at 0% 0%, var(--wall-a), transparent 70%),
+        radial-gradient(65% 40% at 100% 4%, var(--wall-b), transparent 72%),
+        radial-gradient(80% 45% at 50% 100%, var(--wall-c), transparent 70%),
+        var(--wall-base);
+    }
+  }
+
   ::selection {
     background: color-mix(in srgb, var(--color-brand) 24%, transparent);
   }

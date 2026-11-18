@@ -10,7 +10,7 @@ import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
 import { applyGlass } from './lib/glass'
 
-// testo, tema e vetro scelti in Impostazioni (prima di disegnare, così non "saltano")
+// testo, tema e vetro scelti nel Profilo → Aspetto (prima di disegnare, così non "saltano")
 applyTextSize()
 applyTheme()
 applyGlass()

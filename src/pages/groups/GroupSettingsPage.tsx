@@ -4,22 +4,16 @@ import { Pencil, Plus, UserRoundX } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Avatar, InviteCard, PhotoPicker } from '../../components/groupParts'
-import { Button, ErrorMessage, SelectField, TextField, Toggle } from '../../components/ui'
-import { newId, nowIso, setSetting, type PayInfo } from '../../lib/db'
+import { Button, ErrorMessage, RowLink, SelectField, TextField, Toggle } from '../../components/ui'
+import { newId, nowIso } from '../../lib/db'
 import { isLiquid, ownAccounts } from '../../lib/finance'
 import {
-  cleanIban,
   deleteGroupForEveryone,
-  formatIban,
   groupEmojis,
   leaveGroup,
-  paypalName,
   saveRecords,
-  shareMyPayment,
-  shareMyPhoto,
   updateGroupPrefs,
   useGroup,
-  validIban,
 } from '../../lib/groups'
 import { useData } from '../../lib/useData'
 
@@ -187,23 +181,12 @@ export function GroupSettingsPage() {
           </section>
         )}
 
-        <section>
-          <h2 className="mb-2 px-1 text-lg font-bold">La tua foto</h2>
-          <div className="rounded-2xl bg-card p-4">
-            <PhotoPicker
-              what="la tua foto"
-              photo={data.settings.groupPhoto ?? undefined}
-              fallback={<Avatar name={state.fullName(me)} tone={state.tone(me)} size="xl" />}
-              onChange={async (p) => {
-                await setSetting('groupPhoto', p)
-                await shareMyPhoto(p)
-              }}
-            />
-            <p className="mt-3 text-sm text-muted">La vedono le persone di tutti i tuoi gruppi, al posto dell’iniziale.</p>
-          </div>
+        {/* foto e dati per ricevere i soldi sono tuoi, non del gruppo: si cambiano nel profilo e valgono per tutti i gruppi */}
+        <section className="overflow-hidden rounded-2xl bg-card">
+          <RowLink to="/impostazioni/profilo" detail="Si cambiano nel tuo profilo e valgono per tutti i gruppi">
+            La tua foto e come ricevere i soldi
+          </RowLink>
         </section>
-
-        <PaymentCard current={data.settings.payment} />
 
         <section>
           <div className="space-y-3 rounded-2xl bg-card p-4">
@@ -268,56 +251,5 @@ export function GroupSettingsPage() {
         </section>
       </div>
     </Screen>
-  )
-}
-
-/** i tuoi dati per ricevere i soldi: valgono per tutti i tuoi gruppi e finiscono nei promemoria */
-function PaymentCard({ current }: { current: PayInfo | null }) {
-  const [paypal, setPaypal] = useState(current?.paypal ?? '')
-  const [iban, setIban] = useState(current?.iban ? formatIban(current.iban) : '')
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  async function save() {
-    setError('')
-    const name = paypal.trim() ? paypalName(paypal) : null
-    if (paypal.trim() && !name) return setError('Scrivi il tuo nome PayPal.me, per esempio paypal.me/MarioRossi.')
-    if (iban.trim() && !validIban(iban)) return setError('L’IBAN non sembra giusto: controlla di averlo copiato tutto.')
-    const pay: PayInfo | null = name || iban.trim() ? { ...(name ? { paypal: name } : {}), ...(iban.trim() ? { iban: cleanIban(iban) } : {}) } : null
-    setBusy(true)
-    try {
-      await setSetting('payment', pay)
-      await shareMyPayment(pay)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section>
-      <h2 className="mb-2 px-1 text-lg font-bold">Come ricevere i soldi</h2>
-      <div className="space-y-3 rounded-2xl bg-card p-4">
-        <TextField
-          label="PayPal.me"
-          value={paypal}
-          onChange={(e) => setPaypal(e.target.value)}
-          placeholder="paypal.me/MarioRossi"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-        />
-        <TextField label="IBAN" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="IT60 X054 2811 1010 0000 0123 456" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-        <p className="text-sm text-muted">Li vedono solo le persone dei tuoi gruppi: compaiono nei promemoria e quando ti devono dei soldi.</p>
-        {error && <ErrorMessage>{error}</ErrorMessage>}
-        <Button variant="secondary" onClick={save} busy={busy} className="w-full">
-          {saved ? 'Salvato' : 'Salva'}
-        </Button>
-      </div>
-    </section>
   )
 }
