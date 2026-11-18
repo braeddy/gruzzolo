@@ -4,7 +4,7 @@ import { HeaderButton, Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, Section, SelectField, TextField } from '../../components/ui'
 import { db, newId, type Category, type CategoryGroup } from '../../lib/db'
-import { groups } from '../../lib/labels'
+import { firstEmoji, groups } from '../../lib/labels'
 import { useData } from '../../lib/useData'
 
 export function CategoriesPage() {
@@ -58,7 +58,7 @@ function Editor({ category, onDone }: { category: Category; onDone: () => void }
   const [emoji, setEmoji] = useState(category.emoji)
   const [group, setGroup] = useState<CategoryGroup>(category.group)
   async function save() {
-    await db.categories.update(category.id, { name: name.trim() || category.name, emoji: emoji.trim() || category.emoji, group })
+    await db.categories.update(category.id, { name: name.trim() || category.name, emoji: firstEmoji(emoji) || category.emoji, group })
     onDone()
   }
   async function archive() {

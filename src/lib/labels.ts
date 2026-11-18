@@ -171,3 +171,9 @@ export function findCategory(d: Data, name: string | undefined, kind: 'uscita' |
 export function mainAccount(d: Data) {
   return d.accounts.find((a) => !a.archived && a.kind === 'conto') ?? d.accounts.find((a) => !a.archived && accountKinds[a.kind].liquid)
 }
+
+/** la prima emoji di un testo (anche composta, come 👨‍👩‍👧 o 🏳️‍🌈), oppure '' se non ce n'è */
+export function firstEmoji(text: string) {
+  const parts = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? [...new Intl.Segmenter('it', { granularity: 'grapheme' }).segment(text)].map((x) => x.segment) : Array.from(text)
+  return parts.find((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g)) ?? ''
+}
