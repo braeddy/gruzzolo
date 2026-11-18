@@ -4,9 +4,9 @@ import { ArrowRight, ChevronRight, Pencil, Plus, Settings, Share2 } from 'lucide
 import { Screen, iconButtonClass } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SwipeRow } from '../../components/SwipeRow'
-import { Avatar, AvatarStack, BalanceBars, InviteCard, LiveBadge, shareText, toneBg } from '../../components/groupParts'
+import { Avatar, AvatarStack, InviteCard, LiveBadge, shareText, toneBg } from '../../components/groupParts'
 import { groupReport } from '../../lib/report'
-import { Button, ButtonLink, buttonClass, Notice, Segmented } from '../../components/ui'
+import { Button, ButtonLink, buttonClass, Notice } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
 import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
 import { formatIban, groupCategories, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
@@ -19,7 +19,6 @@ const Clip = icons.allegato
 import { offerUndo } from '../../lib/undo'
 
 type Entry = { kind: 'spesa'; item: GroupExpense } | { kind: 'pagamento'; item: GroupPayment }
-type Tab = 'spese' | 'saldi'
 
 /** pagina di un gruppo: a che punto sei e, sotto, le spese o i saldi. Le modifiche degli altri arrivano da sole */
 export function GroupPage() {
@@ -29,7 +28,6 @@ export function GroupPage() {
   const view = useGroup(id)
   const status = useGroupStatus(id)
   useGroupLive(id)
-  const [tab, setTab] = useState<Tab>('spese')
 
   // le novità restano evidenziate finché sei nella pagina
   const seenAtOpen = useRef<number | null>(null)
@@ -99,19 +97,8 @@ export function GroupPage() {
         </section>
       )}
 
-      <div className="mt-4">
-        <Segmented<Tab>
-          label="Cosa guardare"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'spese', label: 'Spese' },
-            { value: 'saldi', label: 'Saldi' },
-          ]}
-        />
-      </div>
-
-      {tab === 'spese' ? <ExpenseList id={id} me={me} state={state} seen={seen} /> : <Balances view={view} onSettle={settle} />}
+      <OthersAndReport view={view} onSettle={settle} />
+      <ExpenseList id={id} me={me} state={state} seen={seen} />
 
       {/* spazio per il pulsante fisso qui sotto */}
       <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
@@ -128,13 +115,14 @@ export function GroupPage() {
 }
 
 /**
- * il riquadro viola in cima al gruppo, stile poster: il tuo saldo enorme, le facce di tutti, poi chi ha pagato quanto
- * (una striscia, un colore per persona) e quanto ha speso il gruppo
+ * il riquadro viola in cima al gruppo: il tuo saldo enorme e, sotto, quello di ognuno, sempre in vista.
+ * In fondo, più piccoli: quanto ha speso il gruppo, la tua parte e chi ha pagato quanto (una striscia, un colore per persona)
  */
 function GroupHero({ view }: { view: GroupView }) {
   const { group, state } = view
   const me = group.memberId
   const b = state.myBalance
+  const others = state.stats.filter((m) => m.id !== me)
   const payers = state.stats.filter((m) => m.paid > 0).sort((x, y) => y.paid - x.paid)
   const paidTotal = Math.max(1, payers.reduce((s, m) => s + m.paid, 0))
   const photo = safePhoto(state.info.photo)
@@ -151,35 +139,48 @@ function GroupHero({ view }: { view: GroupView }) {
       </div>
       <p className="mt-4 text-lg text-white/75">{b > 0 ? 'Ti devono' : b < 0 ? 'Devi' : 'Sei in pari'}</p>
       {b !== 0 && <p className={`text-[3.75rem] leading-[0.95] font-extrabold tracking-[-0.035em] tabular-nums ${b > 0 ? 'text-hero-saved' : 'text-hero-out'}`}>{eur(Math.abs(b))}</p>}
-      {payers.length > 1 && (
-        <div className="mt-5">
-          <p className="text-sm text-white/75">Chi ha pagato quanto</p>
-          <div className="mt-1.5 flex h-3.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-            {payers.map((m) => (
-              <span key={m.id} className={`h-full ${toneBg[state.tone(m.id)]}`} style={{ width: `${(m.paid / paidTotal) * 100}%` }} />
-            ))}
-          </div>
-          <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
-            {payers.map((m) => (
-              <li key={m.id} className="flex items-center gap-1.5 text-base">
-                <Avatar name={m.name} me={m.id === me} tone={state.tone(m.id)} photo={state.photo(m.id)} size="xs" />
-                <span className="text-white/85">{m.id === me ? 'Tu' : m.name}</span>
-                <span className="font-bold tabular-nums">{eur(m.paid, { round: true })}</span>
-              </li>
-            ))}
-          </ul>
+
+      {/* i saldi di tutti: prima stavano in una scheda a parte, ora si vedono appena apri il gruppo */}
+      {others.length > 0 && (
+        <ul className="mt-4 space-y-1 border-t border-white/15 pt-3" aria-label="Saldi">
+          {others.map((m) => (
+            <li key={m.id} className="flex min-h-10 items-center gap-2.5">
+              <Avatar name={m.name} tone={state.tone(m.id)} photo={state.photo(m.id)} size="sm" ring="ring-2 ring-poster" />
+              <span className="min-w-0 flex-1 truncate text-base text-white/90">{m.name}</span>
+              <span className={`shrink-0 text-base font-bold tabular-nums ${m.balance > 0 ? 'text-hero-saved' : m.balance < 0 ? 'text-hero-out' : 'text-white/60'}`}>
+                {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? 'riceve' : 'dà'} ${eur(Math.abs(m.balance))}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {state.total > 0 && (
+        <div className="mt-4 border-t border-white/15 pt-3 text-sm text-white/70">
+          <p>
+            Spese del gruppo <span className="font-semibold text-white/90 tabular-nums">{eur(state.total, { round: true })}</span> · la tua parte{' '}
+            <span className="font-semibold text-white/90 tabular-nums">{eur(state.myShare, { round: true })}</span>
+          </p>
+          {payers.length > 1 && (
+            <>
+              <div className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full opacity-80" aria-hidden="true">
+                {payers.map((m) => (
+                  <span key={m.id} className={`h-full ${toneBg[state.tone(m.id)]}`} style={{ width: `${(m.paid / paidTotal) * 100}%` }} />
+                ))}
+              </div>
+              <p className="mt-1.5">
+                Hanno pagato:{' '}
+                {payers.map((m, i) => (
+                  <span key={m.id}>
+                    {i > 0 && ', '}
+                    {m.id === me ? 'tu' : m.name} <span className="tabular-nums">{eur(m.paid, { round: true })}</span>
+                  </span>
+                ))}
+              </p>
+            </>
+          )}
         </div>
       )}
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
-        <div>
-          <p className="text-sm text-white/75">Spese del gruppo</p>
-          <p className="text-[1.625rem] leading-tight font-extrabold tracking-tight tabular-nums">{eur(state.total, { round: true })}</p>
-        </div>
-        <div>
-          <p className="text-sm text-white/75">La tua parte</p>
-          <p className="text-[1.625rem] leading-tight font-extrabold tracking-tight tabular-nums">{eur(state.myShare, { round: true })}</p>
-        </div>
-      </div>
     </section>
   )
 }
@@ -292,28 +293,24 @@ function TransferRow({ t, view, onSettle, short = false, showAmount = true }: { 
 }
 
 /** i saldi di tutti: chi deve a chi con il numero minimo di passaggi, e quanto ha pagato ognuno */
-function Balances({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer) => void }) {
+/** sotto i tuoi: i passaggi di soldi tra gli altri e il resoconto del gruppo (i saldi stanno nel riquadro in cima) */
+function OthersAndReport({ view, onSettle }: { view: GroupView; onSettle: (t: Transfer) => void }) {
   const { group, state } = view
   const me = group.memberId
   const others = state.transfers.filter((t) => t.from !== me && t.to !== me)
   return (
     <>
       {others.length > 0 && (
-        <section className="mt-4 divide-y divide-line rounded-2xl bg-card px-4 pb-3">
+        <section className="mt-3 divide-y divide-line rounded-2xl bg-card px-4 pb-3">
           {others.map((t) => (
             <TransferRow key={`${t.from}-${t.to}`} t={t} view={view} onSettle={onSettle} />
           ))}
         </section>
       )}
-      <section className="mt-4 overflow-hidden rounded-2xl bg-card">
-        <BalanceBars stats={state.stats} me={me} tone={state.tone} photo={state.photo} />
-      </section>
       {state.total > 0 && (
-        <>
-          <ButtonLink to={`/gruppi/${group.id}/resoconto`} variant="secondary" className="mt-3 w-full">
-            Resoconto del gruppo
-          </ButtonLink>
-        </>
+        <ButtonLink to={`/gruppi/${group.id}/resoconto`} variant="secondary" size="sm" className="mt-3 w-full">
+          Resoconto del gruppo
+        </ButtonLink>
       )}
     </>
   )

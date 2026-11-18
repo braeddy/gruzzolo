@@ -87,41 +87,6 @@ export function BalancePill({ balance }: { balance: number }) {
 }
 
 /**
- * persona per persona, una barra che parte dal centro: a destra chi deve ricevere (verde acqua), a sinistra chi deve
- * dare (arancione). Sotto il nome quanto ha pagato e quanto gli toccava: da lì nasce la barra.
- */
-export function BalanceBars({ stats, me, tone, photo }: { stats: { id: string; name: string; paid: number; share: number; balance: number }[]; me: string; tone?: (id: string) => number; photo?: (id: string) => string | undefined }) {
-  const max = Math.max(1, ...stats.map((s) => Math.abs(s.balance)))
-  return (
-    <ul className="divide-y divide-line">
-      {stats.map((m) => {
-        const w = `${Math.max(m.balance ? 3 : 0, (Math.abs(m.balance) / max) * 50)}%`
-        return (
-          <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-            <Avatar name={m.name} me={m.id === me} tone={tone?.(m.id)} photo={photo?.(m.id)} />
-            <div className="min-w-0 flex-1">
-              <p className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-lg font-bold">{m.id === me ? 'Tu' : m.name}</span>
-                <span className={`shrink-0 text-lg font-extrabold tabular-nums ${balanceTone(m.balance)}`}>
-                  {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? (m.id === me ? 'ricevi' : 'riceve') : m.id === me ? 'dai' : 'dà'} ${eur(Math.abs(m.balance))}`}
-                </span>
-              </p>
-              <span className="relative mt-1.5 block h-2 rounded-full bg-fill" aria-hidden="true">
-                <span className="absolute inset-y-[-3px] left-1/2 w-px bg-line" />
-                {m.balance !== 0 && <span className={`absolute inset-y-0 rounded-full ${m.balance > 0 ? 'left-1/2 bg-saved' : 'right-1/2 bg-out'}`} style={{ width: w }} />}
-              </span>
-              <p className="mt-1 text-sm text-muted tabular-nums">
-                {m.id === me ? 'hai pagato' : 'ha pagato'} {eur(m.paid, { round: true })} su {eur(m.share, { round: true })}
-              </p>
-            </div>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/**
  * scegli, cambi o togli una foto (la tua o quella del gruppo). Un solo pulsante senza `capture`: il telefono propone
  * fotocamera o galleria. Togliere si fa subito, con «Annulla».
  */
