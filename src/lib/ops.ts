@@ -1,4 +1,4 @@
-import { db, newId, nowIso, type Account, type Debt, type Memory, type Recurring, type Transaction } from './db'
+import { db, newId, nowIso, type Account, type Debt, type Recurring, type Transaction } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
 import { offerUndo } from './undo'
@@ -27,11 +27,6 @@ export async function removeTransaction(tx: Transaction) {
 export async function removeRecurring(r: Recurring) {
   await db.recurring.delete(r.id)
   offerUndo('Eliminato. I movimenti già registrati restano', () => db.recurring.put(r))
-}
-
-export async function removeMemory(m: Memory) {
-  await db.memories.delete(m.id)
-  offerUndo('Ricordo cancellato', () => db.memories.put(m))
 }
 
 export function nextOccurrence(r: Pick<Recurring, 'frequency' | 'every' | 'unit' | 'anchorDay'>, day: string) {
@@ -121,7 +116,7 @@ export async function removeAccount(id: string) {
 // ---------- debiti ----------
 
 /** la categoria delle rate: la crea se non c'è (chi usa l'app da prima non ce l'ha) */
-export async function rateCategory() {
+async function rateCategory() {
   const id = 'cat-rate-e-debiti'
   if (!(await db.categories.get(id))) await db.categories.put({ id, name: 'Rate e debiti', emoji: '🏦', group: 'necessita', order: 9.5 })
   return id

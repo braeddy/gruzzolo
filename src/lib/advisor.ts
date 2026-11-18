@@ -1,14 +1,8 @@
 import { addDays, monthOf, shiftMonth, today } from './dates'
 import {
-  categoryAverages,
-  debtStatus,
   debtTotals,
   emergency,
-  fixedByCategory,
   goalStatus,
-  incomeRatios,
-  monthlyEquivalent,
-  monthTotals,
   payoff,
   pots,
   typical,
@@ -22,11 +16,9 @@ import { eur } from './money'
 // Tutto parte da quanto entra e quanto esce ogni mese, mai da un saldo.
 
 const r = (c: number) => eur(c, { round: true })
-const near5 = (c: number) => Math.round(c / 500) * 500
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** sopra questo tasso un debito viene prima del fondo emergenza completo */
-export const expensiveRate = 8
+const expensiveRate = 8
 /** sotto questo tasso non vale la pena anticipare: basta pagare la rata */
 const worthPrepayingRate = 4
 
@@ -57,19 +49,12 @@ export interface MoneyPlan {
   income: number
 }
 
-export interface PlanChange {
-  /** in più (+) o in meno (−) ogni mese */
-  monthly?: number
-  /** soldi che arrivano (+) o che escono (−) una volta sola */
-  cash?: number
-}
-
 /**
  * Il piano in ordine di priorità: si fa un passo alla volta, usando tutto quello che avanza.
  * L'ordine è quello classico: smettere di perdere soldi, un mese di spese da parte, debiti cari,
  * fondo emergenza pieno, altri debiti, obiettivi. Quando un debito finisce, la sua rata si libera.
  */
-export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
+export function moneyPlan(d: Data): MoneyPlan {
   const typ = typical(d)
   const now = monthOf(today())
   const income = typ.income
@@ -91,18 +76,14 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
 
   const em = emergency(d)
   const dt = debtTotals(d)
-  let room = typ.surplus + (change.monthly ?? 0)
+  let room = typ.surplus
   const startRoom = room
-  let cash = Math.max(0, change.cash ?? 0)
-  const spent = Math.max(0, -(change.cash ?? 0))
   let elapsed: number | null = 0
   const steps: PlanStep[] = []
 
-  /** aggiunge un passo: prima usa i soldi una tantum, poi quello che avanza ogni mese */
+  /** aggiunge un passo, che si fa con quello che avanza ogni mese */
   function add(step: Pick<PlanStep, 'id' | 'kind' | 'title' | 'why' | 'to'>, gap: number, months?: (left: number) => number | null) {
-    const used = Math.min(cash, gap)
-    cash -= used
-    const left = gap - used
+    const left = gap
     const done = left <= 0
     const need: number | null = done ? 0 : months ? months(left) : room > 0 ? Math.ceil(left / room) : null
     if (elapsed !== null) elapsed = need === null ? null : elapsed + need
@@ -134,7 +115,7 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
         why: `Nei salvadanai ci sono ${r(fund)} e ogni mese spendi ${r(monthCost)}: oggi un imprevisto finirebbe su carta o a debito.`,
         to: '/obiettivi',
       },
-      Math.max(0, monthCost - fund) + spent,
+      Math.max(0, monthCost - fund),
     )
   }
 
@@ -211,316 +192,4 @@ export function moneyPlan(d: Data, change: PlanChange = {}): MoneyPlan {
     })
 
   return { steps, next: steps.find((s) => !s.done) ?? null, room: startRoom, income }
-}
-
-// ---------- abbonamenti nascosti ----------
-
-export interface Subscription {
-  name: string
-  monthly: number
-  categoryId?: string
-}
-
-/** movimenti con la stessa nota e quasi la stessa cifra, mese dopo mese: sembrano abbonamenti non dichiarati */
-export function detectSubscriptions(d: Data): Subscription[] {
-  const from = addDays(today(), -190)
-  const groups = new Map<string, { name: string; amounts: number[]; months: Set<string>; categoryId?: string }>()
-  for (const t of d.transactions) {
-    if (t.kind !== 'uscita' || t.date < from || t.recurringId || t.debtId || t.id.startsWith('g-')) continue
-    const key = norm(t.note)
-    if (key.length < 3 || key === norm(d.categories.find((c) => c.id === t.categoryId)?.name ?? '')) continue
-    const g = groups.get(key) ?? { name: t.note, amounts: [], months: new Set<string>(), categoryId: t.categoryId }
-    g.amounts.push(t.amount)
-    g.months.add(monthOf(t.date))
-    groups.set(key, g)
-  }
-  const out: Subscription[] = []
-  for (const g of groups.values()) {
-    if (g.months.size < 3 || g.amounts.length > g.months.size * 1.25) continue
-    const avg = g.amounts.reduce((s, v) => s + v, 0) / g.amounts.length
-    if (Math.max(...g.amounts) - Math.min(...g.amounts) > avg * 0.15) continue
-    // affitto, bollette e simili sono necessità: qui interessa quello che si può togliere
-    if (d.categories.find((c) => c.id === g.categoryId)?.group === 'necessita') continue
-    out.push({ name: g.name, monthly: Math.round(avg), categoryId: g.categoryId })
-  }
-  return out.sort((a, b) => b.monthly - a.monthly)
-}
-
-// ---------- dove risparmiare ----------
-
-export interface Opportunity {
-  id: string
-  title: string
-  detail: string
-  /** quanto vale al mese */
-  monthly: number
-  /** true: è quanto costa oggi, non quanto si risparmia per forza */
-  cost: boolean
-  to?: string
-}
-
-/** i posti dove conviene guardare, in ordine di quanto valgono: prima le voci grosse, poi le piccole abitudini */
-export function savingOpportunities(d: Data): Opportunity[] {
-  const typ = typical(d)
-  const avg = categoryAverages(d, 3)
-  const fixed = fixedByCategory(d)
-  const ratios = incomeRatios(d)
-  const name = (id: string) => d.categories.find((c) => c.id === id)
-  const out: Opportunity[] = []
-
-  if (ratios.known && ratios.housingShare > 0.3)
-    out.push({
-      id: 'casa',
-      title: `La casa pesa il ${Math.round(ratios.housingShare * 100)}% delle entrate`,
-      detail: `Sono ${r(ratios.housing)} al mese, ${r(ratios.housing - typ.income * 0.3)} sopra il 30% consigliato. Non si risolve con le piccole rinunce: contratto luce e gas, coinquilino, casa più piccola quando sarà il momento.`,
-      monthly: Math.round(ratios.housing - typ.income * 0.3),
-      cost: true,
-    })
-
-  const dt = debtTotals(d)
-  if (dt.interest > 0)
-    out.push({
-      id: 'interessi',
-      title: `Interessi sui debiti: ${r(dt.interest * 12)} l’anno`,
-      detail: `Ogni mese ${r(dt.interest)} vanno solo in interessi${dt.worst ? `, soprattutto per ${dt.worst.debt.name}` : ''}. Chiudere prima il più caro è il risparmio più sicuro.`,
-      monthly: dt.interest,
-      cost: true,
-      to: '/debiti',
-    })
-
-  // i desideri che pesano di più: un quarto in meno, sulla parte non fissa
-  const wants = d.categories
-    .filter((c) => c.group === 'desideri' && !c.archived)
-    .map((c) => ({ c, usual: avg.get(c.id) ?? 0, variable: Math.max(0, (avg.get(c.id) ?? 0) - (fixed.get(c.id) ?? 0)) }))
-    .filter((x) => x.variable >= 3000)
-    .sort((a, b) => b.variable - a.variable)
-    .slice(0, 3)
-  for (const x of wants) {
-    const cut = near5(x.variable * 0.25)
-    if (cut >= 500)
-      out.push({
-        id: `taglio-${x.c.id}`,
-        title: `${x.c.name}: un quarto in meno`,
-        detail: `Di solito ${r(x.usual)} al mese. ${r(cut)} in meno al mese sono ${r(cut * 12)} in un anno.`,
-        monthly: cut,
-        cost: false,
-      })
-  }
-
-  // abbonamenti dichiarati + quelli che si riconoscono dai movimenti
-  const declared = d.recurring
-    .filter((x) => x.active && x.kind === 'uscita' && x.categoryId && name(x.categoryId)?.group === 'desideri')
-    .map((x) => ({ name: x.note || name(x.categoryId!)?.name || 'Abbonamento', monthly: monthlyEquivalent(x) }))
-  const subs = [...declared, ...detectSubscriptions(d)]
-  const subsMonthly = subs.reduce((s, x) => s + x.monthly, 0)
-  if (subsMonthly >= 500)
-    out.push({
-      id: 'abbonamenti',
-      title: `Abbonamenti e spese ripetute: ${r(subsMonthly * 12)} l’anno`,
-      detail: `${subs.slice(0, 4).map((x) => `${x.name} ${r(x.monthly)}`).join(', ')}. Tieni solo quello che usi davvero.`,
-      monthly: subsMonthly,
-      cost: true,
-      to: '/impostazioni/ricorrenti',
-    })
-
-  // quello che è cresciuto di recente rispetto ai mesi prima
-  const month = monthOf(today())
-  const lastMonth = monthTotals(d, shiftMonth(month, -1))
-  const before = [2, 3, 4].map((i) => monthTotals(d, shiftMonth(month, -i))).filter((m) => m.count > 0)
-  if (before.length >= 2) {
-    const grown: { id: string; now: number; old: number }[] = []
-    for (const [id, now] of lastMonth.byCategory) {
-      const old = before.reduce((s, m) => s + (m.byCategory.get(id) ?? 0), 0) / before.length
-      if (now - old >= 3000 && now >= old * 1.25 && name(id)?.group !== 'entrata') grown.push({ id, now, old: Math.round(old) })
-    }
-    grown.sort((a, b) => b.now - b.old - (a.now - a.old))
-    for (const x of grown.slice(0, 2))
-      out.push({
-        id: `crescita-${x.id}`,
-        title: `${name(x.id)?.name ?? 'Una categoria'} è salita di ${r(x.now - x.old)}`,
-        detail: `Il mese scorso ${r(x.now)}, prima circa ${r(x.old)} al mese. È un caso o una nuova abitudine?`,
-        monthly: x.now - x.old,
-        cost: false,
-      })
-  }
-
-  // piccole spese molto frequenti: pesano più di quanto sembra
-  const from = addDays(today(), -92)
-  const counts = new Map<string, { n: number; total: number }>()
-  for (const t of d.transactions) {
-    if (t.kind !== 'uscita' || t.date < from || !t.categoryId || name(t.categoryId)?.group !== 'desideri') continue
-    const c = counts.get(t.categoryId) ?? { n: 0, total: 0 }
-    c.n++
-    c.total += t.amount
-    counts.set(t.categoryId, c)
-  }
-  for (const [id, c] of counts) {
-    const perMonth = c.n / 3
-    const ticket = c.total / c.n
-    if (perMonth >= 8 && ticket <= 1500)
-      out.push({
-        id: `frequenti-${id}`,
-        title: `${name(id)?.name}: ${Math.round(perMonth)} volte al mese`,
-        detail: `In media ${eur(Math.round(ticket))} l’una. Una volta in meno a settimana sono ${r(ticket * 4)} al mese, ${r(ticket * 52)} in un anno.`,
-        monthly: Math.round(ticket * 4),
-        cost: false,
-      })
-  }
-
-  return out.sort((a, b) => b.monthly - a.monthly).slice(0, 6)
-}
-
-// ---------- cosa succede se... ----------
-
-export interface ScenarioInput {
-  /** entrate in più al mese */
-  moreIncome?: number
-  /** spese in meno al mese */
-  lessExpense?: number
-  /** spese in più al mese */
-  moreExpense?: number
-  /** soldi che arrivano una volta sola */
-  cashIn?: number
-  /** spesa una tantum */
-  cashOut?: number
-}
-
-export function scenario(d: Data, input: ScenarioInput) {
-  const delta = (input.moreIncome ?? 0) + (input.lessExpense ?? 0) - (input.moreExpense ?? 0)
-  const cash = (input.cashIn ?? 0) - (input.cashOut ?? 0)
-  const before = moneyPlan(d)
-  const after = moneyPlan(d, { monthly: delta, cash })
-  const typ = typical(d)
-  const incomeAfter = typ.income + (input.moreIncome ?? 0)
-  const rate = (room: number, income: number) => (income > 0 ? room / income : 0)
-  const byId = new Map(after.steps.map((s) => [s.id, s]))
-  return {
-    delta,
-    cash,
-    yearly: delta * 12,
-    roomBefore: before.room,
-    roomAfter: after.room,
-    rateBefore: rate(before.room, typ.income),
-    rateAfter: rate(after.room, incomeAfter),
-    /** quando finisce ogni passo del piano, prima e dopo */
-    steps: before.steps
-      .filter((s) => !s.done && s.kind !== 'ritmo' && s.kind !== 'perdita')
-      .map((s) => ({ title: s.title, before: s.until, after: byId.get(s.id)?.until ?? null, monthsBefore: s.months, monthsAfter: byId.get(s.id)?.months ?? null })),
-    nextAfter: after.next,
-  }
-}
-
-// ---------- debiti: l'ordine giusto ----------
-
-/** i debiti dal più caro, con quanto si guadagna aggiungendo qualcosa alla rata */
-export function debtPlan(d: Data, extra?: number) {
-  const dt = debtTotals(d)
-  const add = extra ?? Math.max(0, typical(d).surplus)
-  const rows = dt.open
-    .slice()
-    .sort((a, b) => b.debt.rate - a.debt.rate)
-    .map(({ debt }, i) => {
-      const status = debtStatus(d, debt)
-      const faster = payoff(status.balance, debt.rate, debt.monthly + (i === 0 ? add : 0))
-      return {
-        debt,
-        status,
-        faster,
-        monthsSaved: status.monthsLeft !== null && faster.months !== null ? status.monthsLeft - faster.months : null,
-        interestSaved: status.monthsLeft !== null ? Math.max(0, status.totalInterest - faster.interest) : null,
-      }
-    })
-  return { rows, extra: add, balance: dt.balance, monthly: dt.monthly, interest: dt.interest }
-}
-
-// ---------- andamento delle spese ----------
-
-/** le categorie in ordine di spesa, negli ultimi mesi chiusi, con la tendenza */
-export function categoryTrend(d: Data, months = 6) {
-  const now = monthOf(today())
-  const list = Array.from({ length: months }, (_, i) => monthTotals(d, shiftMonth(now, -(i + 1)))).filter((m) => m.count > 0)
-  if (!list.length) return []
-  const half = Math.max(1, Math.floor(list.length / 2))
-  const recent = list.slice(0, half)
-  const older = list.slice(half)
-  const mean = (arr: typeof list, id: string) => (arr.length ? arr.reduce((s, m) => s + (m.byCategory.get(id) ?? 0), 0) / arr.length : 0)
-  return d.categories
-    .filter((c) => c.group !== 'entrata')
-    .map((c) => ({ name: c.name, group: c.group, avg: Math.round(mean(list, c.id)), recent: Math.round(mean(recent, c.id)), older: Math.round(mean(older, c.id)) }))
-    .filter((x) => x.avg > 0)
-    .sort((a, b) => b.avg - a.avg)
-}
-
-// ---------- obiettivi ----------
-
-export function goalTiming(d: Data) {
-  const now = monthOf(today())
-  return pots(d).map((pot) => {
-    const g = goalStatus(d, pot)
-    return { pot, ...g, until: g.eta !== null ? shiftMonth(now, Math.ceil(g.eta)) : null }
-  })
-}
-
-// ---------- calcolatrice ----------
-
-/** fa i conti che l'AI non deve fare a mente: + − × ÷ parentesi e percentuali. Nessun eval: si legge carattere per carattere */
-export function calculate(expression: string): number {
-  const src = expression
-    .replace(/\s+/g, '')
-    .replace(/[×x]/gi, '*')
-    .replace(/[÷:]/g, '/')
-    .replace(/−/g, '-')
-    .replace(/€|euro/gi, '')
-    // 1.200,50 e 1200,5 all'italiana
-    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
-    .replace(/,/g, '.')
-  let i = 0
-  const number = () => {
-    const start = i
-    while (i < src.length && /[\d.]/.test(src[i])) i++
-    if (start === i) throw new Error('Espressione non valida')
-    return Number(src.slice(start, i))
-  }
-  const factor = (): number => {
-    if (src[i] === '-') {
-      i++
-      return -factor()
-    }
-    if (src[i] === '(') {
-      i++
-      const v = expr()
-      if (src[i] !== ')') throw new Error('Parentesi non chiusa')
-      i++
-      return percent(v)
-    }
-    return percent(number())
-  }
-  const percent = (v: number) => {
-    if (src[i] === '%') {
-      i++
-      return v / 100
-    }
-    return v
-  }
-  const term = (): number => {
-    let v = factor()
-    while (src[i] === '*' || src[i] === '/') {
-      const op = src[i++]
-      const w = factor()
-      v = op === '*' ? v * w : v / w
-    }
-    return v
-  }
-  function expr(): number {
-    let v = term()
-    while (src[i] === '+' || src[i] === '-') {
-      const op = src[i++]
-      const w = term()
-      v = op === '+' ? v + w : v - w
-    }
-    return v
-  }
-  const result = expr()
-  if (i !== src.length || !Number.isFinite(result)) throw new Error('Espressione non valida')
-  return Math.round(result * 100) / 100
 }

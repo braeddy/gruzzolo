@@ -22,7 +22,6 @@ import { eur } from './money'
 import { groupAccountId } from './groups'
 
 // Segnali oggettivi sui tuoi soldi: controlli fissi sui numeri, sempre uguali per tutti.
-// L'AI li riceve e li commenta (check-up), ma non li inventa.
 
 export type Tone = 'good' | 'warn' | 'bad' | 'info'
 

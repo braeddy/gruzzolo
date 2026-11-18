@@ -155,7 +155,7 @@ export function MonthReviewPage() {
           </Widget>
         )}
 
-        <SectionTitle>Il parere del consulente</SectionTitle>
+        <SectionTitle>Il parere dell’AI</SectionTitle>
         <Card>
           {comment ? (
             <div className="text-base">

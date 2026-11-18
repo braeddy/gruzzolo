@@ -208,7 +208,7 @@ Ogni colore ha tre toni: pieno per barre e pallini, `-ink` per il testo, `-soft`
 
 ### Hierarchy
 - **Cifra del mese** (800, fino a 3.75rem, interlinea 0.95, -0.035em): solo «Hai speso» nel riquadro scuro.
-- **Titolo grande** (800, 2.125rem, -0.025em): il titolo delle quattro sezioni, sotto la barra; scorrendo si rimpicciolisce al centro della barra.
+- **Titolo grande** (800, 2.125rem, -0.025em): il titolo delle tre sezioni, sotto la barra; scorrendo si rimpicciolisce al centro della barra.
 - **Titolo di sezione** (700, 1.125rem): fuori dal riquadro, sullo sfondo.
 - **Titolo della barra** (600, 1.0625rem): sottopagine e fogli, al centro.
 - **Testo** (400, 1rem): il normale. **Dettaglio** (0.875rem, muted): il minimo per righe secondarie.
@@ -236,7 +236,7 @@ Due piani. Il piano dei contenuti è piatto: schede piene, niente ombre, niente 
 - **Pillola dei selettori** (`0 1px 2px rgba(0,0,0,.1), 0 4px 12px -4px rgba(0,0,0,.16)`).
 
 ### Named Rules
-**La regola del vetro che galleggia.** Il vetro c'è solo su quello che sta sopra i contenuti (barre, pulsanti tondi, capsula, pannello laterale, «Annulla», «Tira giù per aggiornare», la casella della chat). Mai su schede, righe, elenchi o fogli con moduli.
+**La regola del vetro che galleggia.** Il vetro c'è solo su quello che sta sopra i contenuti (barre, pulsanti tondi, capsula, pannello laterale, «Annulla», «Tira giù per aggiornare»). Mai su schede, righe, elenchi o fogli con moduli.
 
 **La regola dell'oggetto scuro.** Un solo blocco scuro per schermata, in cima: il riquadro del mese, o quello viola nei gruppi.
 
@@ -274,7 +274,7 @@ Pillole morbide che si abbassano un po' alla pressione (scala 0.97, molla).
 - **Fuoco:** bordo verde e alone verde leggero.
 
 ### Navigation
-- **Capsula delle sezioni (telefono):** vetro coprente, alta 64px, quattro sezioni con icona e nome; sotto la sezione attiva una goccia più chiara che scivola con la molla, la voce attiva in verde inchiostro e tratto più spesso.
+- **Capsula delle sezioni (telefono):** vetro coprente, alta 64px, tre sezioni con icona e nome; sotto la sezione attiva una goccia più chiara che scivola con la molla, la voce attiva in verde inchiostro e tratto più spesso.
 - **Aggiungi:** cerchio di vetro verde da 64px, staccato a destra della capsula, sotto il pollice.
 - **Pannello laterale (computer):** vetro, voci a pillola alte 3rem, attiva con un velo grigio e testo verde.
 

@@ -108,9 +108,6 @@ export function SettingsPage() {
         <RowLink to="/impostazioni/ai" icon={Bot} value={s.ai ? providers[s.ai.provider].label : 'Da collegare'}>
           Collegamento AI
         </RowLink>
-        <RowLink to="/impostazioni/memorie" icon={icons.memorie} value={data.memories.length || undefined}>
-          Cosa ricorda di te
-        </RowLink>
       </Section>
       <Section title="Sicurezza e dati">
         <RowLink to="/impostazioni/sicurezza" icon={Lock} value={s.lockCredential ? 'Attivo' : 'No'}>

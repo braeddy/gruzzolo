@@ -588,7 +588,7 @@
       },
       "display": {
         "displayName": "Titolo grande",
-        "purpose": "Titolo delle quattro sezioni; scorrendo diventa il titolo piccolo della barra."
+        "purpose": "Titolo delle tre sezioni; scorrendo diventa il titolo piccolo della barra."
       },
       "headline": {
         "displayName": "Titolo di sezione",
@@ -727,8 +727,8 @@
       "kind": "nav",
       "refersTo": "tab-bar",
       "description": "Capsula di vetro con goccia attiva che scivola, e accanto il cerchio verde Aggiungi.",
-      "html": "<nav class=\"ds-tabs\"><ul class=\"ds-capsule\"><span class=\"ds-drop\"></span><li class=\"on\">Mese</li><li>Movimenti</li><li>Gruppi</li><li>Consulente</li></ul><a class=\"ds-add\" href=\"#\" aria-label=\"Aggiungi\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></a></nav>",
-      "css": ".ds-tabs { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: flex; align-items: center; gap: .5rem; max-width: 36rem; } .ds-capsule { background: linear-gradient(180deg, var(--glass-sheen, rgba(255,255,255,.28)), transparent 55%), var(--glass-bg-strong, rgba(255,255,255,.82)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.45), 0 0 0 .5px rgba(18,32,26,.07), 0 12px 32px -12px rgba(14,40,30,.28), 0 2px 8px -2px rgba(14,40,30,.08); position: relative; display: flex; flex: 1; height: 64px; margin: 0; padding: 0 4px; list-style: none; border-radius: 9999px; align-items: center; } .ds-capsule li { position: relative; flex: 1; display: grid; place-items: center; height: 56px; font-size: 11px; font-weight: 600; letter-spacing: -.01em; color: rgba(18,32,26,.75); } .ds-capsule li.on { color: var(--color-brand-ink, #006a46); } .ds-drop { position: absolute; top: 4px; left: 4px; height: 56px; width: calc((100% - 8px) / 4); border-radius: 9999px; background: rgba(18,32,26,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.85); transition: transform .5s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add { color: #fff; background: linear-gradient(180deg, #0a9a68 0%, #00855a 50%, #00744e 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.14), 0 10px 22px -10px rgba(0,110,74,.7), 0 2px 6px -2px rgba(0,80,54,.35); display: grid; place-items: center; width: 64px; height: 64px; flex-shrink: 0; border-radius: 9999px; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add:active { transform: scale(.9); } .ds-add:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
+      "html": "<nav class=\"ds-tabs\"><ul class=\"ds-capsule\"><span class=\"ds-drop\"></span><li class=\"on\">Mese</li><li>Movimenti</li><li>Gruppi</li></ul><a class=\"ds-add\" href=\"#\" aria-label=\"Aggiungi\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg></a></nav>",
+      "css": ".ds-tabs { font-family: ui-rounded, \"SF Pro Rounded\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; display: flex; align-items: center; gap: .5rem; max-width: 36rem; } .ds-capsule { background: linear-gradient(180deg, var(--glass-sheen, rgba(255,255,255,.28)), transparent 55%), var(--glass-bg-strong, rgba(255,255,255,.82)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.45), 0 0 0 .5px rgba(18,32,26,.07), 0 12px 32px -12px rgba(14,40,30,.28), 0 2px 8px -2px rgba(14,40,30,.08); position: relative; display: flex; flex: 1; height: 64px; margin: 0; padding: 0 4px; list-style: none; border-radius: 9999px; align-items: center; } .ds-capsule li { position: relative; flex: 1; display: grid; place-items: center; height: 56px; font-size: 11px; font-weight: 600; letter-spacing: -.01em; color: rgba(18,32,26,.75); } .ds-capsule li.on { color: var(--color-brand-ink, #006a46); } .ds-drop { position: absolute; top: 4px; left: 4px; height: 56px; width: calc((100% - 8px) / 3); border-radius: 9999px; background: rgba(18,32,26,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.85); transition: transform .5s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add { color: #fff; background: linear-gradient(180deg, #0a9a68 0%, #00855a 50%, #00744e 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(0,0,0,.14), 0 10px 22px -10px rgba(0,110,74,.7), 0 2px 6px -2px rgba(0,80,54,.35); display: grid; place-items: center; width: 64px; height: 64px; flex-shrink: 0; border-radius: 9999px; transition: transform .3s cubic-bezier(0.32, 1.15, 0.52, 1); } .ds-add:active { transform: scale(.9); } .ds-add:focus-visible { outline: 2.5px solid var(--color-brand-ink, #006a46); outline-offset: 2px; }"
     },
     {
       "name": "Riquadro del mese",
@@ -776,7 +776,7 @@
       },
       {
         "name": "La regola del vetro che galleggia",
-        "body": "Il vetro c'è solo su quello che sta sopra i contenuti (barre, pulsanti tondi, capsula, pannello laterale, «Annulla», «Tira giù per aggiornare», la casella della chat). Mai su schede, righe, elenchi o fogli con moduli.",
+        "body": "Il vetro c'è solo su quello che sta sopra i contenuti (barre, pulsanti tondi, capsula, pannello laterale, «Annulla», «Tira giù per aggiornare»). Mai su schede, righe, elenchi o fogli con moduli.",
         "section": "elevation"
       },
       {

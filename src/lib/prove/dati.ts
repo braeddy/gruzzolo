@@ -74,8 +74,6 @@ export function data(p: Partial<Data> = {}): Data {
     budgets: [],
     recurring: [],
     debts: [],
-    memories: [],
-    decisions: [],
     groups: [],
     ...p,
     settings,

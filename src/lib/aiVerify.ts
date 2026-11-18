@@ -1,5 +1,5 @@
 // Il controllo delle cifre: ogni importo in euro scritto dall'AI deve risultare dai dati, dagli strumenti
-// o dalle parole dell'utente. Un consulente che inventa un numero è peggio di uno che dice "non lo so".
+// o dalle parole dell'utente. Un'AI che inventa un numero è peggio di una che dice "non lo so".
 
 /** "1.200,50" o "1200.5" → centesimi. Accetta il formato italiano e quello dei numeri JSON */
 export function toCents(raw: string): number | null {

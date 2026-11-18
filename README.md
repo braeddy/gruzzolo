@@ -1,13 +1,13 @@
 # Gruzzolo
 
-Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con le spese divise tra amici e un consulente da chiamare quando serve. Si installa sull'iPhone come app (PWA) e si usa anche dal PC. Costo zero: gira sul piano gratuito di Cloudflare e l'AI usa una chiave gratuita che ognuno incolla nelle impostazioni.
+Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con le spese divise tra amici. Si installa sull'iPhone come app (PWA) e si usa anche dal PC. Costo zero: gira sul piano gratuito di Cloudflare e l'AI (scontrini, commenti, proposta di budget) usa una chiave gratuita che ognuno incolla nelle impostazioni.
 
 ## Cosa fa
 
 - **Il mese**: quanto hai speso rispetto al budget (quello che scegli tu o quello consigliato: le entrate meno la quota da mettere da parte), le spese fisse ancora da pagare, quanto resta e come finisci il mese a questo ritmo. Si può tornare ai mesi passati
 - **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, si trascinano a sinistra per eliminarli (con Annulla), ricorrenti automatici, grafici per categoria
 - **Gruppi**: spese divise con amici e famiglia in parti uguali, a cifre, in percentuale o a quote, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi», invito con un link e promemoria
-- **Consulente**: chat (registra anche le spese e quelle dei gruppi), «Posso permettermelo?» (Sì / Sì, ma / Aspetta / No), la prossima mossa, dove risparmiare, check-up, parere su ogni spesa
+- **AI, se la colleghi**: legge gli scontrini, capisce le frasi più complicate, commenta la chiusura del mese e ogni spesa, propone il budget
 - **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, debiti con gli interessi veri
 - **Metodi di risparmio** (50/30/20, buste, paga prima te stesso) con i loro grafici mese per mese
 - **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
@@ -59,8 +59,8 @@ I dati stanno sui telefoni e sono legati all'indirizzo dell'app: a un indirizzo 
 - `src/components/` – pezzi riutilizzabili (barra, grafici, riquadri); in `icons.ts` la gerarchia delle icone
 - `src/lib/finance.ts` – tutti i calcoli: `monthFlow` è il mese (entrate, uscite, cosa deve ancora uscire), `monthSpending` lo stesso mese misurato sul budget
 - `src/lib/budgetPlan.ts` – la proposta di budget, partendo dalle entrate
-- `src/lib/advisor.ts` – il ragionamento del consulente, senza AI
-- `src/lib/ai.ts`, `aiContext.ts`, `aiTools.ts`, `aiVerify.ts`, `assistant.ts` – collegamento, cosa sa e cosa può fare l'AI, controllo delle cifre
+- `src/lib/advisor.ts` – la prossima mossa, senza AI
+- `src/lib/ai.ts`, `aiContext.ts`, `aiVerify.ts`, `assistant.ts` – collegamento, cosa sa l'AI, controllo delle cifre, le richieste
 - `src/lib/db.ts` – struttura dei dati sul telefono
 - `src/lib/sync.ts` – sincronizzazione cifrata tra dispositivi
 - `src/lib/groups.ts` – gruppi di spese condivise

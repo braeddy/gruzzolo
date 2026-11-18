@@ -94,8 +94,7 @@ export function OnboardingPage() {
                   Ciao, sono <Wordmark />
                 </h1>
                 <p className="mt-2 text-lg text-muted">
-                  Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. E un consulente da chiamare quando serve, anche solo per chiedere «posso
-                  permettermelo?».
+                  Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. E le spese divise con gli amici, senza fare conti.
                 </p>
               </div>
               <TextField label="Come ti chiami?" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Il tuo nome" />

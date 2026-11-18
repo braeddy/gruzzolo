@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, debt, monthly, recurring, tx } from './dati'
-import { affordability, balances, debtStatus, debtTotals, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { balances, debtStatus, debtTotals, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 
@@ -317,30 +317,6 @@ describe('debiti', () => {
     expect(t.balance).toBe(1000000)
     expect(t.monthly).toBe(30000)
     expect(t.worst?.debt.id).toBe('caro')
-  })
-})
-
-describe('posso permettermelo', () => {
-  const ricco = () =>
-    data({
-      transactions: [...monthly(3, { amount: 200000, kind: 'entrata', categoryId: catId('Stipendio') }), ...monthly(3, { amount: 80000, categoryId: catId('Spesa') })],
-      accounts: [
-        { id: 'conto', name: 'Conto', kind: 'conto', emoji: '', initialBalance: 500000, order: 1, createdAt: '2020-01-01' },
-        { id: 'fondo', name: 'Fondo', kind: 'salvadanaio', emoji: '', initialBalance: 800000, order: 2, isEmergency: true, createdAt: '2020-01-01' },
-      ],
-    })
-
-  it('dice di sì a una spesa piccola per chi ha margine', () => {
-    expect(affordability(ricco(), { item: 'Scarpe', price: 8000, need: 'desiderio' }).verdict).toBe('si')
-  })
-
-  it('dice di no a una spesa più grande di quello che hai', () => {
-    expect(affordability(ricco(), { item: 'Auto', price: 2000000, need: 'desiderio' }).verdict).toBe('no')
-  })
-
-  it('un debito caro rende più prudente il verdetto', () => {
-    const d = { ...ricco(), debts: [debt({ id: 'd1', initialBalance: 500000, rate: 12, monthly: 20000 })] }
-    expect(affordability(d, { item: 'Scarpe', price: 8000, need: 'desiderio' }).verdict).toBe('si_ma')
   })
 })
 

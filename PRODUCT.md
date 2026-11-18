@@ -10,11 +10,11 @@ PWA installata soprattutto sulla schermata Home di iPhone (Safari), usata anche 
 
 ## Users
 
-Il proprietario e i suoi amici, di tutte le età, anche poco pratici di tecnologia. La usano più volte al giorno per pochi secondi (segnare una spesa, guardare quanto resta) e ogni tanto più a lungo (fine mese, gruppi di spese con gli amici, domande al consulente).
+Il proprietario e i suoi amici, di tutte le età, anche poco pratici di tecnologia. La usano più volte al giorno per pochi secondi (segnare una spesa, guardare quanto resta) e ogni tanto più a lungo (fine mese, gruppi di spese con gli amici).
 
 ## Product Purpose
 
-Tenere sotto controllo il mese: quanto si spende rispetto al budget, che nasce da quanto entra. Spese divise con gli amici e un consulente AI che spiega numeri calcolati dall'app. Successo = sapere in un'occhiata come va il mese e segnare una spesa in pochi secondi.
+Tenere sotto controllo il mese: quanto si spende rispetto al budget, che nasce da quanto entra. Spese divise con gli amici. L'AI, se collegata, legge gli scontrini e commenta numeri calcolati dall'app. Successo = sapere in un'occhiata come va il mese e segnare una spesa in pochi secondi.
 
 ## Positioning
 
@@ -26,7 +26,7 @@ Telefono in mano, spesso in piedi o appena dopo un pagamento; di sera per il rie
 
 ## Capabilities and Constraints
 
-Le regole di prodotto stanno in `CLAUDE.md` (Mese, Movimenti, Gruppi, Consulente; budget, spese fisse, salvadanai, debiti; resoconti e PDF; scontrini; promemoria). Solo italiano. Solo piani gratuiti.
+Le regole di prodotto stanno in `CLAUDE.md` (Mese, Movimenti, Gruppi; budget, spese fisse, salvadanai, debiti; resoconti e PDF; scontrini; promemoria). Solo italiano. Solo piani gratuiti.
 
 ## Brand Commitments
 

@@ -22,7 +22,7 @@ export function PrivacyPage() {
     <Screen title="Dove finiscono i tuoi dati" back="/impostazioni">
       <div className="space-y-4">
         <Block icon={HardDrive} title="Sul tuo telefono (o PC)">
-          <p>Qui c’è tutto: conti, movimenti, obiettivi, memorie e la chiave dell’AI.</p>
+          <p>Qui c’è tutto: conti, movimenti, obiettivi e la chiave dell’AI.</p>
           <p className="text-muted">
             Chi usa il telefono sbloccato può aprire l’app.{' '}
             <Link to="/impostazioni/sicurezza" className="font-semibold text-brand-ink">
@@ -44,8 +44,8 @@ export function PrivacyPage() {
 
         <Block icon={Bot} title="Intelligenza artificiale (solo quando la usi)">
           <p>
-            Per risponderti riceve un riassunto di quello che serve alla domanda: entrate e spese del mese divise per categoria, obiettivi, debiti, scadenze, le cose che le hai chiesto di ricordare e
-            la tua età. Se chiedi dei gruppi riceve anche i nomi degli amici e le spese del gruppo.
+            Per leggere uno scontrino riceve la foto o il PDF. Per commentare il mese, un movimento o proporre il budget riceve un riassunto: entrate e spese del mese, spese per categoria, obiettivi,
+            debiti, quanto ti devono gli amici in tutto e la tua età.
           </p>
           <p>
             <strong>Non riceve</strong> il tuo nome, il tuo lavoro, i codici di sincronizzazione e dei gruppi.
@@ -53,10 +53,6 @@ export function PrivacyPage() {
           <p className="text-muted">
             Con <strong>Google Gemini gratuito</strong>, Google può usare le conversazioni per migliorare i suoi servizi e possono leggerle anche delle
             persone. <strong>Groq</strong> dichiara di non farlo.
-          </p>
-          <p className="text-muted">
-            Con <strong>«Chiedi a Gemini»</strong> lo stesso riassunto lo copi tu nell’app Gemini: lì segue le regole del tuo account Google, come le altre
-            conversazioni con Gemini.
           </p>
         </Block>
 

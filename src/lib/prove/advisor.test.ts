@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { catId, data, debt, monthly, recurring, tx } from './dati'
-import { calculate, debtPlan, detectSubscriptions, moneyPlan, savingOpportunities, scenario } from '../advisor'
+import { moneyPlan } from '../advisor'
 import { debtStatus, payoff } from '../finance'
-import { addDays, monthOf, shiftMonth, today } from '../dates'
+import { addDays, today } from '../dates'
 import { capLines, evaluatePlan, plannedIncome, proposeBudgets, savingTarget } from '../budgetPlan'
 
 // Il ragionamento senza AI: la strada da seguire, dove risparmiare, cosa succede se.
@@ -67,37 +67,6 @@ describe('la strada da seguire', () => {
   })
 })
 
-describe('cosa succede se', () => {
-  const d = data({ accounts: accounts(0, 100000), transactions: life(200000, 180000) })
-
-  it('tagliare spese fa finire prima il fondo', () => {
-    const s = scenario(d, { lessExpense: 10000 })
-    expect(s.delta).toBe(10000)
-    expect(s.yearly).toBe(120000)
-    expect(s.roomAfter).toBe(30000)
-    const fondo = s.steps.find((x) => x.title.includes('fondo'))!
-    expect(fondo.monthsAfter!).toBeLessThan(fondo.monthsBefore!)
-  })
-
-  it('una spesa in più allunga i tempi', () => {
-    const s = scenario(d, { moreExpense: 10000 })
-    const fondo = s.steps.find((x) => x.title.includes('fondo'))!
-    expect(fondo.monthsAfter!).toBeGreaterThan(fondo.monthsBefore!)
-  })
-
-  it('soldi una tantum accorciano il primo passo', () => {
-    const s = scenario(d, { cashIn: 100000 })
-    const fondo = s.steps.find((x) => x.title.includes('fondo'))!
-    expect(fondo.monthsAfter!).toBeLessThan(fondo.monthsBefore!)
-  })
-
-  it('una spesa una tantum fa ripartire da un buco più grande', () => {
-    const before = moneyPlan(d).steps.find((x) => x.kind === 'cuscinetto')!
-    const after = moneyPlan(d, { cash: -50000 }).steps.find((x) => x.kind === 'cuscinetto')!
-    expect(after.gap).toBe(before.gap + 50000)
-  })
-})
-
 describe('debiti con gli interessi veri', () => {
   it('ogni rata paga prima gli interessi, non tutto il debito', () => {
     const d0 = debt({ id: 'd', initialBalance: 1000000, rate: 12, monthly: 50000, createdAt: `${addDays(today(), -31)}T00:00:00Z` })
@@ -122,80 +91,6 @@ describe('debiti con gli interessi veri', () => {
     expect(payoff(1000000, 24, 15000).months).toBeNull()
     expect(payoff(1000000, 12, 100000).months).toBe(11)
     expect(payoff(0, 12, 100000).months).toBe(0)
-  })
-
-  it('aggiungere alla rata del più caro fa risparmiare interessi', () => {
-    const p = debtPlan(data({ debts: [debt({ id: 'a', initialBalance: 500000, rate: 3, monthly: 20000 }), debt({ id: 'b', initialBalance: 300000, rate: 15, monthly: 10000 })] }), 10000)
-    expect(p.rows[0].debt.id).toBe('b')
-    expect(p.rows[0].monthsSaved!).toBeGreaterThan(0)
-    expect(p.rows[0].interestSaved!).toBeGreaterThan(0)
-    expect(p.rows[1].monthsSaved).toBe(0)
-  })
-})
-
-describe('dove risparmiare', () => {
-  it('riconosce un abbonamento dai movimenti', () => {
-    const d = data({ transactions: monthly(4, { amount: 1299, categoryId: catId('Abbonamenti'), note: 'Netflix' }) })
-    expect(detectSubscriptions(d)).toEqual([{ name: 'Netflix', monthly: 1299, categoryId: catId('Abbonamenti') }])
-  })
-
-  it('una nota uguale alla categoria non è un abbonamento', () => {
-    expect(detectSubscriptions(data({ transactions: monthly(4, { amount: 18000, categoryId: catId('Ristoranti'), note: 'Ristoranti' }) }))).toEqual([])
-  })
-
-  it('non scambia per abbonamento l’affitto o le spese che cambiano', () => {
-    const d = data({
-      transactions: [
-        ...monthly(4, { amount: 60000, categoryId: catId('Casa e affitto'), note: 'Affitto' }),
-        tx({ amount: 1000, date: `${shiftMonth(monthOf(today()), -1)}-02`, categoryId: catId('Ristoranti'), note: 'Pizza' }),
-        tx({ amount: 9000, date: `${shiftMonth(monthOf(today()), -2)}-02`, categoryId: catId('Ristoranti'), note: 'Pizza' }),
-        tx({ amount: 3000, date: `${shiftMonth(monthOf(today()), -3)}-02`, categoryId: catId('Ristoranti'), note: 'Pizza' }),
-      ],
-    })
-    expect(detectSubscriptions(d)).toEqual([])
-  })
-
-  it('mette prima le voci che valgono di più', () => {
-    const d = data({
-      transactions: [
-        ...monthly(3, { amount: 150000, kind: 'entrata', categoryId: catId('Stipendio') }),
-        ...monthly(3, { amount: 80000, categoryId: catId('Casa e affitto') }),
-        ...monthly(3, { amount: 20000, categoryId: catId('Ristoranti') }),
-        ...monthly(3, { amount: 4000, categoryId: catId('Bar e caffè') }),
-      ],
-    })
-    const list = savingOpportunities(d)
-    expect(list[0].id).toBe('casa')
-    expect(list.map((o) => o.monthly)).toEqual([...list.map((o) => o.monthly)].sort((a, b) => b - a))
-    expect(list.some((o) => o.title.startsWith('Ristoranti'))).toBe(true)
-  })
-
-  it('segnala quanto costano gli interessi', () => {
-    const list = savingOpportunities(data({ transactions: life(), debts: [debt({ initialBalance: 1000000, rate: 12, monthly: 30000 })] }))
-    expect(list.find((o) => o.id === 'interessi')?.monthly).toBe(10000)
-  })
-
-  it('riconosce le piccole spese molto frequenti', () => {
-    const month = shiftMonth(monthOf(today()), -1)
-    const coffees = Array.from({ length: 28 }, (_, i) => tx({ amount: 150, date: addDays(`${month}-01`, -i), categoryId: catId('Bar e caffè') }))
-    expect(savingOpportunities(data({ transactions: coffees })).some((o) => o.id.startsWith('frequenti'))).toBe(true)
-  })
-})
-
-describe('calcolatrice', () => {
-  it('fa i conti e rispetta le precedenze', () => {
-    expect(calculate('(140*12)-300')).toBe(1380)
-    expect(calculate('2+3*4')).toBe(14)
-    expect(calculate('1600*20%')).toBe(320)
-    expect(calculate('1.200,50 + 1')).toBe(1201.5)
-    expect(calculate('180 × 12')).toBe(2160)
-    expect(calculate('-5+10')).toBe(5)
-  })
-
-  it('rifiuta quello che non è un conto', () => {
-    expect(() => calculate('alert(1)')).toThrow()
-    expect(() => calculate('1/0')).toThrow()
-    expect(() => calculate('2+')).toThrow()
   })
 })
 

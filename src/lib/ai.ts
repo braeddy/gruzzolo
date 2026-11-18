@@ -26,8 +26,6 @@ export interface Provider {
   contextTokens: number
   /** lunghezza massima della risposta, ragionamento del modello compreso */
   maxOutput: number
-  /** quanti giri di strumenti concedere prima di pretendere la risposta */
-  toolRounds: number
 }
 
 export const providers: Record<AiProviderId, Provider> = {
@@ -43,7 +41,6 @@ export const providers: Record<AiProviderId, Provider> = {
     privacy: 'Con il piano gratuito Google può usare le conversazioni per migliorare i suoi servizi. Legge anche le foto degli scontrini.',
     contextTokens: 9000,
     maxOutput: 4096,
-    toolRounds: 4,
   },
   groq: {
     id: 'groq',
@@ -60,31 +57,18 @@ export const providers: Record<AiProviderId, Provider> = {
     privacy: 'Groq dichiara di non usare i tuoi dati per addestrare i modelli. Legge anche le foto degli scontrini.',
     contextTokens: 2400,
     maxOutput: 1200,
-    toolRounds: 2,
   },
 }
 
 export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 
-export interface ToolCall {
-  id: string
-  type: 'function'
-  function: { name: string; arguments: string }
-}
-
 export type ApiMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: string | ContentPart[] }
-  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
-  | { role: 'tool'; tool_call_id: string; content: string }
-
-export interface ToolDef {
-  type: 'function'
-  function: { name: string; description: string; parameters: Record<string, unknown> }
-}
+  | { role: 'assistant'; content: string }
 
 /** che cosa è andato storto: serve a decidere cosa fare, non solo cosa scrivere */
-export type AiErrorKind = 'chiave' | 'bloccato' | 'paese' | 'limite' | 'limite-giorno' | 'troppo-grande' | 'modello' | 'rete' | 'tempo' | 'servizio' | 'strumento' | 'vuota' | 'altro'
+export type AiErrorKind = 'chiave' | 'bloccato' | 'paese' | 'limite' | 'limite-giorno' | 'troppo-grande' | 'modello' | 'rete' | 'tempo' | 'servizio' | 'vuota' | 'altro'
 
 export class AiError extends Error {
   status?: number
@@ -133,7 +117,6 @@ export function classifyError(status: number, body: string): AiError {
     return new AiError(`L’AI è al limite gratuito in questo momento${wait ? `: riprova tra ${humanWait(wait)}` : ': riprova tra un minuto'}.`, status, 'limite', wait)
   }
   if (status === 404) return new AiError('Il modello scelto non esiste più. Scegline un altro nelle impostazioni dell’AI.', status, 'modello')
-  if (/tool_use_failed|failed to call a function|invalid tool call|failed_generation/i.test(body)) return new AiError('L’AI non è riuscita a usare i suoi strumenti.', status, 'strumento')
   if (status >= 500 || status === 408) return new AiError('Il servizio dell’AI ha un problema in questo momento. Riprova tra poco.', status, 'servizio')
   return new AiError(`L’AI ha risposto con un errore (${status}).`, status, 'altro')
 }
@@ -148,9 +131,6 @@ export function cleanReply(text: string) {
 }
 
 export interface ChatOptions {
-  tools?: ToolDef[]
-  /** 'none': gli strumenti restano descritti ma ora serve la risposta scritta */
-  toolChoice?: 'auto' | 'none'
   json?: boolean
   signal?: AbortSignal
   /** lunghezza massima della risposta (se manca: quella del servizio) */
@@ -164,7 +144,6 @@ export interface ChatOptions {
 
 export interface ChatReply {
   content: string
-  toolCalls: ToolCall[]
   /** il modello che ha risposto davvero */
   model: string
   /** il modello scelto non esiste più: conviene ricordare quello nuovo */
@@ -226,7 +205,6 @@ function restFor(e: AiError) {
       return 10 * 60
     case 'servizio':
     case 'vuota':
-    case 'strumento':
     case 'altro':
       return 2 * 60
     default:
@@ -250,7 +228,7 @@ export function forgetResting() {
   writeSetting(restKey, '{}')
 }
 
-/** una sola chiamata, con un tempo massimo: un servizio che non risponde non deve bloccare la chat */
+/** una sola chiamata, con un tempo massimo: un servizio che non risponde non deve bloccare l'app */
 async function post(url: string, apiKey: string, body: unknown, signal?: AbortSignal) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new DOMException('Tempo scaduto', 'TimeoutError')), requestTimeout)
@@ -274,9 +252,8 @@ async function post(url: string, apiKey: string, body: unknown, signal?: AbortSi
   }
 }
 
-/** le impostazioni giuste per ogni modello: senza, Groq taglia le risposte o rifiuta gli strumenti */
+/** le impostazioni giuste per ogni modello: senza, Groq taglia le risposte */
 function tuning(ai: AiSettings, model: string, opts: ChatOptions, maxTokens: number): Record<string, unknown> {
-  const hasTools = !!opts.tools?.length
   const quick = opts.think === false
   if (ai.provider === 'groq') {
     // gpt-oss: niente reasoning_format; Qwen 3.8 sa spegnere del tutto il ragionamento ("none"), gli altri al minimo "low"
@@ -286,9 +263,7 @@ function tuning(ai: AiSettings, model: string, opts: ChatOptions, maxTokens: num
     return {
       // senza questo il ragionamento del modello e la risposta si dividono solo 1.024 token e la risposta può restare vuota
       max_completion_tokens: maxTokens,
-      temperature: quick ? 0 : hasTools ? 0.2 : 0.4,
-      // i modelli gpt-oss non sanno chiamare più strumenti insieme: se ci provano, Groq dà errore
-      ...(hasTools ? { parallel_tool_calls: false } : {}),
+      temperature: quick ? 0 : 0.4,
       ...reasoning,
     }
   }
@@ -309,7 +284,6 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
     const body = {
       model,
       messages,
-      ...(opts.tools?.length ? { tools: opts.tools, tool_choice: opts.toolChoice ?? 'auto' } : {}),
       ...(json ? { response_format: { type: 'json_object' } } : {}),
       ...(extras ? tuning(ai, model, opts, maxTokens) : {}),
     }
@@ -345,11 +319,6 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
         await sleep(1500, opts.signal)
         continue
       }
-      if (err.kind === 'strumento' && !retried.has('strumento')) {
-        // Groq: errore spesso passeggero, un secondo tentativo di solito basta
-        retried.add('strumento')
-        continue
-      }
       if (res.status === 400 && json && /json/i.test(text)) {
         // il modello non è riuscito a scrivere JSON "perfetto": si chiede testo e lo si legge con pazienza
         json = false
@@ -364,14 +333,13 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
     }
 
     const data = (await res.json()) as {
-      choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: ToolCall[] } }[]
+      choices?: { finish_reason?: string; message?: { content?: string | null } }[]
     }
     const choice = data.choices?.[0]
     const content = cleanReply(choice?.message?.content ?? '')
-    const toolCalls = choice?.message?.tool_calls ?? []
     const cut = choice?.finish_reason === 'length'
 
-    if (!content && !toolCalls.length) {
+    if (!content) {
       // risposta vuota: il modello ha finito lo spazio ragionando. Si riprova con più spazio
       if (!retried.has('vuota')) {
         retried.add('vuota')
@@ -380,18 +348,18 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
       }
       throw new AiError('L’AI non ha dato una risposta. Riprova.', undefined, 'vuota')
     }
-    if (cut && !toolCalls.length && !retried.has('tagliata')) {
+    if (cut && !retried.has('tagliata')) {
       retried.add('tagliata')
       maxTokens = Math.min(maxTokens * 2, 4096)
       continue
     }
-    return { content, toolCalls, model, truncated: cut && !toolCalls.length }
+    return { content, model, truncated: cut }
   }
   throw new AiError('L’AI non ha dato una risposta. Riprova.', undefined, 'vuota')
 }
 
 /** questi errori si possono superare cambiando modello; gli altri (chiave, rete...) no */
-const nextModelHelps = new Set<AiErrorKind>(['limite', 'limite-giorno', 'modello', 'servizio', 'strumento', 'vuota', 'tempo', 'altro'])
+const nextModelHelps = new Set<AiErrorKind>(['limite', 'limite-giorno', 'modello', 'servizio', 'vuota', 'tempo', 'altro'])
 
 /** i modelli da provare in ordine; con una foto solo quelli che la sanno guardare */
 export function modelChain(ai: AiSettings, withImage = false) {
@@ -448,28 +416,19 @@ export async function listModels(provider: AiProviderId, apiKey: string) {
 export interface ConnectionTest {
   /** risponde a una domanda semplice */
   answers: boolean
-  /** sa usare gli strumenti (cioè i calcoli dell'app) */
-  tools: boolean
   model: string
   seconds: number
   problem?: string
 }
 
-/** una prova vera, non solo "la chiave esiste": una domanda semplice e una che richiede uno strumento */
+/** una prova vera, non solo "la chiave esiste": una domanda semplice */
 export async function testConnection(ai: AiSettings, onStatus?: (text: string) => void): Promise<ConnectionTest> {
   const started = Date.now()
-  const out: ConnectionTest = { answers: false, tools: false, model: ai.model, seconds: 0 }
+  const out: ConnectionTest = { answers: false, model: ai.model, seconds: 0 }
   try {
     const hello = await chatCompletion(ai, [{ role: 'user', content: 'Rispondi solo con la parola: pronto' }], { maxTokens: 400, onStatus })
     out.answers = !!hello.content
     out.model = hello.model
-    const tool: ToolDef = {
-      type: 'function',
-      function: { name: 'somma', description: 'Somma due numeri', parameters: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] } },
-    }
-    const reply = await chatCompletion(ai, [{ role: 'user', content: 'Quanto fa 17 più 25? Usa lo strumento somma.' }], { tools: [tool], maxTokens: 400, onStatus })
-    out.tools = reply.toolCalls.some((c) => c.function.name === 'somma')
-    if (!out.tools) out.problem = 'L’AI risponde ma non usa gli strumenti: i consigli useranno soprattutto i calcoli già pronti dell’app.'
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
     out.problem = (e as Error).message
@@ -488,16 +447,4 @@ export function parseJsonLoose<T>(text: string): T | null {
   } catch {
     return null
   }
-}
-
-/** riduce una foto (es. scontrino) per mandarla all'AI senza sprecare dati */
-export async function shrinkImage(file: File, maxSide = 1280): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return canvas.toDataURL('image/jpeg', 0.8)
 }

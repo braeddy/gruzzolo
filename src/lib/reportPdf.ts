@@ -55,7 +55,7 @@ export function monthPdf(d: Data, rep: MonthReport, plan: MonthPlan | undefined,
     b.push({ type: 'list', items: extra })
   }
   if (comment) {
-    b.push({ type: 'heading', text: 'Il parere del consulente' })
+    b.push({ type: 'heading', text: 'Il parere dell’AI' })
     b.push({ type: 'text', text: comment.replace(/\*\*/g, '') })
   }
   return { blob: buildPdf(`Resoconto ${name}`, b), name: `Gruzzolo ${rep.month}.pdf` }
@@ -93,7 +93,7 @@ export function yearPdf(rep: YearReport, comment: string | null) {
     b.push({ type: 'list', items: extra })
   }
   if (comment) {
-    b.push({ type: 'heading', text: 'Il parere del consulente' })
+    b.push({ type: 'heading', text: 'Il parere dell’AI' })
     b.push({ type: 'text', text: comment.replace(/\*\*/g, '') })
   }
   return { blob: buildPdf(`Il tuo ${rep.year}`, b), name: `Gruzzolo anno ${rep.year}.pdf` }

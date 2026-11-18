@@ -10,14 +10,13 @@ import { dismissUndo, runUndo, useUndoOffer } from '../lib/undo'
 import { PullToRefresh } from './PullToRefresh'
 
 // Struttura di tutte le pagine (tranne il benvenuto):
-//  - telefono: barra in basso con le 4 sezioni e, al centro, il cerchio per aggiungere un movimento
+//  - telefono: capsula in basso con le sezioni e, a destra, il cerchio per aggiungere un movimento
 //  - computer: barra laterale fissa a sinistra, contenuto largo a destra
 
 export const sections = [
   { to: '/', label: 'Mese', icon: icons.mese },
   { to: '/movimenti', label: 'Movimenti', icon: icons.movimenti },
   { to: '/gruppi', label: 'Gruppi', icon: icons.gruppi },
-  { to: '/consulente', label: 'Consulente', icon: icons.consulente },
 ] as const
 
 /** sul computer: quello che sul telefono sta nel riquadro «Gestisci il mese» della Home */
@@ -28,7 +27,7 @@ const manage = [
   { to: '/debiti', label: 'Debiti e rate', icon: icons.debiti },
 ] as const
 
-const topLevel = new Set(['/', '/movimenti', '/gruppi', '/consulente'])
+const topLevel = new Set(sections.map((s) => s.to as string))
 
 /** quante novità scritte da altri ci sono nei gruppi */
 function useGroupNews() {
@@ -122,7 +121,7 @@ function TabItem({ to, label, icon: Icon, news }: { to: string; label: string; i
 }
 
 /**
- * telefono: una capsula di vetro con le quattro sezioni, staccata dai bordi come in iOS 26, e accanto il cerchio verde per
+ * telefono: una capsula di vetro con le sezioni, staccata dai bordi come in iOS 26, e accanto il cerchio verde per
  * aggiungere, la cosa che si fa più spesso. Sotto la sezione attiva una goccia più chiara che scivola da una all'altra.
  */
 function TabBar({ news, pathname }: { news: number; pathname: string }) {
@@ -136,8 +135,8 @@ function TabBar({ news, pathname }: { news: number; pathname: string }) {
           {active >= 0 && (
             <span
               aria-hidden="true"
-              className="absolute top-1 left-1 h-[56px] w-[calc((100%-8px)/4)] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
-              style={{ transform: `translateX(${active * 100}%)` }}
+              className="absolute top-1 left-1 h-[56px] rounded-full bg-ink/[.08] shadow-[inset_0_1px_0_var(--glass-edge)] transition-transform duration-500 ease-spring"
+              style={{ width: `calc((100% - 8px) / ${sections.length})`, transform: `translateX(${active * 100}%)` }}
             />
           )}
           {sections.map((s) => (

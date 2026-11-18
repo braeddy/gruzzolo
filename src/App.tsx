@@ -15,7 +15,6 @@ function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
   return lazy(() => load().then((m) => ({ default: pick(m) })))
 }
 
-const ConsultantPage = page(() => import('./pages/ConsultantPage'), (m) => m.ConsultantPage)
 const GoalsPage = page(() => import('./pages/SavingsPage'), (m) => m.GoalsPage)
 const GroupJoinPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.GroupJoinPage)
 const GroupNewPage = page(() => import('./pages/groups/GroupsPage'), (m) => m.GroupNewPage)
@@ -29,8 +28,6 @@ const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.
 const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
 const SyncPage = page(() => import('./pages/settings/SyncPage'), (m) => m.SyncPage)
 const HomeWidgetsPage = page(() => import('./pages/settings/HomeWidgetsPage'), (m) => m.HomeWidgetsPage)
-const ChatPage = page(() => import('./pages/ChatPage'), (m) => m.ChatPage)
-const AffordPage = page(() => import('./pages/AffordPage'), (m) => m.AffordPage)
 const AccountPage = page(() => import('./pages/AccountPage'), (m) => m.AccountPage)
 const DebtEditPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtEditPage)
 const DebtsPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtsPage)
@@ -47,7 +44,6 @@ const BudgetsPage = page(() => import('./pages/settings/BudgetsPage'), (m) => m.
 const RecurringPage = page(() => import('./pages/settings/RecurringPage'), (m) => m.RecurringPage)
 const RecurringEditPage = page(() => import('./pages/settings/RecurringEditPage'), (m) => m.RecurringEditPage)
 const AiPage = page(() => import('./pages/settings/AiPage'), (m) => m.AiPage)
-const MemoriesPage = page(() => import('./pages/settings/MemoriesPage'), (m) => m.MemoriesPage)
 const SecurityPage = page(() => import('./pages/settings/SecurityPage'), (m) => m.SecurityPage)
 const BackupPage = page(() => import('./pages/settings/BackupPage'), (m) => m.BackupPage)
 const ReminderPage = page(() => import('./pages/settings/ReminderPage'), (m) => m.ReminderPage)
@@ -139,15 +135,12 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="gruppi/:id" element={<GroupPage />} />
               <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
               <Route path="gruppi/:id/resoconto" element={<GroupReportPage />} />
-              <Route path="consulente" element={<ConsultantPage />} />
               <Route path="obiettivi" element={<GoalsPage />} />
               {/* indirizzi delle versioni precedenti */}
               <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
               <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
               <Route path="investimenti/*" element={<Navigate to="/" replace />} />
               <Route path="mercati/*" element={<Navigate to="/" replace />} />
-              <Route path="/chat" element={<ChatPage />} />
-              <Route path="/posso" element={<AffordPage />} />
               <Route path="/conti/:id" element={<AccountPage />} />
               <Route path="/impostazioni" element={<SettingsPage />} />
               <Route path="/mese" element={<MonthReviewPage />} />
@@ -162,7 +155,6 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="/impostazioni/budget" element={<BudgetsPage />} />
               <Route path="/impostazioni/ricorrenti" element={<RecurringPage />} />
               <Route path="/impostazioni/ai" element={<AiPage />} />
-              <Route path="/impostazioni/memorie" element={<MemoriesPage />} />
               <Route path="/impostazioni/sicurezza" element={<SecurityPage />} />
               <Route path="/impostazioni/backup" element={<BackupPage />} />
               <Route path="/impostazioni/siri" element={<ShortcutPage />} />

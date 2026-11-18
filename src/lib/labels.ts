@@ -1,4 +1,5 @@
-import type { AccountKind, Category, CategoryGroup, DebtKind, Frequency, FrequencyUnit, Recurring, SavingMethod, TxKind, Verdict } from './db'
+import type { AccountKind, Category, CategoryGroup, DebtKind, Frequency, FrequencyUnit, Recurring, SavingMethod, TxKind } from './db'
+import type { Data } from './finance'
 
 export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
   conto: { label: 'Conto corrente', emoji: '🏦', liquid: true },
@@ -104,12 +105,6 @@ export const debtKinds: Record<DebtKind, { label: string; emoji: string; hint: s
   altro: { label: 'Altro debito', emoji: '📄', hint: 'Qualsiasi altra cosa da restituire' },
 }
 
-export const verdicts: Record<Verdict, { label: string; emoji: string; tone: 'good' | 'warn' | 'bad' | 'info' }> = {
-  si: { label: 'Sì, puoi', emoji: '✅', tone: 'good' },
-  si_ma: { label: 'Sì, ma con attenzione', emoji: '🟡', tone: 'info' },
-  aspetta: { label: 'Meglio aspettare', emoji: '⏳', tone: 'warn' },
-  no: { label: 'No, per ora no', emoji: '⛔', tone: 'bad' },
-}
 
 export const defaultCategories: Omit<Category, 'id'>[] = [
   { name: 'Spesa', emoji: '🛒', group: 'necessita', order: 1 },
@@ -160,3 +155,19 @@ export const glossary = {
 } as const
 
 export type GlossaryKey = keyof typeof glossary
+
+/** testo da confrontare: minuscolo e senza accenti */
+const normText = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+
+/** la categoria con quel nome (o che lo contiene), tra quelle di uscita o di entrata */
+export function findCategory(d: Data, name: string | undefined, kind: 'uscita' | 'entrata') {
+  const list = d.categories.filter((c) => !c.archived && (kind === 'entrata' ? c.group === 'entrata' : c.group !== 'entrata'))
+  if (!name) return undefined
+  const n = normText(name)
+  return list.find((c) => normText(c.name) === n) ?? list.find((c) => normText(c.name).includes(n) || n.includes(normText(c.name)))
+}
+
+/** il conto da cui escono i soldi se non si sceglie: il conto corrente, altrimenti il primo conto con soldi disponibili */
+export function mainAccount(d: Data) {
+  return d.accounts.find((a) => !a.archived && a.kind === 'conto') ?? d.accounts.find((a) => !a.archived && accountKinds[a.kind].liquid)
+}

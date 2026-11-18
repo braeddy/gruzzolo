@@ -45,7 +45,6 @@ export function MethodPage() {
           Budget del mese
         </ButtonLink>
       )}
-      <p className="mt-4 text-sm text-muted">Non sai quale scegliere? Chiedi al consulente: «Quale metodo di risparmio è giusto per me?»</p>
     </Screen>
   )
 }

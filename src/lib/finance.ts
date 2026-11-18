@@ -5,13 +5,10 @@ import {
   type Budget,
   type Category,
   type Debt,
-  type Decision,
   type GroupRow,
-  type Memory,
   type Recurring,
   type Settings,
   type Transaction,
-  type Verdict,
 } from './db'
 import { addDays, daysBetween, daysInMonth, endOfMonth, monthOf, shiftMonth, toDay, today } from './dates'
 import { accountKinds, frequencyStep } from './labels'
@@ -31,14 +28,12 @@ export interface Data {
   budgets: Budget[]
   recurring: Recurring[]
   debts: Debt[]
-  memories: Memory[]
-  decisions: Decision[]
   groups: GroupRow[]
   settings: Settings
 }
 
 export async function loadData(): Promise<Data> {
-  const [accounts, transactions, categories, budgets, recurring, debts, memories, decisions, groups, settings] =
+  const [accounts, transactions, categories, budgets, recurring, debts, groups, settings] =
     await Promise.all([
       db.accounts.orderBy('order').toArray(),
       db.transactions.orderBy('date').reverse().toArray(),
@@ -46,12 +41,10 @@ export async function loadData(): Promise<Data> {
       db.budgets.toArray(),
       db.recurring.toArray(),
       db.debts.toArray(),
-      db.memories.orderBy('createdAt').toArray(),
-      db.decisions.orderBy('createdAt').reverse().toArray(),
       db.groups.toArray(),
       getSettings(),
     ])
-  return { accounts, transactions, categories, budgets, recurring, debts, memories, decisions, groups, settings }
+  return { accounts, transactions, categories, budgets, recurring, debts, groups, settings }
 }
 
 
@@ -847,157 +840,5 @@ export function incomeRatios(d: Data) {
     housingShare: share(housing),
     savingShare: share(saving),
     known: typ.income > 0 && needs + wants > 0,
-  }
-}
-
-// ---------- posso permettermelo? ----------
-
-export type Need = 'necessario' | 'utile' | 'desiderio'
-
-export interface AffordInput {
-  item: string
-  price: number
-  /** numero di rate (1 = in un'unica soluzione) */
-  months?: number
-  need: Need
-}
-
-export interface AffordResult {
-  verdict: Verdict
-  item: string
-  price: number
-  need: Need
-  monthly: number | null
-  safe: number
-  safeAfter: number
-  surplus: number
-  income: number
-  workHours: number | null
-  pctIncome: number | null
-  emergencyMonths: number
-  emergencyTarget: number
-  monthsToSave: number | null
-  monthlySave: number | null
-  reasons: string[]
-  dataQuality: 'storico' | 'misto' | 'dichiarato'
-}
-
-const fmt = (c: number) => `${Math.round(c / 100).toLocaleString('it-IT')} €`
-
-export function affordability(d: Data, input: AffordInput): AffordResult {
-  const typ = typical(d)
-  const safe = safeToSpend(d)
-  const em = emergency(d)
-  const { price, need } = input
-  const months = input.months && input.months > 1 ? Math.round(input.months) : 1
-  const surplus = typ.surplus
-  const income = typ.income
-  const hourly = income > 0 ? income / 160 : 0
-  const reasons: string[] = []
-  let verdict: Verdict
-  let monthsToSave: number | null = null
-  let monthlySave: number | null = null
-  let monthly: number | null = null
-
-  if (months > 1) {
-    monthly = Math.ceil(price / months)
-    const ratio = surplus > 0 ? monthly / surplus : Infinity
-    if (surplus <= 0) {
-      verdict = 'no'
-      reasons.push(`Oggi a fine mese non ti avanza niente (entrate ${fmt(income)}, spese ${fmt(typ.expense)}): una rata in più non ci sta.`)
-    } else if (ratio <= 0.25 && em.months >= 1) {
-      verdict = 'si'
-      reasons.push(`La rata di ${fmt(monthly)} è il ${Math.round(ratio * 100)}% di quello che ti avanza ogni mese (${fmt(surplus)}).`)
-    } else if (ratio <= 0.5) {
-      verdict = 'si_ma'
-      reasons.push(`La rata di ${fmt(monthly)} si prende il ${Math.round(ratio * 100)}% del tuo risparmio mensile (${fmt(surplus)}) per ${months} mesi.`)
-    } else if (ratio <= 0.9) {
-      verdict = 'aspetta'
-      reasons.push(`La rata di ${fmt(monthly)} si mangerebbe quasi tutto il risparmio mensile (${fmt(surplus)}): ti resterebbe pochissimo margine.`)
-    } else {
-      verdict = 'no'
-      reasons.push(`La rata di ${fmt(monthly)} è più di quanto ti avanza ogni mese (${fmt(surplus)}).`)
-    }
-    reasons.push('Controlla il TAEG del finanziamento: se non è 0%, alla fine paghi più del prezzo.')
-  } else {
-    // quanta parte del margine è saggio usare: tutto per una necessità, metà per un desiderio
-    const share = need === 'necessario' ? 1 : need === 'utile' ? 0.75 : 0.5
-    const comfortable = Math.max(0, safe.amount) * share
-    // un desiderio che vale più di mezzo stipendio, senza un fondo emergenza decente, va pianificato
-    const bigWish = need === 'desiderio' && income > 0 && price > income * 0.5 && em.months < 3
-
-    if (price <= comfortable && !bigWish && (em.months >= 1 || price <= safe.amount * 0.15)) {
-      verdict = 'si'
-      reasons.push(`Questo mese puoi spendere ancora ${fmt(safe.amount)} oltre alle spese fisse e a quelle di tutti i giorni: dopo l'acquisto te ne resterebbero ${fmt(safe.amount - price)}.`)
-    } else if (price <= safe.amount && !bigWish) {
-      verdict = 'si_ma'
-      reasons.push(`Ci stai dentro, ma usi il ${Math.round((price / Math.max(1, safe.amount)) * 100)}% del margine di questo mese: ti resterebbero ${fmt(safe.amount - price)} per ${safe.daysLeft} giorni.`)
-    } else {
-      // piano: accantonare la parte che manca usando metà del risparmio mensile (l'altra metà resta a fondo emergenza e obiettivi)
-      const toSave = Math.max(price - comfortable, price * 0.25)
-      const pace = need === 'necessario' ? surplus : surplus * 0.5
-      if (pace > 0) {
-        monthsToSave = Math.max(1, Math.ceil(toSave / pace))
-        monthlySave = Math.ceil(toSave / monthsToSave)
-      }
-      if (price <= safe.amount) {
-        reasons.push(`Questo mese ci staresti (${fmt(safe.amount)} di margine), ma costa il ${Math.round((price / income) * 100)}% delle tue entrate mensili e il fondo emergenza è ancora basso: ti lasceresti senza rete.`)
-      } else {
-        reasons.push(safe.amount > 0 ? `Questo mese hai ${fmt(safe.amount)} di margine: per questo acquisto non bastano.` : 'Questo mese non hai margine: tra spese fisse e spese di tutti i giorni i soldi del mese sono già impegnati.')
-      }
-      const limit = need === 'desiderio' ? 6 : 9
-      if (monthsToSave !== null && monthsToSave <= limit) {
-        verdict = 'aspetta'
-        reasons.push(`Mettendo da parte ${fmt(monthlySave!)} al mese, in ${monthsToSave} ${monthsToSave === 1 ? 'mese' : 'mesi'} lo compri senza intaccare il margine di tutti i giorni.`)
-      } else {
-        verdict = 'no'
-        if (surplus > 0) reasons.push(`Al ritmo attuale (${fmt(surplus)} risparmiati al mese) servirebbero ${monthsToSave} mesi: è troppo rispetto a quello che guadagni.`)
-        else reasons.push('Oggi a fine mese non ti avanza niente: prima bisogna tagliare qualche spesa.')
-      }
-    }
-  }
-
-  // un debito caro cambia il conto: i soldi spesi oggi sono soldi che restano a interesse
-  const dt = debtTotals(d)
-  if (dt.worst && dt.worst.debt.rate >= 8 && need !== 'necessario') {
-    reasons.push(
-      `Hai ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%: finché c'è, ogni euro speso per un desiderio è un euro che non chiude un debito che ti costa ${fmt(dt.worst.status.monthlyInterest)} al mese.`,
-    )
-    if (verdict === 'si') verdict = 'si_ma'
-    else if (verdict === 'si_ma' && need === 'desiderio') verdict = 'aspetta'
-  }
-
-  // fondo emergenza: chi non ce l'ha deve stare più attento
-  if (em.months < 1 && verdict !== 'no') {
-    reasons.push(`Il fondo emergenza copre meno di un mese di spese: prima di spendere per ${need === 'necessario' ? 'altro' : 'desideri'}, conviene costruirlo.`)
-    if (need === 'desiderio' && verdict === 'si') verdict = 'si_ma'
-  } else if (em.months < em.targetMonths) {
-    reasons.push(`Il fondo emergenza copre ${em.months.toLocaleString('it-IT', { maximumFractionDigits: 1 })} mesi su ${em.targetMonths} consigliati.`)
-  }
-  if (need === 'necessario' && (verdict === 'no' || verdict === 'aspetta')) {
-    reasons.push('Se è davvero necessario, cerca alternative: usato, ricondizionato, modello precedente o rate a tasso zero (TAN e TAEG 0%).')
-  }
-  if (typ.source !== 'storico') {
-    reasons.push('Hai ancora pochi mesi di movimenti: i calcoli usano anche le cifre che hai dichiarato nel profilo.')
-  }
-
-  return {
-    verdict,
-    item: input.item,
-    price,
-    need,
-    monthly,
-    safe: safe.amount,
-    safeAfter: safe.amount - (monthly ?? price),
-    surplus,
-    income,
-    workHours: hourly > 0 ? price / hourly : null,
-    pctIncome: income > 0 ? price / income : null,
-    emergencyMonths: em.months,
-    emergencyTarget: em.targetMonths,
-    monthsToSave,
-    monthlySave,
-    reasons,
-    dataQuality: typ.source,
   }
 }

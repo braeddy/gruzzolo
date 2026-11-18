@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
+import { ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { IconTile, Meter, TextLink, Widget } from './ui'
 import { icons } from './icons'
 import { TxRow } from './TxRow'
@@ -248,7 +248,7 @@ const toneLook: Record<InsightTone, { icon: typeof Info; tone: 'bad' | 'warn' | 
   good: { icon: CircleCheck, tone: 'saved', label: 'Bene' },
 }
 
-export function InsightRow({ insight: x }: { insight: Insight }) {
+function InsightRow({ insight: x }: { insight: Insight }) {
   const look = toneLook[x.tone]
   const body = (
     <>
@@ -273,11 +273,19 @@ export function InsightRow({ insight: x }: { insight: Insight }) {
 
 export function InsightsWidget({ data, limit = 2 }: { data: Data; limit?: number }) {
   const list = insights(data)
+  // i segnali sono tutti qui: «Tutti» li apre sul posto
+  const [all, setAll] = useState(false)
   if (!list.length) return null
+  const more =
+    list.length > limit ? (
+      <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="shrink-0 py-1 text-[0.9375rem] font-semibold text-brand-ink">
+        {all ? 'Meno' : 'Tutti'}
+      </button>
+    ) : undefined
   return (
-    <Widget title="Da tenere d’occhio" action={list.length > limit ? <TextLink to="/consulente">Tutti</TextLink> : undefined}>
+    <Widget title="Da tenere d’occhio" action={more}>
       <div>
-        {list.slice(0, limit).map((x) => (
+        {(all ? list : list.slice(0, limit)).map((x) => (
           <InsightRow key={x.id} insight={x} />
         ))}
       </div>
@@ -459,15 +467,12 @@ export function UpcomingWidget({ data }: { data: Data }) {
   )
 }
 
-// ---------- consulente ----------
+// ---------- la prossima mossa ----------
 
-/** la cosa più utile da fare adesso, secondo il piano: funziona anche senza AI */
-export function NextMoveWidget({ data, roadmap = false }: { data: Data; roadmap?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const plan = moneyPlan(data)
-  const next = plan.next
+/** la cosa più utile da fare adesso, secondo il piano (advisor.ts) */
+export function NextMoveWidget({ data }: { data: Data }) {
+  const next = moneyPlan(data).next
   if (!next) return null
-  const later = plan.steps.filter((s) => !s.done && s !== next)
   return (
     <Widget title="La tua prossima mossa">
       <p className="text-lg font-bold">{next.title}</p>
@@ -482,24 +487,6 @@ export function NextMoveWidget({ data, roadmap = false }: { data: Data; roadmap?
           Vai
           <ChevronRight className="size-4" aria-hidden="true" />
         </Link>
-      )}
-      {roadmap && later.length > 0 && (
-        <>
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-11 items-center gap-1 text-base font-semibold">
-            E dopo?
-            <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-          </button>
-          {open && (
-            <ol className="mt-1 list-decimal space-y-2 pl-5 text-base">
-              {later.map((s) => (
-                <li key={s.id}>
-                  <span className="font-semibold">{s.title}</span>
-                  {s.until && s.kind !== 'ritmo' ? <span className="text-muted"> · fino {atMonth(s.until)}</span> : null}
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
       )}
     </Widget>
   )

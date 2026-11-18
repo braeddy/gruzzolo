@@ -167,6 +167,8 @@ export interface Valuation {
   value: number
 }
 
+// Ricordi, decisioni e conversazioni del vecchio Consulente (tolto a novembre 2026): nessuna schermata li mostra
+// e nessun calcolo li usa, ma restano nel database, nella sincronizzazione e nei backup, così non si perdono dati.
 export interface Memory {
   id: string
   text: string
@@ -176,7 +178,7 @@ export interface Memory {
 
 export type Verdict = 'si' | 'si_ma' | 'aspetta' | 'no'
 
-/** ogni "Posso permettermelo?": serve all'AI per ricordare le decisioni passate */
+/** ogni "Posso permettermelo?" del vecchio Consulente */
 export interface Decision {
   id: string
   item: string
@@ -188,14 +190,14 @@ export interface Decision {
   createdAt: string
 }
 
-export type ChatCard =
+type ChatCard =
   | { type: 'movimento'; transactionId: string; label: string; undone?: boolean }
   | { type: 'gruppo'; groupId: string; recordId: string; label: string; undone?: boolean }
   | { type: 'memoria'; text: string }
   | { type: 'verdetto'; verdict: Verdict; item: string; price: number }
   | { type: 'info'; text: string }
 
-export interface ChatMessage {
+interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
@@ -477,16 +479,12 @@ export interface Settings {
   lastBackup: string | null
   /** widget della Home, nell'ordine scelto (quelli assenti sono nascosti) */
   homeWidgets: WidgetId[] | null
-  /** ultimo check-up dei conti fatto dall'AI */
-  checkup: { text: string; createdAt: string } | null
   /** commento dell'AI sulla chiusura di un mese */
   monthReview: { month: string; text: string; createdAt: string } | null
   /** quanto vuoi spendere al massimo ogni mese (null = somma dei budget delle categorie) */
   monthlyBudget: number | null
   /** metodo "paga prima te stesso": percentuale delle entrate da mettere da parte subito */
   payFirstPct: number
-  /** «Chiedi a Gemini» nel Consulente: dove aprire l'app Gemini (il link del Gem «Gruzzolo» o Gemini e basta); null = spento */
-  geminiLink: string | null
   /** i tuoi dati per ricevere i soldi, messi nella tua scheda di ogni gruppo */
   payment: PayInfo | null
   /** la tua foto profilo nei gruppi (data URL piccolo), messa nella tua scheda di ogni gruppo */
@@ -531,11 +529,9 @@ export const defaultSettings: Settings = {
   lockCredential: null,
   lastBackup: null,
   homeWidgets: null,
-  checkup: null,
   monthReview: null,
   monthlyBudget: null,
   payFirstPct: 20,
-  geminiLink: null,
   payment: null,
   groupPhoto: null,
   monthPlans: {},
