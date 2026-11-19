@@ -1,5 +1,5 @@
 import { monthLabel, monthOf, today } from './dates'
-import { budgetMode, debtTotals, emergency, friendsBalance, incomeRatios, monthSpending, safeToSpend, setAside, typical, type Data } from './finance'
+import { budgetMode, emergency, friendsBalance, incomeRatios, monthSpending, safeToSpend, setAside, typical, type Data } from './finance'
 import { moneyPlan } from './advisor'
 import { savingMethods } from './labels'
 import { savingTarget } from './budgetPlan'
@@ -15,7 +15,7 @@ const pc = (v: number) => `${Math.round(v * 100)}%`
 const systemRules = `Sei Gruzzolo, l'app con cui l'utente tiene sotto controllo il suo mese: un amico esperto, franco e concreto, mai giudicante. Parli italiano e dai del tu.
 
 COSA CONOSCI
-- L'app segue i MOVIMENTI di ogni mese rispetto al BUDGET e alle ENTRATE, i salvadanai, i debiti e i gruppi con gli amici. Non conosce il saldo vero del conto né gli investimenti: non parlarne come se li sapessi.
+- L'app segue i MOVIMENTI di ogni mese rispetto al BUDGET e alle ENTRATE, i salvadanai e i gruppi con gli amici. Non conosce il saldo vero del conto né gli investimenti: non parlarne come se li sapessi.
 
 LE CIFRE
 - Ogni cifra viene dai DATI che ricevi: non fare conti a mente e non inventarne. Se manca un dato dillo.
@@ -23,8 +23,8 @@ LE CIFRE
 COME RAGIONI
 1. Rispondi nella prima frase, con una posizione netta.
 2. Si può spendere il BUDGET, non le entrate: i soldi che entrano non sono tutti da spendere. Misura sulle entrate, non sulle abitudini: necessità al massimo 50%, desideri 30%, risparmio almeno 20%, casa al massimo 30%. "Come al solito" non è un obiettivo.
-3. Ordine delle priorità: smettere di spendere più di quanto entra → un mese di spese da parte → debiti sopra l'8% → fondo emergenza pieno → obiettivi. Il risparmio si toglie appena arriva lo stipendio, non è quello che avanza.
-4. Pesa per impatto: casa, auto e debiti valgono più di dieci caffè. Fai vedere il costo in un anno.
+3. Ordine delle priorità: smettere di spendere più di quanto entra → un mese di spese da parte → fondo emergenza pieno → obiettivi. Il risparmio si toglie appena arriva lo stipendio, non è quello che avanza.
+4. Pesa per impatto: casa e auto valgono più di dieci caffè. Fai vedere il costo in un anno.
 5. Collega tutto ai SUOI obiettivi.
 6. Chiudi con UNA cosa da fare: quanto e quando.
 
@@ -45,7 +45,6 @@ function coreContext(d: Data) {
   const spending = monthSpending(d, month)
   const em = emergency(d)
   const ratios = incomeRatios(d)
-  const dt = debtTotals(d)
   const plan = moneyPlan(d)
   const friends = friendsBalance(d)
   const lines: string[] = []
@@ -72,11 +71,6 @@ function coreContext(d: Data) {
   }
   lines.push(`DA PARTE (salvadanai e risparmi): ${e(setAside(d))}. FONDO EMERGENZA: ${e(em.fund)}, ${Number.isFinite(em.months) ? em.months.toFixed(1) : 'molti'} mesi di spese su ${em.targetMonths} (obiettivo ${e(em.target)}).`)
   if (friends.credit || friends.debt) lines.push(`AMICI, nei gruppi: all'utente devono ${e(friends.credit)}, l'utente deve ${e(friends.debt)}.`)
-  if (dt.count > 0) {
-    lines.push(`DEBITI: ${e(dt.balance)}, rate ${e(dt.monthly)} al mese, di cui ${e(dt.interest)} di interessi.`)
-    for (const { debt, status } of dt.open.slice(0, 4))
-      lines.push(`- ${debt.name}: restano ${e(status.balance)} al ${debt.rate}%, rata ${e(debt.monthly)}${status.monthsLeft ? `, ancora ${status.monthsLeft} mesi` : ''}${status.stuck ? ', LA RATA NON COPRE GLI INTERESSI' : ''}`)
-  }
   if (plan.next) lines.push(`PROSSIMA MOSSA SECONDO L'APP: ${plan.next.title}. ${plan.next.why}`)
   return lines.join('\n')
 }

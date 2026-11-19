@@ -20,12 +20,11 @@ export const sections = [
   { to: '/gruppi', label: 'Gruppi', icon: icons.gruppi },
 ] as const
 
-/** sul computer: quello che sul telefono sta nel riquadro «Gestisci il mese» della Home */
+/** sul computer: quello che sul telefono sta nei pulsanti in fondo al riquadro del mese */
 const manage = [
   { to: '/impostazioni/budget', label: 'Budget del mese', icon: icons.budget },
   { to: '/impostazioni/ricorrenti', label: 'Spese e entrate fisse', icon: icons.fisse },
   { to: '/obiettivi', label: 'Salvadanai', icon: icons.salvadanai },
-  { to: '/debiti', label: 'Debiti e rate', icon: icons.debiti },
 ] as const
 
 const topLevel = new Set(sections.map((s) => s.to as string))

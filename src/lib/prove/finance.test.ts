@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { catId, conto, data, debt, monthly, recurring, tx } from './dati'
-import { balances, debtStatus, debtTotals, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { catId, conto, data, monthly, recurring, tx } from './dati'
+import { balances, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 
@@ -182,21 +182,6 @@ describe('il mese: entrate contro uscite', () => {
     expect(eur(1234567)).toBe('12.346\u00a0€')
   })
 
-  it('la rata di un debito senza movimento programmato deve ancora uscire, finché non è segnata', () => {
-    const prestito = debt({ id: 'p', monthly: 15000, initialBalance: 300000, rate: 0 })
-    expect(monthFlow(data({ debts: [prestito] }), now).fixedToCome).toBe(15000)
-    expect(monthFlow(data({ debts: [prestito] }), now).debtsToCome).toBe(15000)
-    const pagata = tx({ amount: 15000, date: first, debtId: 'p', categoryId: catId('Altro') })
-    expect(monthFlow(data({ debts: [prestito], transactions: [pagata] }), now).fixedToCome).toBe(0)
-    // con il movimento programmato non si conta due volte
-    const programmata = monthFlow(data({ debts: [prestito], recurring: [recurring({ amount: 15000, debtId: 'p', nextDate: today() })] }), now)
-    expect(programmata.fixedToCome).toBe(15000)
-    expect(programmata.debtsToCome).toBe(0)
-    // debito finito o rata libera: niente da pagare
-    expect(monthFlow(data({ debts: [{ ...prestito, initialBalance: 0 }] }), now).fixedToCome).toBe(0)
-    expect(monthFlow(data({ debts: [{ ...prestito, monthly: 0 }] }), now).fixedToCome).toBe(0)
-  })
-
   it('dice quando arriva lo stipendio', () => {
     const f = monthFlow(data({ recurring: [recurring({ amount: 120000, kind: 'entrata', nextDate: today() })] }), now)
     expect(f.expectedOn).toBe(today())
@@ -282,41 +267,6 @@ describe('fondo emergenza', () => {
     expect(em.fund).toBe(300000)
     expect(em.months).toBe(3)
     expect(em.ok).toBe(false)
-  })
-})
-
-describe('debiti', () => {
-  it('il residuo è il debito meno le rate registrate', () => {
-    const dd = debt({ id: 'd1', initialBalance: 100000, monthly: 10000 })
-    const d = data({ debts: [dd], transactions: [tx({ amount: 10000, date: today(), debtId: 'd1' }), tx({ amount: 10000, date: today(), debtId: 'd1' })] })
-    const s = debtStatus(d, dd)
-    expect(s.paid).toBe(20000)
-    expect(s.balance).toBe(80000)
-    expect(s.progress).toBeCloseTo(0.2)
-  })
-
-  it('con il tasso calcola interessi e mesi che mancano', () => {
-    const dd = debt({ id: 'd1', initialBalance: 1000000, rate: 12, monthly: 100000 })
-    const s = debtStatus(data({ debts: [dd] }), dd)
-    expect(s.monthlyInterest).toBe(10000)
-    expect(s.monthsLeft).toBe(11)
-    expect(s.stuck).toBe(false)
-  })
-
-  it('segnala la rata che non copre nemmeno gli interessi', () => {
-    const dd = debt({ id: 'd1', initialBalance: 1000000, rate: 24, monthly: 15000 })
-    const s = debtStatus(data({ debts: [dd] }), dd)
-    expect(s.stuck).toBe(true)
-    expect(s.monthsLeft).toBe(null)
-  })
-
-  it('il totale mette per primo il debito più caro', () => {
-    const caro = debt({ id: 'caro', initialBalance: 100000, rate: 15, monthly: 10000 })
-    const grosso = debt({ id: 'grosso', initialBalance: 900000, rate: 2, monthly: 20000 })
-    const t = debtTotals(data({ debts: [grosso, caro] }))
-    expect(t.balance).toBe(1000000)
-    expect(t.monthly).toBe(30000)
-    expect(t.worst?.debt.id).toBe('caro')
   })
 })
 

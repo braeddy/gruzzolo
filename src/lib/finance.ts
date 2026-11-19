@@ -5,7 +5,6 @@ import {
   type Account,
   type Budget,
   type Category,
-  type Debt,
   type GroupRow,
   type Recurring,
   type Settings,
@@ -28,24 +27,22 @@ export interface Data {
   categories: Category[]
   budgets: Budget[]
   recurring: Recurring[]
-  debts: Debt[]
   groups: GroupRow[]
   settings: Settings
 }
 
 export async function loadData(): Promise<Data> {
-  const [accounts, transactions, categories, budgets, recurring, debts, groups, settings] =
+  const [accounts, transactions, categories, budgets, recurring, groups, settings] =
     await Promise.all([
       db.accounts.orderBy('order').toArray(),
       db.transactions.orderBy('date').reverse().toArray(),
       db.categories.orderBy('order').toArray(),
       db.budgets.toArray(),
       db.recurring.toArray(),
-      db.debts.toArray(),
       db.groups.toArray(),
       getSettings(),
     ])
-  return { accounts, transactions, categories, budgets, recurring, debts, groups, settings }
+  return { accounts, transactions, categories, budgets, recurring, groups, settings }
 }
 
 
@@ -103,88 +100,6 @@ export function setAside(d: Data) {
   return activeAccounts(d)
     .filter((a) => a.kind === 'salvadanaio' || a.kind === 'risparmio')
     .reduce((s, a) => s + (bal.get(a.id) ?? 0), 0)
-}
-
-// ---------- debiti ----------
-
-export function activeDebts(d: Data) {
-  return d.debts.filter((x) => !x.archived)
-}
-
-/**
- * Stato di un debito. Il residuo non è un numero salvato: si ricalcola dalle rate registrate, così due
- * dispositivi sincronizzati non litigano mai. Come in un vero piano di ammortamento, ogni rata paga prima
- * gli interessi maturati dall'ultima rata e solo il resto abbassa il debito.
- */
-export function debtStatus(d: Data, debt: Debt) {
-  const i = debt.rate / 100 / 12
-  const payments = d.transactions
-    .filter((t) => t.debtId === debt.id && t.kind === 'uscita' && (!debt.balanceAt || t.date >= debt.balanceAt))
-    .sort((a, b) => a.date.localeCompare(b.date))
-  let balance = debt.initialBalance
-  let paid = 0
-  let interestPaid = 0
-  let last = debt.balanceAt ?? debt.createdAt.slice(0, 10)
-  for (const t of payments) {
-    const interest = Math.round((balance * i * Math.max(0, daysBetween(last, t.date))) / 30.44)
-    balance = Math.max(0, balance + interest - t.amount)
-    interestPaid += Math.min(t.amount, interest)
-    paid += t.amount
-    if (t.date > last) last = t.date
-  }
-  const monthlyInterest = Math.round(balance * i)
-  const plan = balance > 0 && debt.monthly > 0 ? payoff(balance, debt.rate, debt.monthly) : null
-  return {
-    /** tutto quello che è uscito per questo debito */
-    paid,
-    /** la parte di quello che è uscito che è servita solo a pagare interessi */
-    interestPaid,
-    /** di quanto è sceso davvero il debito */
-    principalPaid: Math.max(0, debt.initialBalance - balance),
-    balance,
-    progress: debt.initialBalance > 0 ? Math.min(1, Math.max(0, (debt.initialBalance - balance) / debt.initialBalance)) : 1,
-    monthlyInterest,
-    monthsLeft: plan?.months ?? null,
-    totalInterest: plan?.interest ?? 0,
-    /** la rata non copre nemmeno gli interessi: il debito cresce */
-    stuck: balance > 0 && debt.monthly > 0 && debt.monthly <= monthlyInterest,
-    done: balance <= 0,
-    freeAt: plan?.months != null ? shiftMonth(monthOf(today()), plan.months) : null,
-  }
-}
-
-/** quanti mesi e quanti interessi per chiudere un debito con questa rata (null: la rata non basta mai) */
-export function payoff(balance: number, rate: number, monthly: number): { months: number | null; interest: number } {
-  const i = rate / 100 / 12
-  if (balance <= 0) return { months: 0, interest: 0 }
-  if (monthly <= Math.round(balance * i)) return { months: null, interest: 0 }
-  let left = balance
-  let interest = 0
-  let months = 0
-  while (left > 0 && months < 1200) {
-    const due = left * i
-    interest += due
-    left = left + due - monthly
-    months++
-  }
-  return { months, interest: Math.round(interest) }
-}
-
-export function debtTotals(d: Data) {
-  const list = activeDebts(d).map((debt) => ({ debt, status: debtStatus(d, debt) }))
-  const open = list.filter((x) => !x.status.done)
-  const balance = open.reduce((s, x) => s + x.status.balance, 0)
-  const monthly = open.reduce((s, x) => s + x.debt.monthly, 0)
-  const interest = open.reduce((s, x) => s + x.status.monthlyInterest, 0)
-  const worst = open.slice().sort((a, b) => b.debt.rate - a.debt.rate)[0] ?? null
-  return { list, open, balance, monthly, interest, worst, count: open.length }
-}
-
-/** quanto pesano le rate sulle entrate: sopra il 30% le banche stesse smettono di prestare */
-export function debtRatio(d: Data) {
-  const income = typical(d).income
-  const { monthly } = debtTotals(d)
-  return income > 0 ? monthly / income : 0
 }
 
 // ---------- mesi ----------
@@ -323,8 +238,6 @@ export interface MonthFlow {
   left: number
   /** spese fisse ancora da pagare in questo mese */
   fixedToCome: number
-  /** di cui rate di debiti senza un movimento programmato: stanno nella pagina dei debiti, non in quella delle spese fisse */
-  debtsToCome: number
   /** versamenti automatici ancora da fare in questo mese */
   savedToCome: number
   /** quello che resta togliendo anche ciò che sicuramente deve ancora uscire */
@@ -385,7 +298,6 @@ export function monthFlow(d: Data, month: string): MonthFlow {
   let expectedIncome = 0
   let expectedOn: string | null = null
   let fixedToCome = 0
-  let debtsToCome = 0
   let savedToCome = 0
   if (current) {
     const isSaving = (id?: string) => {
@@ -407,14 +319,6 @@ export function monthFlow(d: Data, month: string): MonthFlow {
         else if (from && !to) savedToCome -= r.amount
       }
     }
-    // anche le rate dei debiti senza un movimento programmato: finché non sono segnate, questo mese devono ancora uscire
-    for (const debt of d.debts) {
-      if (debt.archived || debt.monthly <= 0) continue
-      if (d.recurring.some((r) => r.active && r.debtId === debt.id)) continue
-      if (d.transactions.some((x) => x.debtId === debt.id && monthOf(x.date) === month)) continue
-      debtsToCome += Math.min(debt.monthly, Math.max(0, debtStatus(d, debt).balance))
-    }
-    fixedToCome += debtsToCome
   }
 
   // prima che arrivi lo stipendio non si può dire "hai speso 200 € su 0": si usa quanto entra di solito, e lo si dice
@@ -425,6 +329,7 @@ export function monthFlow(d: Data, month: string): MonthFlow {
 
   // il ritmo: le spese fisse hanno il loro giorno e una spesa grossa una tantum non si ripete tutti i giorni
   const spends = d.transactions.filter((x) => x.kind === 'uscita' && monthOf(x.date) === month)
+  // debtId: le rate dei debiti di chi li segnava prima (la funzione Debiti non c'è più), che restano spese fisse
   const isFixed = (x: Transaction) => !!x.recurringId || !!x.debtId
   const fixedPaid = spends.filter(isFixed).reduce((s, x) => s + x.amount, 0)
   const bigOne = Math.max(5000, typ.variable * 0.25)
@@ -466,7 +371,6 @@ export function monthFlow(d: Data, month: string): MonthFlow {
     advanced,
     left,
     fixedToCome,
-    debtsToCome,
     savedToCome,
     room,
     pace,

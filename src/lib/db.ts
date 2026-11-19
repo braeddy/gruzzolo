@@ -136,7 +136,10 @@ export interface Holding {
   createdAt: string
 }
 
-/** un debito da restituire: prestito, finanziamento, mutuo, carta a rate o soldi avuti da una persona */
+/**
+ * un debito da restituire, della vecchia funzione Debiti (tolta a novembre 2026): nessuna schermata e nessun calcolo lo usa,
+ * ma la tabella resta nel database, nella sincronizzazione e nei backup, così chi li aveva segnati non perde dati
+ */
 export type DebtKind = 'prestito' | 'finanziamento' | 'mutuo' | 'carta' | 'persona' | 'altro'
 
 export interface Debt {
@@ -514,16 +517,14 @@ export type WidgetId =
   | 'gruppi'
   | 'segnali'
   | 'scadenze'
-  | 'gestisci'
   | 'mossa'
   | 'salvadanai'
-  | 'debiti'
   | 'metodo'
 
-export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'debiti', 'metodo']
+export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'metodo']
 
 /** Home essenziale: il resto si accende in Profilo → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
-export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'gestisci']
+export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi']
 
 export const defaultSettings: Settings = {
   onboarded: false,

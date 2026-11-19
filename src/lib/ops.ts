@@ -1,4 +1,4 @@
-import { db, setSetting, newId, nowIso, type Account, type CategoryGroup, type Debt, type Recurring, type Transaction } from './db'
+import { db, setSetting, newId, nowIso, type Account, type CategoryGroup, type Recurring, type Transaction } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
 import { offerUndo } from './undo'
@@ -142,67 +142,5 @@ export async function saveMonthlyBudget(cents: number) {
   await db.transaction('rw', db.settings, async () => {
     await setSetting('monthlyBudget', cents > 0 ? cents : null)
     await setSetting('budgetMode', cents > 0 ? 'scelto' : 'nessuno')
-  })
-}
-
-// ---------- debiti ----------
-
-/** la categoria delle rate: la crea se non c'è (chi usa l'app da prima non ce l'ha) */
-async function rateCategory() {
-  const id = 'cat-rate-e-debiti'
-  if (!(await db.categories.get(id))) await db.categories.put({ id, name: 'Rate e debiti', emoji: '🏦', group: 'necessita', order: 9.5 })
-  return id
-}
-
-export type DebtInput = Omit<Debt, 'id' | 'createdAt'> & { id?: string }
-
-/** salva un debito e, se vuoi, crea anche la rata come movimento programmato */
-export async function saveDebt(input: DebtInput, auto?: { accountId: string; nextDate: string }) {
-  const before = input.id ? await db.debts.get(input.id) : undefined
-  const debt: Debt = { ...input, id: input.id ?? newId(), createdAt: before?.createdAt ?? nowIso() }
-  await db.debts.put(debt)
-  if (auto && debt.monthly > 0) {
-    const categoryId = await rateCategory()
-    const existing = (await db.recurring.toArray()).find((r) => r.debtId === debt.id)
-    await db.recurring.put({
-      id: existing?.id ?? newId(),
-      kind: 'uscita',
-      amount: debt.monthly,
-      accountId: auto.accountId,
-      categoryId,
-      debtId: debt.id,
-      note: `Rata ${debt.name}`,
-      frequency: 'mensile',
-      anchorDay: Number(auto.nextDate.slice(8)),
-      nextDate: auto.nextDate,
-      endDate: debt.endDate,
-      active: true,
-      createdAt: existing?.createdAt ?? nowIso(),
-    })
-  }
-  return debt
-}
-
-/** registra una rata pagata: è un'uscita come le altre, ma collegata al debito */
-export async function payDebt(debtId: string, amount: number, accountId: string, date = today()) {
-  const debt = await db.debts.get(debtId)
-  return saveTransaction({
-    kind: 'uscita',
-    amount,
-    accountId,
-    categoryId: await rateCategory(),
-    debtId,
-    date,
-    note: debt ? `Rata ${debt.name}` : 'Rata',
-  })
-}
-
-/** toglie il debito: le rate già registrate restano (sono soldi usciti davvero) ma si scollegano */
-export async function removeDebt(id: string) {
-  await db.transaction('rw', db.debts, db.transactions, db.recurring, async () => {
-    const linked = await db.transactions.where('debtId').equals(id).toArray()
-    for (const t of linked) await db.transactions.update(t.id, { debtId: undefined })
-    for (const r of (await db.recurring.toArray()).filter((r) => r.debtId === id)) await db.recurring.delete(r.id)
-    await db.debts.delete(id)
   })
 }

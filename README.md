@@ -8,7 +8,7 @@ Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con
 - **Movimenti**: inserimento con frase libera ("pizza 12 € ieri") o foto dello scontrino, si trascinano a sinistra per eliminarli (con Annulla), ricorrenti automatici, grafici per categoria
 - **Gruppi**: spese divise con amici e famiglia in parti uguali, a cifre, in percentuale o a quote, aggiornate in tempo reale su tutti i telefoni, con «chi deve a chi», invito con un link e promemoria
 - **AI, se la colleghi**: legge gli scontrini, capisce le frasi più complicate, commenta la chiusura del mese e ogni spesa, propone il budget
-- **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, debiti con gli interessi veri
+- **Gestisci il mese**: budget scritto a mano o proposto dall'app o dall'AI partendo dalle entrate, spese fisse con frequenze libere, salvadanai e fondo emergenza, a portata di mano nel riquadro del mese
 - **Metodi di risparmio** (50/30/20, buste, paga prima te stesso) con i loro grafici mese per mese
 - **Sincronizzazione** cifrata tra telefono e PC con un codice, senza account
 - **Per tutti**: testo ingrandibile, tema chiaro e scuro, parole difficili spiegate toccandole, blocco con Face ID, backup con password

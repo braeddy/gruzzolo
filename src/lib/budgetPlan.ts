@@ -1,5 +1,5 @@
 import type { Category } from './db'
-import { categoryAverages, debtTotals, emergency, fixedByCategory, plannedIncome, savingTarget, spendingFloors, suggestedBudget, type Data, type SavingTarget } from './finance'
+import { categoryAverages, emergency, fixedByCategory, plannedIncome, savingTarget, spendingFloors, suggestedBudget, type Data, type SavingTarget } from './finance'
 import { eur, pct } from './money'
 
 export { plannedIncome, savingTarget, spendingFloors }
@@ -114,14 +114,6 @@ export function evaluatePlan(d: Data, lines: BudgetLine[], inc: ReturnType<typeo
       label: 'Casa: massimo 30%',
       tone: housing / income > 0.35 ? 'warn' : 'good',
       detail: `${r(housing)} tra affitto o mutuo e bollette, il ${pct(housing / income)} delle entrate${housing / income > 0.35 ? ': è il peso che più di tutti limita quello che puoi fare.' : '.'}`,
-    })
-  const dt = debtTotals(d)
-  if (dt.worst && dt.worst.debt.rate > 0)
-    rules.push({
-      id: 'debiti',
-      label: 'Debiti',
-      tone: dt.worst.debt.rate >= 8 ? 'warn' : 'info',
-      detail: `Le rate (${r(dt.monthly)} al mese) sono già dentro le spese. Quello che resta da parte conviene usarlo prima per chiudere ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%: è un guadagno sicuro di quella percentuale.`,
     })
   if (!em.ok)
     rules.push({

@@ -1,5 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, type Location } from 'react-router'
-import { lazy, Suspense, useRef, type ComponentType, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from 'react-router'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from 'react'
 import { Shell } from './components/Shell'
 import { Sheet } from './components/Sheet'
 import { LockGate } from './components/LockGate'
@@ -23,14 +23,13 @@ const GroupPage = page(() => import('./pages/groups/GroupPage'), (m) => m.GroupP
 const GroupExpensePage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupExpensePage)
 const GroupPaymentPage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupPaymentPage)
 const GroupReportPage = page(() => import('./pages/groups/GroupReportPage'), (m) => m.GroupReportPage)
+const GroupExpensesPage = page(() => import('./pages/groups/GroupPage'), (m) => m.GroupExpensesPage)
 const GroupSettingsPage = page(() => import('./pages/groups/GroupSettingsPage'), (m) => m.GroupSettingsPage)
 const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.PrivacyPage)
 const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
 const SyncPage = page(() => import('./pages/settings/SyncPage'), (m) => m.SyncPage)
 const HomeWidgetsPage = page(() => import('./pages/settings/HomeWidgetsPage'), (m) => m.HomeWidgetsPage)
 const AccountPage = page(() => import('./pages/AccountPage'), (m) => m.AccountPage)
-const DebtEditPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtEditPage)
-const DebtsPage = page(() => import('./pages/DebtsPage'), (m) => m.DebtsPage)
 const YearReviewPage = page(() => import('./pages/YearReviewPage'), (m) => m.YearReviewPage)
 const MonthReviewPage = page(() => import('./pages/MonthReviewPage'), (m) => m.MonthReviewPage)
 const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => m.ShortcutPage)
@@ -70,7 +69,6 @@ const sheetPaths = [
   /^\/movimento\/[^/]+$/,
   /^\/gruppi\/[^/]+\/(spesa|pagamento)(\/[^/]+)?$/,
   /^\/impostazioni\/ricorrenti\/[^/]+$/,
-  /^\/debiti\/[^/]+$/,
   /^\/conti\/nuovo$/,
   /^\/conti\/[^/]+\/modifica$/,
 ]
@@ -87,6 +85,7 @@ function AppRoutes() {
   const base = useRef<Location | null>(null)
   if (!sheet) base.current = location
   const under = sheet ? (base.current ?? home) : location
+  useScrollPlace(under.key)
 
   function dismiss() {
     if (!base.current || location.key === 'default') navigate(under.pathname + under.search, { replace: true })
@@ -111,8 +110,6 @@ function AppRoutes() {
             <Route path="/gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
             <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
             <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
-            <Route path="/debiti/nuovo" element={<DebtEditPage />} />
-            <Route path="/debiti/:id" element={<DebtEditPage />} />
             <Route path="/conti/nuovo" element={<AccountEditPage />} />
             <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
           </Routes>
@@ -120,6 +117,34 @@ function AppRoutes() {
       )}
     </>
   )
+}
+
+/**
+ * Dove si è nella pagina. Una pagina nuova si apre dall'alto: prima restava lo scorrimento della pagina di prima, e
+ * dal Profilo (lungo) «Come funziona» o «Dove finiscono i tuoi dati» si aprivano a metà. Tornando indietro si ritrova il
+ * punto in cui si era. Un foglio non cambia la pagina sotto, quindi aprirlo e chiuderlo non la sposta.
+ */
+function useScrollPlace(key: string) {
+  const type = useNavigationType()
+  const places = useRef(new Map<string, number>())
+  const current = useRef(key)
+  useEffect(() => {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+    const save = () => places.current.set(current.current, window.scrollY)
+    window.addEventListener('scroll', save, { passive: true })
+    return () => window.removeEventListener('scroll', save)
+  }, [])
+  useLayoutEffect(() => {
+    current.current = key
+    const y = type === 'POP' ? (places.current.get(key) ?? 0) : 0
+    window.scrollTo(0, y)
+    // una pagina scaricata a richiesta può non essere ancora alta abbastanza: si riprova appena è disegnata
+    if (y > 0) {
+      const t = window.setTimeout(() => window.scrollTo(0, y), 250)
+      return () => window.clearTimeout(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
 }
 
 function MainRoutes({ location }: { location: Location }) {
@@ -136,6 +161,7 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="gruppi/:id" element={<GroupPage />} />
               <Route path="gruppi/:id/impostazioni" element={<GroupSettingsPage />} />
               <Route path="gruppi/:id/resoconto" element={<GroupReportPage />} />
+              <Route path="gruppi/:id/spese" element={<GroupExpensesPage />} />
               <Route path="obiettivi" element={<GoalsPage />} />
               {/* indirizzi delle versioni precedenti */}
               <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
@@ -148,7 +174,6 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="/mese/:month" element={<MonthReviewPage />} />
               <Route path="/anno" element={<YearReviewPage />} />
               <Route path="/anno/:year" element={<YearReviewPage />} />
-              <Route path="/debiti" element={<DebtsPage />} />
               <Route path="/impostazioni/profilo" element={<ProfileEditPage />} />
               <Route path="/impostazioni/aspetto" element={<AppearancePage />} />
               <Route path="/impostazioni/metodo" element={<MethodPage />} />

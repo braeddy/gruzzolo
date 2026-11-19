@@ -1,10 +1,14 @@
+import { Link } from 'react-router'
 import { AppIcon, Wordmark } from '../../components/Logo'
 import { Screen } from '../../components/Screen'
 import { SectionTitle } from '../../components/ui'
 
+// Come funziona Gruzzolo, in parole semplici, e l'avviso legale. Va tenuta allineata all'app: ogni volta che cambia una
+// regola di cui si parla qui (budget, riquadro del mese, gruppi, AI) si aggiorna anche questa pagina.
 export function AboutPage() {
+  const link = 'font-semibold text-brand-ink'
   return (
-    <Screen title="Come funziona" back="/impostazioni">
+    <Screen title="Come funziona e avvisi" back="/impostazioni">
       <div className="flex flex-col items-center py-4 text-center">
         <AppIcon className="size-16" />
         <p className="mt-2 text-2xl">
@@ -13,23 +17,81 @@ export function AboutPage() {
         <p className="text-sm text-muted">versione {__APP_VERSION__}</p>
       </div>
       <div className="space-y-3 text-base">
-        <SectionTitle>I tuoi dati</SectionTitle>
-        <p>Tutto quello che inserisci resta sui tuoi dispositivi. Non ci sono account né collegamenti alla banca: ogni movimento lo inserisci tu (anche scrivendo una frase o fotografando lo scontrino).</p>
-        <p>Se attivi la sincronizzazione, una copia dei dati viene salvata online già cifrata con il tuo codice di 32 caratteri: il server non può leggerla e senza codice nessuno può aprirla. Se perdi il codice lo ritrovi in Profilo → Sincronizzazione su un dispositivo collegato.</p>
-        <p>Quando usi l’AI, i numeri che servono a risponderti (entrate e spese riassunte, obiettivi, debiti, quanto ti devono gli amici) vengono inviati al servizio che hai scelto (Google Gemini o Groq) con la tua chiave personale.</p>
-        <SectionTitle>Gruppi di spese condivise</SectionTitle>
-        <p>Ogni gruppo ha un codice di 24 caratteri: chi lo riceve può entrare, vedere e aggiungere le spese del gruppo. Le spese viaggiano cifrate con il codice e si aggiornano ogni pochi secondi su tutti i telefoni con il gruppo aperto. Gruzzolo calcola i saldi e il numero minimo di passaggi di soldi per pareggiare.</p>
-        <p>Se lo lasci attivo, la tua parte di ogni spesa diventa un tuo movimento e conta nel tuo mese. Quello che anticipi per gli altri non è una spesa: te lo devono, e lo vedi nel gruppo.</p>
-        <SectionTitle>Da tenere d’occhio</SectionTitle>
-        <p>«Da tenere d’occhio» sono controlli fissi sui tuoi numeri (ritmo di spesa, categorie fuori media, budget, fondo emergenza, abbonamenti, obiettivi in ritardo). Puoi metterli nella pagina del mese da Profilo → Cosa vedere nella pagina del mese.</p>
+        <SectionTitle>Come segni le spese</SectionTitle>
+        <p>
+          Ogni movimento lo segni tu: non c’è nessun collegamento alla banca. Basta la cifra e una parola («pizza 12 €»): la categoria la propone l’app, e se manca la crei
+          lì con «+ Nuova». Le spese che tornano ogni mese (affitto, abbonamenti, stipendio) le scrivi una volta in «Fisse» e si segnano da sole.
+        </p>
+
         <SectionTitle>Il riquadro del mese</SectionTitle>
-        <p>In grande c’è quanto hai speso, sotto il budget, cioè quanto puoi spendere al massimo in un mese. La barra lo divide in tre: quello che hai già speso, le spese fisse ancora da pagare e, vuoto, quello che resta. Le tre cifre sommate fanno il budget, al centesimo.</p>
-        <p>Il riferimento è il budget e non le entrate, perché i soldi che entrano non sono tutti da spendere. Se non ne hai scelto uno, l’app ne consiglia uno: le entrate meno la quota da mettere da parte (almeno il 20%, di più se manca il fondo emergenza o se hai obiettivi con una scadenza). Lo cambi toccando la barra.</p>
-        <p>«Spendendo circa… al giorno» guarda le spese di tutti i giorni, senza contare le spese fisse e gli acquisti grossi una tantum. Finché lo stipendio non è segnato, «Entrate previste» è quello che entra di solito. «Messi da parte» confronta quello che hai spostato nei salvadanai con quello che entra oltre il budget. Nessuna di queste cifre è il saldo del conto: l’app non prova a indovinare quanti soldi hai in banca, perché basterebbe un movimento dimenticato per sballare tutto.</p>
+        <p>
+          In grande c’è quanto hai speso questo mese. Cosa c’è sotto dipende dal budget, che scegli in{' '}
+          <Link to="/impostazioni/budget" className={link}>
+            Budget del mese
+          </Link>
+          :
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <strong>Nessuno</strong>: vedi solo quanto spendi, confrontato con il mese scorso fino allo stesso giorno, e il ritmo al giorno.
+          </li>
+          <li>
+            <strong>Consigliato</strong>: le entrate meno quello da mettere da parte. Con il metodo 50/30/20 è esattamente l’80% delle entrate (con «paga prima te stesso»
+            vale la percentuale che hai scelto); senza metodo l’app mette da parte di più finché il fondo emergenza non è pieno.
+          </li>
+          <li>
+            <strong>Lo scrivo io</strong>: la cifra che vuoi tu. Scrivendo 0 il budget si toglie.
+          </li>
+        </ul>
+        <p>
+          Con un budget, la barra lo divide in tre: quello che hai già speso, le spese fisse ancora da pagare e, vuoto, quello che resta. Le tre cifre sommate fanno il budget,
+          al centesimo. Il riferimento è il budget e non le entrate, perché i soldi che entrano non sono tutti da spendere.
+        </p>
+        <p>
+          «Spendendo circa… al giorno» guarda le spese di tutti i giorni, senza le spese fisse e gli acquisti grossi una tantum. Finché lo stipendio non è segnato, «Entrate
+          previste» è quello che entra di solito. Nessuna di queste cifre è il saldo del conto: l’app non prova a indovinare quanti soldi hai in banca, perché basterebbe un
+          movimento dimenticato per sballare tutto.
+        </p>
+
+        <SectionTitle>Gruppi di spese condivise</SectionTitle>
+        <p>
+          Ogni gruppo ha un codice di 24 caratteri: chi lo riceve può entrare, vedere e aggiungere le spese. Le spese viaggiano cifrate e si aggiornano ogni pochi secondi su
+          tutti i telefoni con il gruppo aperto. In cima al gruppo vedi quanto devi o ti devono e il saldo di ognuno; Gruzzolo calcola anche il numero minimo di passaggi di
+          soldi per pareggiare.
+        </p>
+        <p>
+          Se lo lasci attivo, la tua parte di ogni spesa diventa un tuo movimento e conta nel tuo mese. Quello che anticipi per gli altri non è una spesa: te lo devono, e lo
+          vedi nel gruppo.
+        </p>
+        <p>
+          Un gruppo che hai già su Splid o Splitwise lo porti qui creando un gruppo nuovo: «Importa da un file» legge il riepilogo PDF di Splid o il CSV di Splitwise, ti mostra
+          i saldi da confrontare e poi crea persone, spese e rimborsi.
+        </p>
+
+        <SectionTitle>Da tenere d’occhio</SectionTitle>
+        <p>
+          Sono controlli fissi sui tuoi numeri: ritmo di spesa, categorie fuori media, budget, fondo emergenza, abbonamenti, obiettivi in ritardo. Puoi metterli nella pagina
+          del mese da{' '}
+          <Link to="/impostazioni/home" className={link}>
+            Profilo → Cosa vedere nella pagina del mese
+          </Link>
+          , insieme a «La tua prossima mossa».
+        </p>
+
+        <SectionTitle>L’intelligenza artificiale</SectionTitle>
+        <p>
+          È facoltativa e gratuita: la colleghi in{' '}
+          <Link to="/impostazioni/ai" className={link}>
+            Profilo → Collegamento AI
+          </Link>{' '}
+          con una chiave tua. Legge le foto e i PDF degli scontrini, capisce le frasi più complicate in «Aggiungi», commenta la chiusura del mese e una singola spesa, e
+          propone un budget. I calcoli li fa sempre l’app: l’AI li spiega, e se scrive una cifra che non risulta dai tuoi dati te lo dice.
+        </p>
+
         <SectionTitle>Avviso importante</SectionTitle>
         <p>
-          Gruzzolo è uno strumento di educazione e organizzazione finanziaria personale. Non è un consulente finanziario abilitato. Le risposte dell’AI possono contenere errori: verifica sempre le informazioni importanti e
-          prendi le decisioni con la tua testa, eventualmente con un professionista.
+          Gruzzolo è uno strumento di educazione e organizzazione finanziaria personale. Non è un consulente finanziario abilitato. I commenti dell’AI possono contenere errori:
+          verifica sempre le informazioni importanti e prendi le decisioni con la tua testa, eventualmente con un professionista.
         </p>
       </div>
     </Screen>

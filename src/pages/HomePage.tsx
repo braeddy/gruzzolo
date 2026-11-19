@@ -4,10 +4,8 @@ import { Screen, iconButtonClass } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import {
   CategoriesWidget,
-  DebtsWidget,
   GroupsWidget,
   InsightsWidget,
-  ManageWidget,
   MethodWidget,
   MonthClosedWidget,
   MonthHero,
@@ -29,13 +27,11 @@ export const widgetLabels: Record<WidgetId, string> = {
   movimenti: 'Movimenti del mese',
   categorie: 'Dove vanno i soldi',
   gruppi: 'Amici',
-  gestisci: 'Budget, fisse, salvadanai, debiti',
   scadenze: 'In arrivo',
   segnali: 'Da tenere d’occhio',
   andamento: 'Ultimi 6 mesi',
   mossa: 'La tua prossima mossa',
   salvadanai: 'Salvadanai',
-  debiti: 'Debiti e rate',
   metodo: 'Metodo di risparmio',
 }
 
@@ -44,13 +40,11 @@ const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
   movimenti: (d, m) => <RecentWidget data={d} month={m} />,
   categorie: (d, m) => <CategoriesWidget data={d} month={m} />,
   gruppi: () => <GroupsWidget />,
-  gestisci: () => <ManageWidget />,
   scadenze: (d) => <UpcomingWidget data={d} />,
   segnali: (d) => <InsightsWidget data={d} />,
   andamento: (d) => <TrendWidget data={d} />,
   mossa: (d) => <NextMoveWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
-  debiti: (d) => <DebtsWidget data={d} />,
   metodo: (d) => <MethodWidget data={d} />,
 }
 

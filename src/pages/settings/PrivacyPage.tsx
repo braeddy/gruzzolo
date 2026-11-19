@@ -22,7 +22,7 @@ export function PrivacyPage() {
     <Screen title="Dove finiscono i tuoi dati" back="/impostazioni">
       <div className="space-y-4">
         <Block icon={HardDrive} title="Sul tuo telefono (o PC)">
-          <p>Qui c’è tutto: conti, movimenti, obiettivi e la chiave dell’AI.</p>
+          <p>Qui c’è tutto: conti, movimenti, budget, salvadanai, i tuoi gruppi e la chiave dell’AI.</p>
           <p className="text-muted">
             Chi usa il telefono sbloccato può aprire l’app.{' '}
             <Link to="/impostazioni/sicurezza" className="font-semibold text-brand-ink">
@@ -38,20 +38,27 @@ export function PrivacyPage() {
         </Block>
 
         <Block icon={Users} title="Gruppi">
-          <p>Le spese di un gruppo sono cifrate con il codice del gruppo: le vedono solo le persone che ne fanno parte.</p>
-          <p className="text-muted">Gli altri membri vedono solo le spese del gruppo, mai i tuoi movimenti o i tuoi conti.</p>
+          <p>Spese, rimborsi e allegati (foto degli scontrini, bollette) di un gruppo sono cifrati con il codice del gruppo: li vedono solo le persone che ne fanno parte.</p>
+          <p>
+            Vedono anche il tuo nome nel gruppo e, se li hai scritti nel{' '}
+            <Link to="/impostazioni/profilo" className="font-semibold text-brand-ink">
+              profilo
+            </Link>
+            , la tua foto e i dati per ricevere i soldi (PayPal, IBAN).
+          </p>
+          <p className="text-muted">Mai i tuoi movimenti, i tuoi conti o il tuo budget. Un file importato da Splid o Splitwise si legge sul telefono e non viene mandato da nessuna parte.</p>
         </Block>
 
         <Block icon={Bot} title="Intelligenza artificiale (solo quando la usi)">
           <p>
             Per leggere uno scontrino riceve la foto o il PDF. Per commentare il mese, un movimento o proporre il budget riceve un riassunto: entrate e spese del mese, spese per categoria, obiettivi,
-            debiti, quanto ti devono gli amici in tutto e la tua età.
+            quanto ti devono gli amici in tutto e la tua età.
           </p>
           <p>
             <strong>Non riceve</strong> il tuo nome, il tuo lavoro, i codici di sincronizzazione e dei gruppi.
           </p>
           <p className="text-muted">
-            Con <strong>Google Gemini gratuito</strong>, Google può usare le conversazioni per migliorare i suoi servizi e possono leggerle anche delle
+            Con <strong>Google Gemini gratuito</strong>, Google può usare quello che riceve per migliorare i suoi servizi e possono leggerlo anche delle
             persone. <strong>Groq</strong> dichiara di non farlo.
           </p>
         </Block>
@@ -73,7 +80,8 @@ export function PrivacyPage() {
         <Block icon={BarChart3} title="Quante persone usano l’app">
           <p>
             Ogni volta che apri l’app, <strong>Cloudflare Web Analytics</strong> conta un’apertura: la pagina aperta, il Paese, il tipo di dispositivo e il browser. Non usa
-            cookie, non salva niente sul telefono e non riceve nomi, cifre o codici: serve solo a sapere quante persone usano Gruzzolo.
+            cookie, non salva niente sul telefono e non riceve nomi, cifre o codici: quando l’indirizzo ne contiene (inviti, sincronizzazione, scorciatoia di Siri) non conta
+            proprio niente. Serve solo a sapere quante persone usano Gruzzolo.
           </p>
         </Block>
 

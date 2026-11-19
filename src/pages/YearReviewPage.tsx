@@ -141,7 +141,7 @@ export function YearReviewPage() {
         )}
 
         {others.length > 0 && (
-          <Widget title="Salvadanai e debiti" flush>
+          <Widget title="Salvadanai e amici" flush>
             <ul className="divide-y divide-line">
               {others.map((o) => (
                 <li key={o.left} className="flex items-start gap-3 px-4 py-3">

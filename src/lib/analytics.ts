@@ -9,11 +9,12 @@
 export const webAnalyticsToken = 'e8bad3699fc64f429448be0660b0c8cf'
 
 /**
- * Si conta solo l'apertura dell'app (spa: false), non ogni pagina. E mai quando l'indirizzo ha qualcosa dopo il «#»:
- * lì possono esserci i codici segreti degli inviti e della sincronizzazione, che non devono uscire dal telefono.
+ * Si conta solo l'apertura dell'app (spa: false), non ogni pagina. E mai quando l'indirizzo ha qualcosa dopo il «#»
+ * (i codici segreti degli inviti e della sincronizzazione) o dopo il «?» (la scorciatoia di Siri apre
+ * /movimenti/nuovo?importo=12,50&nota=pizza): niente di tutto questo deve uscire dal telefono.
  */
 export function startAnalytics(token = webAnalyticsToken) {
-  if (!token || !import.meta.env.PROD || location.hash) return
+  if (!token || !import.meta.env.PROD || location.hash || location.search) return
   const s = document.createElement('script')
   s.type = 'module'
   s.defer = true

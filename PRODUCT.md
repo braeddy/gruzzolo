@@ -26,7 +26,7 @@ Telefono in mano, spesso in piedi o appena dopo un pagamento; di sera per il rie
 
 ## Capabilities and Constraints
 
-Le regole di prodotto stanno in `CLAUDE.md` (Mese, Movimenti, Gruppi; budget, spese fisse, salvadanai, debiti; resoconti e PDF; scontrini; promemoria). Solo italiano. Solo piani gratuiti.
+Le regole di prodotto stanno in `CLAUDE.md` (Mese, Movimenti, Gruppi; budget, spese fisse, salvadanai; resoconti e PDF; scontrini; promemoria). Solo italiano. Solo piani gratuiti.
 
 ## Brand Commitments
 

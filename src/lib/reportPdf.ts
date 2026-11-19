@@ -51,7 +51,7 @@ export function monthPdf(d: Data, rep: MonthReport, plan: MonthPlan | undefined,
   }
   const extra = otherLines(rep, friends)
   if (extra.length) {
-    b.push({ type: 'heading', text: 'Salvadanai, debiti e amici' })
+    b.push({ type: 'heading', text: 'Salvadanai e amici' })
     b.push({ type: 'list', items: extra })
   }
   if (comment) {
@@ -89,7 +89,7 @@ export function yearPdf(rep: YearReport, comment: string | null) {
   }
   const extra = otherLines({ ...rep, newFixed: [] }, [])
   if (extra.length) {
-    b.push({ type: 'heading', text: 'Salvadanai, debiti e amici' })
+    b.push({ type: 'heading', text: 'Salvadanai e amici' })
     b.push({ type: 'list', items: extra })
   }
   if (comment) {

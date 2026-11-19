@@ -1,4 +1,4 @@
-import { defaultSettings, type Account, type Category, type Debt, type Recurring, type Settings, type Transaction } from '../db'
+import { defaultSettings, type Account, type Category, type Recurring, type Settings, type Transaction } from '../db'
 import type { Data } from '../finance'
 import { defaultCategories } from '../labels'
 import { monthOf, shiftMonth, today } from '../dates'
@@ -53,18 +53,6 @@ export function recurring(p: Partial<Recurring> & Pick<Recurring, 'amount'>): Re
   }
 }
 
-export function debt(p: Partial<Debt> & Pick<Debt, 'initialBalance'>): Debt {
-  return {
-    id: p.id ?? 'debito',
-    name: p.name ?? 'Prestito',
-    kind: p.kind ?? 'prestito',
-    rate: p.rate ?? 0,
-    monthly: p.monthly ?? 0,
-    createdAt: '2024-01-01T00:00:00.000Z',
-    ...p,
-  }
-}
-
 export function data(p: Partial<Data> = {}): Data {
   const settings: Settings = { ...defaultSettings, ...p.settings, profile: { ...defaultSettings.profile, ...p.settings?.profile } }
   return {
@@ -73,7 +61,6 @@ export function data(p: Partial<Data> = {}): Data {
     categories,
     budgets: [],
     recurring: [],
-    debts: [],
     groups: [],
     ...p,
     settings,

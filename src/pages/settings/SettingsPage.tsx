@@ -15,7 +15,7 @@ import { useData } from '../../lib/useData'
 import { appearanceSummary } from './AppearancePage'
 
 // Il tuo profilo: in cima tu (nome, foto, entrate, come ricevere i soldi), poi le impostazioni divise per tipo.
-// Quello che si regola una volta e poi non si tocca più. Budget, fisse, salvadanai e debiti stanno nella pagina del mese.
+// Quello che si regola una volta e poi non si tocca più. Budget, fisse e salvadanai stanno nel riquadro della pagina del mese.
 // «Account e dispositivi» è dove arriverà il login, al posto dei codici di sincronizzazione.
 export function SettingsPage() {
   const data = useData()

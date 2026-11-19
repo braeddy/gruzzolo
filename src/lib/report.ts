@@ -1,8 +1,8 @@
 import type { CategoryGroup, GroupCategory, MonthGoal, Transaction } from './db'
 import { groupCategories, type GroupState } from './groups'
-import { addDays, daysBetween, daysInMonth, endOfMonth, fullDate, monthOf, shiftMonth, today } from './dates'
+import { daysBetween, daysInMonth, endOfMonth, fullDate, monthOf, shiftMonth, today } from './dates'
 import { eur } from './money'
-import { balances, chosenBudget, debtStatus, monthSaved, monthSpending, monthTotals, monthlyEquivalent, split503020, typical, type Data } from './finance'
+import { balances, chosenBudget, monthSaved, monthSpending, monthTotals, monthlyEquivalent, split503020, typical, type Data } from './finance'
 
 // I resoconti del mese e dell'anno: tutti i numeri si calcolano qui, così la pagina, il PDF e l'AI dicono le stesse cose.
 // Niente saldi dei conti: si ragiona su quello che è entrato e uscito (come nel resto dell'app).
@@ -36,18 +36,6 @@ export interface PotLine {
   target: number
 }
 
-export interface DebtLine {
-  name: string
-  /** rate pagate nel periodo */
-  paid: number
-  /** di cui interessi */
-  interest: number
-  /** quanto mancava a fine periodo */
-  balance: number
-  /** quanto mancava a inizio periodo */
-  before: number
-}
-
 export interface GoalCheck {
   goal: MonthGoal
   text: string
@@ -73,7 +61,7 @@ function catInfo(d: Data, id: string) {
   return c ? { name: c.name, emoji: c.emoji, group: c.group } : { name: 'Senza categoria', emoji: '📦', group: 'altro' as const }
 }
 
-/** i dati come erano alla fine di quel giorno: per i salvadanai e i debiti dei periodi passati */
+/** i dati come erano alla fine di quel giorno: per i salvadanai dei periodi passati */
 const until = (d: Data, day: string): Data => ({ ...d, transactions: d.transactions.filter((t) => t.date <= day) })
 
 function potLines(d: Data, day: string): PotLine[] {
@@ -81,20 +69,6 @@ function potLines(d: Data, day: string): PotLine[] {
   return d.accounts
     .filter((a) => !a.archived && (a.kind === 'salvadanaio' || a.kind === 'risparmio') && (a.target ?? 0) > 0)
     .map((a) => ({ name: a.name, emoji: a.emoji, balance: Math.max(0, bal.get(a.id) ?? 0), target: a.target ?? 0 }))
-}
-
-function debtLines(d: Data, from: string, to: string): DebtLine[] {
-  const before = until(d, addDays(from, -1))
-  const after = until(d, to)
-  return d.debts
-    .filter((x) => !x.archived)
-    .map((x) => {
-      const a = debtStatus(before, x)
-      const b = debtStatus(after, x)
-      const paid = d.transactions.filter((t) => t.debtId === x.id && t.kind === 'uscita' && t.date >= from && t.date <= to).reduce((s, t) => s + t.amount, 0)
-      return { name: x.name, paid, interest: Math.max(0, b.interestPaid - a.interestPaid), balance: b.balance, before: a.balance }
-    })
-    .filter((x) => x.paid > 0 || x.balance > 0)
 }
 
 function topSpends(d: Data, spends: Transaction[], n: number): BigSpend[] {
@@ -150,7 +124,6 @@ export interface MonthReport {
   /** messi da parte nei salvadanai (al netto di quello che si è tolto) */
   setAside: number
   pots: PotLine[]
-  debts: DebtLine[]
   /** la tua parte delle spese con gli amici */
   withFriends: number
   /** spese fisse nuove, aggiunte in questo mese */
@@ -209,7 +182,6 @@ export function monthReport(d: Data, month: string): MonthReport {
     top: topSpends(d, spends, 5),
     setAside: monthSaved(d, month).saved,
     pots: potLines(d, current ? today() : endOfMonth(month)),
-    debts: debtLines(d, `${month}-01`, current ? today() : endOfMonth(month)),
     withFriends: spends.filter((x) => x.id.startsWith('g-')).reduce((s, x) => s + x.amount, 0),
     newFixed: d.recurring
       .filter((r) => r.kind === 'uscita' && r.active && monthOf(r.createdAt.slice(0, 10)) === month)
@@ -269,7 +241,6 @@ export interface YearReport {
   yearlyFixed: { name: string; yearly: number }[]
   setAside: number
   pots: PotLine[]
-  debts: DebtLine[]
   withFriends: number
   /** obiettivi mensili: quanti raggiunti su quanti */
   goals: { done: number; total: number }
@@ -340,7 +311,6 @@ export function yearReport(d: Data, year: string): YearReport {
       .sort((a, b) => b.yearly - a.yearly),
     setAside: months.reduce((s, m) => s + monthSaved(d, m.month).saved, 0),
     pots: potLines(d, end),
-    debts: debtLines(d, `${year}-01-01`, end),
     withFriends: spends.filter((x) => x.id.startsWith('g-')).reduce((s, x) => s + x.amount, 0),
     goals: { done, total },
     empty: withData.length === 0,
@@ -402,17 +372,11 @@ export function paceNote(rep: Pick<MonthReport, 'daily' | 'days' | 'dailyBudget'
   return `Spese di tutti i giorni: ${r0(spent)} su ${r0(rep.dailyBudget)} di budget (tolte le spese fisse). La linea tratteggiata è dove dovresti essere: ${spent > where ? 'sei andato più veloce del budget' : 'sei rimasto sotto'}.`
 }
 
-/** salvadanai, debiti, amici e spese fisse nuove: compaiono solo se ci sono */
-export function otherLines(rep: Pick<MonthReport, 'setAside' | 'pots' | 'debts' | 'withFriends' | 'newFixed'>, friends: string[]) {
+/** salvadanai, amici e spese fisse nuove: compaiono solo se ci sono */
+export function otherLines(rep: Pick<MonthReport, 'setAside' | 'pots' | 'withFriends' | 'newFixed'>, friends: string[]) {
   const out: { left: string; right: string; sub?: string }[] = []
   if (rep.setAside !== 0) out.push({ left: rep.setAside > 0 ? 'Messi da parte' : 'Presi dai risparmi', right: r0(Math.abs(rep.setAside)) })
   for (const p of rep.pots) out.push({ left: p.name, right: `${r0(p.balance)} su ${r0(p.target)}`, sub: p.balance >= p.target ? 'obiettivo raggiunto' : `mancano ${r0(p.target - p.balance)}` })
-  for (const x of rep.debts)
-    out.push({
-      left: x.name,
-      right: `restano ${r0(x.balance)}`,
-      sub: x.paid > 0 ? `pagati ${r0(x.paid)}, di cui ${r0(x.interest)} di interessi: il debito è sceso di ${r0(Math.max(0, x.before - x.balance))}` : 'nessuna rata segnata',
-    })
   if (rep.withFriends > 0) out.push({ left: 'Spese con gli amici (la tua parte)', right: r0(rep.withFriends), sub: friends.length ? friends.join('; ') : undefined })
   for (const f of rep.newFixed) out.push({ left: `Nuova spesa fissa: ${f.name}`, right: `${r0(f.monthly)} al mese` })
   return out

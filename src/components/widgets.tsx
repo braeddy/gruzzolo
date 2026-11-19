@@ -11,7 +11,6 @@ import { SplitRows } from './MethodCharts'
 import {
   budgetMode,
   budgetStatus,
-  debtTotals,
   goalStatus,
   history,
   monthBudget,
@@ -25,7 +24,6 @@ import {
   typical,
   type Data,
 } from '../lib/finance'
-import { debtKinds } from '../lib/labels'
 import { insights, type Insight, type Tone as InsightTone } from '../lib/insights'
 import { moneyPlan } from '../lib/advisor'
 import { useGroupList } from '../lib/groups'
@@ -137,9 +135,8 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
               <HeroRow
                 mark
                 label="Spese fisse da pagare"
-                hint={f.debtsToCome > 0 && f.debtsToCome < f.fixedToCome ? `di cui ${r(f.debtsToCome)} di rate` : f.debtsToCome > 0 ? 'rate dei debiti' : undefined}
                 value={exact(f.fixedToCome)}
-                to={f.debtsToCome === f.fixedToCome ? '/debiti' : '/impostazioni/ricorrenti'}
+                to="/impostazioni/ricorrenti"
               />
             )}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -165,9 +162,8 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
           {!limit && f.fixedToCome > 0 && (
             <HeroRow
               label="Spese fisse da pagare"
-              hint={f.debtsToCome > 0 && f.debtsToCome < f.fixedToCome ? `di cui ${r(f.debtsToCome)} di rate` : f.debtsToCome > 0 ? 'rate dei debiti' : undefined}
               value={exact(f.fixedToCome)}
-              to={f.debtsToCome === f.fixedToCome ? '/debiti' : '/impostazioni/ricorrenti'}
+              to="/impostazioni/ricorrenti"
             />
           )}
           {f.income > 0 ? (
@@ -202,6 +198,24 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
           <ChevronRight className="size-4" aria-hidden="true" />
         </Link>
       )}
+
+      {/* le tre cose che si regolano per il mese, dentro il riquadro (sul computer stanno nella barra laterale) */}
+      <nav aria-label="Gestisci il mese" className="mt-5 grid grid-cols-3 gap-2 lg:hidden">
+        {[
+          { to: '/impostazioni/budget', label: 'Budget', icon: icons.budget },
+          { to: '/impostazioni/ricorrenti', label: 'Fisse', icon: icons.fisse },
+          { to: '/obiettivi', label: 'Salvadanai', icon: icons.salvadanai },
+        ].map(({ to, label, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex min-h-15 flex-col items-center justify-center gap-1 rounded-2xl bg-white/[.1] px-1 py-2 text-center text-[0.875rem] leading-tight font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14)] transition-transform duration-300 ease-spring active:scale-95 hover:bg-white/[.14]"
+          >
+            <Icon className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span className="max-w-full break-words">{label}</span>
+          </Link>
+        ))}
+      </nav>
     </section>
   )
 }
@@ -247,28 +261,6 @@ export function TrendWidget({ data }: { data: Data }) {
     <Widget title="Ultimi 6 mesi">
       <MonthBars months={months} />
     </Widget>
-  )
-}
-
-// ---------- gestire il mese ----------
-
-/** le quattro cose che si regolano per il mese: budget, spese fisse, salvadanai, debiti */
-export function ManageWidget() {
-  const items = [
-    { to: '/impostazioni/budget', label: 'Budget', icon: icons.budget },
-    { to: '/impostazioni/ricorrenti', label: 'Fisse', icon: icons.fisse },
-    { to: '/obiettivi', label: 'Salvadanai', icon: icons.salvadanai },
-    { to: '/debiti', label: 'Debiti', icon: icons.debiti },
-  ]
-  return (
-    <nav aria-label="Gestisci il mese" className="mb-6 grid break-inside-avoid grid-cols-4 gap-2 lg:hidden">
-      {items.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl bg-card px-1 py-2 text-center text-sm font-medium hover:bg-fill/60 active:bg-fill">
-          <Icon className="size-[22px]" strokeWidth={1.9} aria-hidden="true" />
-          {label}
-        </Link>
-      ))}
-    </nav>
   )
 }
 
@@ -558,35 +550,5 @@ function MonthClosedRow({ month, saved }: { month: string; saved: number }) {
       </span>
       <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
     </Link>
-  )
-}
-
-/** i debiti aperti, con il più caro in evidenza */
-export function DebtsWidget({ data }: { data: Data }) {
-  const t = debtTotals(data)
-  if (!t.count) return null
-  return (
-    <Widget title="Debiti e rate" action={<TextLink to="/debiti">Vedi tutti</TextLink>}>
-      <p className="text-2xl font-bold tabular-nums">{r(t.balance)}</p>
-      <p className="text-base text-muted">
-        da restituire · {r(t.monthly)} al mese
-        {t.interest > 0 ? ` (${r(t.interest)} di interessi)` : ''}
-      </p>
-      <div className="mt-3">
-        {t.open.slice(0, 3).map(({ debt, status }) => (
-          <Link key={debt.id} to={`/debiti/${debt.id}`} className="flex items-center gap-3 py-2.5">
-            <IconTile icon={debtKinds[debt.kind].emoji} tone="plain" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-semibold">{debt.name}</span>
-              <span className="block text-sm text-muted">
-                {debt.rate > 0 ? `${debt.rate.toLocaleString('it-IT')}%` : 'senza interessi'}
-                {status.monthsLeft ? ` · ancora ${status.monthsLeft} ${status.monthsLeft === 1 ? 'mese' : 'mesi'}` : ''}
-              </span>
-            </span>
-            <span className="text-base font-semibold tabular-nums">{r(status.balance)}</span>
-          </Link>
-        ))}
-      </div>
-    </Widget>
   )
 }

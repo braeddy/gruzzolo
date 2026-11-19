@@ -3,7 +3,6 @@ import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth, today } from '.
 import {
   balances,
   budgetStatus,
-  debtTotals,
   emergency,
   goalStatus,
   incomeRatios,
@@ -230,36 +229,6 @@ export function insights(d: Data): Insight[] {
         title: `È arrivato lo stipendio: metti via ${r(target)}`,
         text: `Spostarli adesso in «${pot.name}» è l'unico modo che funziona davvero: quello che resta a fine mese non resta mai.`,
         to: `/movimenti/nuovo?tipo=trasferimento&verso=${pot.id}&importo=${(target / 100).toFixed(2).replace('.', ',')}`,
-      })
-  }
-
-  // debiti: prima quelli cari, poi il peso delle rate
-  const dt = debtTotals(d)
-  if (dt.worst && dt.worst.debt.rate >= 8)
-    out.push({
-      id: 'debito-caro',
-      tone: 'bad',
-      title: `Debito caro: ${dt.worst.debt.name} al ${dt.worst.debt.rate.toLocaleString('it-IT')}%`,
-      text: `Ti costa ${r(dt.worst.status.monthlyInterest)} al mese di soli interessi: chiudere prima questo è il risparmio più sicuro che hai.`,
-      to: `/debiti/${dt.worst.debt.id}`,
-    })
-  if (dt.open.some((x) => x.status.stuck))
-    out.push({
-      id: 'debito-fermo',
-      tone: 'bad',
-      title: 'Una rata non copre nemmeno gli interessi',
-      text: 'Pagando così il debito non scende mai e continua a crescere. Alza la rata o parla con chi te l’ha prestato.',
-      to: '/debiti',
-    })
-  if (typ.income > 0 && dt.monthly > 0) {
-    const share = dt.monthly / typ.income
-    if (share > 0.3)
-      out.push({
-        id: 'rate-pesanti',
-        tone: 'warn',
-        title: `Le rate sono il ${Math.round(share * 100)}% delle entrate`,
-        text: `${r(dt.monthly)} al mese di rate su ${r(typ.income)}. Sopra il 30% anche le banche smettono di prestare: prima di aggiungere rate, chiudine una.`,
-        to: '/debiti',
       })
   }
 

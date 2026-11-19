@@ -177,7 +177,7 @@ export function AiPage() {
           <div className="rounded-2xl bg-card p-4 text-base">
             <p className="font-bold">Cosa riceve l’AI quando la usi</p>
             <p className="mt-1">
-              Per gli scontrini, la foto o il PDF. Per i commenti e il budget, un riassunto: entrate e spese del mese, categorie, obiettivi, debiti, quanto ti devono gli amici in tutto e la tua età.
+              Per gli scontrini, la foto o il PDF. Per i commenti e il budget, un riassunto: entrate e spese del mese, categorie, obiettivi, quanto ti devono gli amici in tutto e la tua età.
             </p>
             <p className="mt-1">
               <strong>Non riceve</strong> il tuo nome, il tuo lavoro e i codici segreti.{' '}
