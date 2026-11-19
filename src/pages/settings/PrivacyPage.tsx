@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Bell, Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
+import { BarChart3, Bell, Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Screen } from '../../components/Screen'
@@ -70,8 +70,15 @@ export function PrivacyPage() {
           </Link>
         </Block>
 
+        <Block icon={BarChart3} title="Quante persone usano l’app">
+          <p>
+            Ogni volta che apri l’app, <strong>Cloudflare Web Analytics</strong> conta un’apertura: la pagina aperta, il Paese, il tipo di dispositivo e il browser. Non usa
+            cookie, non salva niente sul telefono e non riceve nomi, cifre o codici: serve solo a sapere quante persone usano Gruzzolo.
+          </p>
+        </Block>
+
         <Block icon={ShieldCheck} title="Cosa non facciamo">
-          <p>Niente account, niente email, niente pubblicità, niente statistiche su come usi l’app, niente cookie di tracciamento.</p>
+          <p>Niente account, niente email, niente pubblicità, niente cookie di tracciamento. Nessuno vede cosa scrivi nell’app.</p>
         </Block>
 
         <p className="flex items-start gap-2 px-1 text-sm text-muted">

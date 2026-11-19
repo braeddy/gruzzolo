@@ -9,6 +9,7 @@ import { startGroupSync } from './lib/groups'
 import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
 import { applyGlass } from './lib/glass'
+import { startAnalytics } from './lib/analytics'
 
 // testo, tema e vetro scelti nel Profilo → Aspetto (prima di disegnare, così non "saltano")
 applyTextSize()
@@ -37,6 +38,9 @@ function watchUpdates() {
   })
 }
 watchUpdates()
+
+// quante persone usano l'app: solo un conteggio anonimo delle aperture (analytics.ts)
+startAnalytics()
 
 async function start() {
   await ensureCategories()

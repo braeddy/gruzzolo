@@ -39,6 +39,10 @@ Tutto con il piano gratuito di Cloudflare:
 
 Sull'iPhone si apre l'indirizzo con Safari e si sceglie «Aggiungi alla schermata Home».
 
+### Statistiche (facoltative)
+
+Per sapere quante persone usano l'app: in Cloudflare → Web Analytics → «Add a site» con l'indirizzo dell'app, e il token del codice che ti mostra va in `src/lib/analytics.ts` (`webAnalyticsToken`). I numeri si guardano lì, in Web Analytics.
+
 ## Chi la usava già
 
 I dati stanno sui telefoni e sono legati all'indirizzo dell'app: a un indirizzo nuovo l'app parte vuota. Per portarli basta il backup: Impostazioni → Backup nell'app vecchia, poi «Ripristina un backup» in quella nuova. Si può spostare anche il database del server (sincronizzazione e gruppi, cifrati: il server non li può leggere), ma va fatto insieme a chi ha l'account vecchio.
