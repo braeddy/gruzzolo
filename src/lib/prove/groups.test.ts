@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { beforeJoin, keepAdded, briefOf, computeSplit, customCategories, expenseCategory, formatIban, groupState, guessGroupCategory, importBatches, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
+import { beforeJoin, fixedCategoryNamed, fixedView, groupFixedCategories, groupLabels, keepAdded, relabelExpenses, briefOf, computeSplit, customCategories, expenseCategory, formatIban, groupState, guessGroupCategory, importBatches, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
 import type { GroupExpense, GroupMember, GroupPayment, GroupRecord } from '../db'
 
 // Le spese divise: se qui si sbaglia un centesimo, i conti tra amici non tornano più.
@@ -265,5 +265,89 @@ describe('categorie scritte da voi', () => {
       { name: 'palestra', emoji: '💪' },
       { name: 'Cane', emoji: '🐶' },
     ])
+  })
+})
+
+describe('categorie del gruppo nelle impostazioni', () => {
+  const cane = { name: 'Cane', emoji: '🐶' }
+  const e1 = expense('croccantini', 3000, 'io', { io: 1500, sara: 1500 }, { custom: cane, added: '2026-11-02', at: 10 })
+  const e2 = expense('veterinario', 5000, 'sara', { io: 2500, sara: 2500 }, { custom: { name: 'cane', emoji: '🐕' }, at: 20 })
+  const e3 = expense('pizza da gino', 2000, 'io', { io: 1000, sara: 1000 }, { category: 'ristoranti', at: 30 })
+
+  it('elenca quelle salvate e quelle usate, con quante spese', () => {
+    expect(groupLabels({ categories: [{ name: 'Palestra', emoji: '🏋️' }] }, [e1, e2, e3])).toEqual([
+      { name: 'Palestra', emoji: '🏋️', count: 0 },
+      { name: 'cane', emoji: '🐕', count: 2 },
+    ])
+    // una scheda del gruppo scritta male non rompe niente
+    expect(groupLabels({ categories: 'boh' as never }, [e3])).toEqual([])
+  })
+
+  it('cambiare nome cambia tutte le sue spese, e basta', () => {
+    const moved = relabelExpenses([e1, e2, e3], [], 'CANE', { name: 'Animali', emoji: '🐾' })
+    expect(moved.map((m) => [m.id, m.category, m.custom])).toEqual([
+      ['croccantini', 'altro', { name: 'Animali', emoji: '🐾' }],
+      ['veterinario', 'altro', { name: 'Animali', emoji: '🐾' }],
+    ])
+    // un nome uguale a una categoria fissa diventa quella
+    expect(relabelExpenses([e1], [], 'Cane', { name: 'viaggi', emoji: '🔸' })[0]).toMatchObject({ category: 'viaggi' })
+    expect('custom' in relabelExpenses([e1], [], 'Cane', { name: 'viaggi', emoji: '🔸' })[0]).toBe(false)
+  })
+
+  it('togliendola le spese tornano a una categoria fissa, indovinata dal titolo', () => {
+    const vet = expense('cena dal vet', 100, 'io', { io: 100 }, { custom: cane, at: 1 })
+    expect(relabelExpenses([vet, e1], [], 'Cane', null).map((m) => m.category)).toEqual(['ristoranti', 'altro'])
+  })
+
+  it('riscrivendo una spesa di prima della 3.10.1 non cambia se va nel mese', () => {
+    const joined = { since: '2026-11-20', joinedAt: '2026-11-20T09:00:00' }
+    const after = new Date('2026-11-21T10:00:00').getTime()
+    const before = new Date('2026-11-05T10:00:00').getTime()
+    const scritta = expense('scritta dopo', 100, 'io', { io: 100 }, { date: '2026-11-03', custom: cane, at: after })
+    const vecchia = expense('c’era già', 100, 'io', { io: 100 }, { date: '2026-11-03', custom: cane, at: before })
+    const importate = [1, 2].map((i) => expense(`importata ${i}`, 100, 'io', { io: 100 }, { date: '2026-11-01', custom: cane, at: after + 5 }))
+    const all = [scritta, vecchia, ...importate]
+    const prima = all.map((e) => beforeJoin(e, joined, importBatches(all)))
+    // dopo la riscrittura l'ultima modifica è adesso, ma `added` dice quando erano state scritte
+    const dopo = relabelExpenses(all, [], 'Cane', { name: 'Animali', emoji: '🐾' }).map((d) => ({ ...d, at: Date.now(), by: 'io' }) as GroupExpense)
+    expect(dopo.map((e) => beforeJoin(e, joined, importBatches(dopo)))).toEqual(prima)
+    expect(prima).toEqual([false, true, true, true])
+  })
+
+  it('riconosce le categorie fisse scritte a mano', () => {
+    expect(fixedCategoryNamed(' Svago e uscite ')).toBe('svago')
+    expect(fixedCategoryNamed('Palestra')).toBeUndefined()
+  })
+})
+
+describe('categorie fisse cambiate dal gruppo', () => {
+  const info = { fixed: { ristoranti: { name: 'Cene fuori', emoji: '🍝' }, viaggi: { hidden: true }, altro: { hidden: true } } }
+
+  it('le spese mostrano il nome e l’icona scelti, senza essere riscritte', () => {
+    const pizza = expense('pizza', 2000, 'io', { io: 2000 }, { category: 'ristoranti' })
+    expect(expenseCategory(pizza, info)).toEqual({ key: 'ristoranti', label: 'Cene fuori', emoji: '🍝' })
+    // senza le impostazioni del gruppo (versioni vecchie, AI) resta quella di sempre
+    expect(expenseCategory(pizza)).toEqual({ key: 'ristoranti', label: 'Ristoranti', emoji: '🍕' })
+  })
+
+  it('si nascondono dalle scelte, ma «Altro» resta sempre', () => {
+    expect(fixedView(info, 'viaggi').hidden).toBe(true)
+    expect(fixedView(info, 'altro').hidden).toBe(false)
+    const list = groupFixedCategories(info, [expense('treno', 100, 'io', { io: 100 }, { category: 'viaggi' })])
+    expect(list.find((c) => c.key === 'viaggi')).toMatchObject({ label: 'Viaggi', hidden: true, count: 1 })
+  })
+
+  it('il nome nuovo conta come la fissa, quello vecchio si può riusare', () => {
+    expect(fixedCategoryNamed('cene fuori', info)).toBe('ristoranti')
+    expect(fixedCategoryNamed('Ristoranti', info)).toBeUndefined()
+    expect(fixedCategoryNamed('Ristoranti')).toBe('ristoranti')
+    // una vostra categoria rinominata come una fissa cambiata diventa quella
+    const cane = expense('cena', 100, 'io', { io: 100 }, { custom: { name: 'Cane', emoji: '🐶' } })
+    expect(relabelExpenses([cane], [], 'Cane', { name: 'Cene fuori', emoji: '🔸' }, info)[0]).toMatchObject({ category: 'ristoranti' })
+  })
+
+  it('una scheda del gruppo scritta male non rompe niente', () => {
+    expect(fixedView({ fixed: 'boh' as never }, 'spesa')).toMatchObject({ label: 'Spesa', emoji: '🛒', hidden: false })
+    expect(fixedView({ fixed: { spesa: { name: 3, emoji: null } as never } }, 'spesa')).toMatchObject({ label: 'Spesa', emoji: '🛒' })
   })
 })

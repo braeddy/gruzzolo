@@ -468,7 +468,7 @@ export function groupReport(state: GroupState, me: string): GroupReport {
   const days = from && to ? daysBetween(from, to) + 1 : 0
   const byCat = new Map<string, { key: string; label: string; emoji: string; amount: number }>()
   for (const e of state.expenses) {
-    const c = expenseCategory(e)
+    const c = expenseCategory(e, state.info)
     byCat.set(c.key, { ...c, amount: (byCat.get(c.key)?.amount ?? 0) + e.amount })
   }
   const people = state.stats.map((m) => ({ id: m.id, name: m.id === me ? `${m.name} (tu)` : m.name, paid: m.paid, share: m.share, balance: m.balance }))

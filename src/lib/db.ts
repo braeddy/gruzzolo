@@ -252,6 +252,10 @@ export interface GroupInfo extends GroupRecordBase {
   name: string
   emoji: string
   createdAt: string
+  /** categorie scritte da voi, aggiunte o cambiate dalle impostazioni del gruppo (quelle usate nelle spese ci sono comunque) */
+  categories?: { name: string; emoji: string }[]
+  /** le categorie fisse con un altro nome o un'altra icona, o nascoste dalle scelte (le spese restano com'erano) */
+  fixed?: Partial<Record<GroupCategory, { name?: string; emoji?: string; hidden?: boolean }>>
   /** foto del gruppo, piccola (data URL JPEG, vedi photo.ts): se c'è prende il posto del simbolo */
   photo?: string
 }

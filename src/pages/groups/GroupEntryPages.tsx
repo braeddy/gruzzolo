@@ -15,7 +15,7 @@ import { DateChoice, MemberPicker } from '../../components/groupParts'
 import { Button, Disclosure, ErrorMessage, SaveButton, Segmented, TextField } from '../../components/ui'
 import { db, newId, type GroupCategory, type GroupFile, type GroupMember, type SplitMode } from '../../lib/db'
 import { dayLabel, today } from '../../lib/dates'
-import { computeSplit, customCategories, expenseCategory, groupCategories, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
+import { computeSplit, expenseCategory, fixedCategoryNamed, groupFixedCategories, groupLabels, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
 import { centsToInput, eur, parseAmount } from '../../lib/money'
 
 const bigAmount =
@@ -126,10 +126,12 @@ export function GroupExpensePage() {
   const chosen = people.map((m) => m.id).filter((m) => among.includes(m))
   const typed = Object.fromEntries(chosen.map((m) => [m, mode === 'cifre' ? (parseAmount(custom[m] ?? '') ?? 0) : parseNumber(custom[m] ?? '')]))
   const { shares, problem } = computeSplit(cents, mode, chosen, typed)
-  const shown = expenseCategory({ category, custom: ownCategory ?? undefined })
+  const shown = expenseCategory({ category, custom: ownCategory ?? undefined }, state.info)
+  // le fisse con i nomi scelti dal gruppo; quelle nascoste no, a meno che questa spesa la usi già
+  const fixedList = groupFixedCategories(state.info, []).filter((c) => !c.hidden || (!ownCategory && category === c.key))
   const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
   // quelle già usate nel gruppo, più quella di questa spesa se è nuova
-  const ownList = customCategories(state.expenses)
+  const ownList: { name: string; emoji: string }[] = groupLabels(state.info, state.expenses).map(({ name, emoji }) => ({ name, emoji }))
   if (ownCategory && !ownList.some((c) => sameName(c.name, ownCategory.name))) ownList.unshift(ownCategory)
 
   function pickCategory(c: GroupCategory, own: { name: string; emoji: string } | null) {
@@ -313,9 +315,9 @@ export function GroupExpensePage() {
         <div className="overflow-hidden rounded-2xl bg-card">
           <Disclosure summary={`${shown.emoji} ${shown.label} · ${dayLabel(date)}`}>
             <div className="flex flex-wrap gap-2">
-              {(Object.keys(groupCategories) as GroupCategory[]).map((c) => (
-                <CategoryChip key={c} on={!ownCategory && category === c} onClick={() => pickCategory(c, null)} emoji={groupCategories[c].emoji}>
-                  {groupCategories[c].label}
+              {fixedList.map((c) => (
+                <CategoryChip key={c.key} on={!ownCategory && category === c.key} onClick={() => pickCategory(c.key, null)} emoji={c.emoji}>
+                  {c.label}
                 </CategoryChip>
               ))}
               {ownList.map((c) => (
@@ -340,7 +342,7 @@ export function GroupExpensePage() {
                   // la stessa categoria entra anche tra le tue, così la tua parte nel mese finisce lì
                   const c = await db.categories.get(cid)
                   if (c) {
-                    const fixed = (Object.keys(groupCategories) as GroupCategory[]).find((k) => sameName(groupCategories[k].label, c.name) || sameName(groupCategories[k].personal, c.name))
+                    const fixed = fixedCategoryNamed(c.name, state.info)
                     if (fixed) pickCategory(fixed, null)
                     else pickCategory('altro', { name: c.name, emoji: c.emoji })
                   }

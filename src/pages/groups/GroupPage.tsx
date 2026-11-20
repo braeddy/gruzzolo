@@ -387,7 +387,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
         {/* la faccia di chi ha pagato, nel suo colore, e nell'angolo il tipo di spesa */}
         <span className="relative shrink-0" aria-hidden="true">
           <Avatar name={state.fullName(x.paidBy)} me={paidByMe} tone={state.tone(x.paidBy)} photo={state.photo(x.paidBy)} size="lg" />
-          <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{expenseCategory(x).emoji}</span>
+          <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{expenseCategory(x, state.info).emoji}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg leading-snug font-semibold">

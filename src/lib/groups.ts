@@ -20,7 +20,7 @@ import {
   type Transaction,
 } from './db'
 import { decryptJson, deriveKeys, encryptJson, newCode, normalizeCode, type Keys } from './crypto'
-import { today } from './dates'
+import { toDay, today } from './dates'
 import { accountKinds } from './labels'
 import { offerUndo } from './undo'
 
@@ -69,13 +69,25 @@ export interface GroupCategoryView {
 
 const customKey = (name: string) => `c:${name.trim().toLowerCase()}`
 
+type FixedInfo = Pick<GroupInfo, 'fixed'>
+
+/** una categoria fissa come la vede il gruppo: con il nome e l'icona scelti nelle impostazioni, se cambiati */
+export function fixedView(info: FixedInfo | undefined, key: GroupCategory) {
+  const base = groupCategories[key] ?? groupCategories.altro
+  const own = info?.fixed && typeof info.fixed === 'object' ? info.fixed[key] : undefined
+  const name = typeof own?.name === 'string' ? own.name.trim() : ''
+  const emoji = typeof own?.emoji === 'string' ? own.emoji : ''
+  return { label: name || base.label, emoji: emoji || base.emoji, hidden: key !== 'altro' && own?.hidden === true, changed: !!(name || emoji) }
+}
+
 /** la categoria di una spesa come si mostra: quella scritta da voi, se c'è, altrimenti una delle fisse */
-export function expenseCategory(e: Pick<GroupExpense, 'category' | 'custom'>): GroupCategoryView {
+export function expenseCategory(e: Pick<GroupExpense, 'category' | 'custom'>, info?: FixedInfo): GroupCategoryView {
   // arriva dai telefoni degli altri: se non è un nome vero si usa la categoria fissa
   const name = typeof e.custom?.name === 'string' ? e.custom.name.trim() : ''
   if (name) return { key: customKey(name), label: name, emoji: typeof e.custom?.emoji === 'string' && e.custom.emoji ? e.custom.emoji : '🔸' }
-  const c = groupCategories[e.category] ?? groupCategories.altro
-  return { key: e.category in groupCategories ? e.category : 'altro', label: c.label, emoji: c.emoji }
+  const key: GroupCategory = e.category in groupCategories ? e.category : 'altro'
+  const c = fixedView(info, key)
+  return { key, label: c.label, emoji: c.emoji }
 }
 
 /** le categorie scritte da voi già usate nel gruppo, dalla più recente: si riscelgono con un tocco */
@@ -87,6 +99,130 @@ export function customCategories(expenses: GroupExpense[]): { name: string; emoj
     if (key.startsWith('c:') && !seen.has(key)) seen.set(key, { name, emoji })
   }
   return [...seen.values()]
+}
+
+export interface GroupLabel {
+  name: string
+  emoji: string
+}
+
+/** una delle categorie fisse con questo nome («Viaggi», o il nome che le avete dato): scriverla a mano non crea un doppione */
+export function fixedCategoryNamed(name: string, info?: FixedInfo): GroupCategory | undefined {
+  const n = name.trim().toLowerCase()
+  const keys = Object.keys(groupCategories) as GroupCategory[]
+  return (
+    keys.find((k) => fixedView(info, k).label.toLowerCase() === n) ??
+    keys.find((k) => !fixedView(info, k).changed && (groupCategories[k].label.toLowerCase() === n || groupCategories[k].personal.toLowerCase() === n))
+  )
+}
+
+/** le otto categorie fisse come le vede il gruppo, con quante spese le usano: per cambiarle dalle impostazioni */
+export function groupFixedCategories(info: FixedInfo, expenses: GroupExpense[]) {
+  return (Object.keys(groupCategories) as GroupCategory[]).map((key) => ({
+    key,
+    ...fixedView(info, key),
+    count: expenses.filter((e) => expenseCategory(e).key === key).length,
+  }))
+}
+
+/**
+ * Le categorie scritte da voi in un gruppo, con quante spese le usano: prima quelle salvate dalle impostazioni
+ * (GroupInfo.categories), poi le altre già usate nelle spese.
+ */
+export function groupLabels(info: Pick<GroupInfo, 'categories'>, expenses: GroupExpense[]): (GroupLabel & { count: number })[] {
+  const out = new Map<string, GroupLabel & { count: number }>()
+  for (const c of Array.isArray(info.categories) ? info.categories : []) {
+    const v = expenseCategory({ category: 'altro', custom: c })
+    if (v.key.startsWith('c:') && !out.has(v.key)) out.set(v.key, { name: v.label, emoji: v.emoji, count: 0 })
+  }
+  for (const c of customCategories(expenses)) if (!out.has(customKey(c.name))) out.set(customKey(c.name), { ...c, count: 0 })
+  for (const e of expenses) {
+    const found = out.get(expenseCategory(e).key)
+    if (found) found.count++
+  }
+  return [...out.values()]
+}
+
+/**
+ * Le spese con la categoria `from`, riscritte con `to` (null = tolta: torna quella fissa che si indovina dal titolo).
+ * Riscriverle cambia l'ultima modifica (`at`): per quelle di prima della 3.10.1, che usano `at` per decidere se vanno
+ * nel mese (beforeJoin), si scrive il giorno in cui erano state scritte, così per nessuno cambia niente.
+ */
+export function relabelExpenses(expenses: GroupExpense[], payments: GroupPayment[], from: string, to: GroupLabel | null, info?: FixedInfo): Draft<GroupExpense>[] {
+  const key = customKey(from)
+  const batches = importBatches([...expenses, ...payments])
+  const fixed = to ? fixedCategoryNamed(to.name, info) : undefined
+  return expenses
+    .filter((e) => expenseCategory(e).key === key)
+    .map((e) => {
+      const { at, by: _by, custom: _custom, ...rest } = e
+      const added = e.added ?? (batches.has(at) ? e.date : toDay(new Date(at)))
+      if (!to) return { ...rest, added, category: guessGroupCategory(e.title) ?? 'altro' }
+      if (fixed) return { ...rest, added, category: fixed }
+      return { ...rest, added, category: 'altro', custom: { name: to.name.trim(), emoji: to.emoji || '🔸' } }
+    })
+}
+
+const draftOf = <T extends GroupRecord>(r: T) => {
+  const { at: _at, by: _by, ...rest } = r
+  return rest as unknown as Draft<T>
+}
+
+/**
+ * aggiunge (from = null) o cambia una categoria del gruppo, per tutti: se cambia il nome, cambia anche nelle spese.
+ * Con «Annulla» per qualche secondo, come le altre azioni rapide.
+ */
+export async function saveGroupLabel(id: string, state: GroupState, from: string | null, to: GroupLabel) {
+  const name = to.name.trim()
+  if (!name) throw new Error('Scrivi un nome per la categoria.')
+  const fixed = fixedCategoryNamed(name, state.info)
+  if (!from && fixed) throw new Error(`«${fixedView(state.info, fixed).label}» c’è già tra le categorie del gruppo.`)
+  const list = (Array.isArray(state.info.categories) ? state.info.categories : []).filter((c) => customKey(c.name) !== customKey(name) && (!from || customKey(c.name) !== customKey(from)))
+  const next = fixed ? list : [...list, { name, emoji: to.emoji || '🔸' }]
+  const { categories: _old, ...info } = draftOf(state.info)
+  const moved = from ? relabelExpenses(state.expenses, state.payments, from, { name, emoji: to.emoji }, state.info) : []
+  const undo = [draftOf(state.info), ...state.expenses.filter((e) => moved.some((m) => m.id === e.id)).map(draftOf)]
+  await saveRecords(id, [next.length ? { ...info, categories: next } : info, ...moved])
+  if (from) offerUndo(moved.length ? `Categoria cambiata in ${moved.length === 1 ? 'una spesa' : `${moved.length} spese`}` : 'Categoria cambiata', () => saveRecords(id, undo))
+}
+
+/**
+ * cambia nome e icona di una categoria fissa per tutto il gruppo, o la nasconde dalle scelte: le spese non si
+ * riscrivono (dicono solo quale fissa è), quindi chi ha una versione vecchia vede i nomi di sempre.
+ */
+export async function saveFixedCategory(id: string, state: GroupState, key: GroupCategory, to: { name?: string; emoji?: string; hidden?: boolean }) {
+  const base = groupCategories[key]
+  const now = fixedView(state.info, key)
+  const name = (to.name ?? now.label).trim()
+  if (!name) throw new Error('Scrivi un nome per la categoria.')
+  const other = fixedCategoryNamed(name, state.info)
+  if ((other && other !== key) || groupLabels(state.info, state.expenses).some((c) => customKey(c.name) === customKey(name)))
+    throw new Error(`C’è già una categoria «${name}» in questo gruppo.`)
+  if (key === 'altro' && to.hidden) throw new Error('«Altro» resta sempre: è dove finisce una spesa quando non c’è niente di meglio.')
+  const emoji = to.emoji ?? now.emoji
+  const hidden = to.hidden ?? now.hidden
+  const own = {
+    ...(name !== base.label ? { name } : {}),
+    ...(emoji && emoji !== base.emoji ? { emoji } : {}),
+    ...(hidden ? { hidden: true } : {}),
+  }
+  const { fixed: old, ...info } = draftOf(state.info)
+  const fixed = { ...(old && typeof old === 'object' ? old : {}) }
+  if (Object.keys(own).length) fixed[key] = own
+  else delete fixed[key]
+  await saveRecords(id, [Object.keys(fixed).length ? { ...info, fixed } : info])
+  const undo = draftOf(state.info)
+  offerUndo(to.hidden === true ? `«${now.label}» nascosta` : to.hidden === false ? `«${now.label}» rimessa` : 'Categoria cambiata', () => saveRecords(id, [undo]))
+}
+
+/** toglie una categoria del gruppo, per tutti: le sue spese tornano a una categoria fissa (si indovina dal titolo) */
+export async function removeGroupLabel(id: string, state: GroupState, name: string) {
+  const { categories: _old, ...info } = draftOf(state.info)
+  const list = (Array.isArray(state.info.categories) ? state.info.categories : []).filter((c) => customKey(c.name) !== customKey(name))
+  const moved = relabelExpenses(state.expenses, state.payments, name, null, state.info)
+  const undo = [draftOf(state.info), ...state.expenses.filter((e) => moved.some((m) => m.id === e.id)).map(draftOf)]
+  await saveRecords(id, [list.length ? { ...info, categories: list } : info, ...moved])
+  offerUndo(`«${name.trim()}» tolta${moved.length ? `: ${moved.length === 1 ? 'la sua spesa torna' : `le sue ${moved.length} spese tornano`} a una categoria fissa` : ''}`, () => saveRecords(id, undo))
 }
 
 /** dal titolo di una spesa indovina il tipo: se non è sicuro non dice niente */

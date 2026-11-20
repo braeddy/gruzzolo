@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Segmented, TextField } from './ui'
 import { createCategory } from '../lib/ops'
 import type { CategoryGroup } from '../lib/db'
@@ -10,38 +10,98 @@ import { firstEmoji } from '../lib/labels'
 
 const emojis = ['🔸', '🏋️', '🐶', '🎁', '👶', '💊', '🎮', '✈️', '📚', '💇', '🍷', '🚗', '🏠', '🎓', '🛠️', '💼']
 
-export function NewCategory({ income, initialName, onCreated, onCancel }: { income: boolean; initialName: string; onCreated: (id: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState(initialName)
-  const [emoji, setEmoji] = useState(emojis[0])
-  // un'emoji qualsiasi, scritta con la tastiera del telefono: la si sceglie toccando «altra»
-  const [custom, setCustom] = useState('')
-  const [typing, setTyping] = useState(false)
-  const [group, setGroup] = useState<Exclude<CategoryGroup, 'entrata'>>('desideri')
-  const [busy, setBusy] = useState(false)
+type Kind = Exclude<CategoryGroup, 'entrata'>
 
-  async function create() {
+export function NewCategory({ income, initialName, onCreated, onCancel }: { income: boolean; initialName: string; onCreated: (id: string) => void; onCancel: () => void }) {
+  return (
+    <CategoryEditor
+      label="Nuova categoria"
+      initialName={initialName}
+      placeholder={income ? 'Es. Lavoretti' : 'Es. Palestra'}
+      askKind={!income}
+      onCancel={onCancel}
+      onSubmit={async ({ name, emoji, kind }) => onCreated(await createCategory({ name, emoji, group: income ? 'entrata' : kind }))}
+    />
+  )
+}
+
+/**
+ * Nome e icona di una categoria (e, se serve, necessità o desiderio). Si apre sotto il punto toccato: sul telefono
+ * la pagina restava in cima e il riquadro finiva sotto la tastiera, quindi appena compare si porta al centro dello
+ * schermo, e di nuovo quando sale la tastiera (che rimpicciolisce la parte visibile).
+ */
+export function CategoryEditor({
+  label,
+  initialName = '',
+  initialEmoji = emojis[0],
+  placeholder = 'Es. Palestra',
+  askKind = false,
+  submitLabel = 'Crea',
+  onSubmit,
+  onCancel,
+}: {
+  label: string
+  initialName?: string
+  initialEmoji?: string
+  placeholder?: string
+  askKind?: boolean
+  submitLabel?: string
+  onSubmit: (v: { name: string; emoji: string; kind: Kind }) => Promise<void> | void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initialName)
+  const [emoji, setEmoji] = useState(initialEmoji)
+  // un'emoji qualsiasi, scritta con la tastiera del telefono: la si sceglie toccando «altra»
+  const [custom, setCustom] = useState(emojis.includes(initialEmoji) ? '' : initialEmoji)
+  const [typing, setTyping] = useState(false)
+  const [kind, setKind] = useState<Kind>('desideri')
+  const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const center = () => box.current?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+    const first = requestAnimationFrame(center)
+    // la tastiera arriva dopo un attimo e cambia la parte visibile: si ricentra una volta, quando si è fermata
+    const vv = window.visualViewport
+    let settle = 0
+    const onResize = () => {
+      clearTimeout(settle)
+      settle = window.setTimeout(center, 120)
+    }
+    vv?.addEventListener('resize', onResize)
+    const stop = window.setTimeout(() => vv?.removeEventListener('resize', onResize), 1500)
+    return () => {
+      cancelAnimationFrame(first)
+      clearTimeout(settle)
+      clearTimeout(stop)
+      vv?.removeEventListener('resize', onResize)
+    }
+  }, [])
+
+  async function submit() {
     if (!name.trim() || busy) return
     setBusy(true)
     try {
-      onCreated(await createCategory({ name, emoji, group: income ? 'entrata' : group }))
+      await onSubmit({ name: name.trim(), emoji, kind })
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="mt-3 space-y-4 rounded-2xl bg-card p-4">
+    <div ref={box} className="mt-3 scroll-my-6 space-y-4 rounded-2xl bg-card p-4">
       <TextField
-        label="Nuova categoria"
+        label={label}
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
-            create()
+            submit()
           }
         }}
-        placeholder={income ? 'Es. Lavoretti' : 'Es. Palestra'}
+        placeholder={placeholder}
         autoFocus
         autoComplete="off"
       />
@@ -92,11 +152,11 @@ export function NewCategory({ income, initialName, onCreated, onCancel }: { inco
           </button>
         )}
       </div>
-      {!income && (
-        <Segmented<Exclude<CategoryGroup, 'entrata'>>
+      {askKind && (
+        <Segmented<Kind>
           label="Che tipo di spesa"
-          value={group}
-          onChange={setGroup}
+          value={kind}
+          onChange={setKind}
           options={[
             { value: 'necessita', label: 'Necessità' },
             { value: 'desideri', label: 'Desiderio' },
@@ -107,8 +167,8 @@ export function NewCategory({ income, initialName, onCreated, onCancel }: { inco
         <Button variant="secondary" size="sm" onClick={onCancel}>
           Annulla
         </Button>
-        <Button size="sm" onClick={create} busy={busy} disabled={!name.trim()}>
-          Crea
+        <Button size="sm" onClick={submit} busy={busy} disabled={!name.trim()}>
+          {submitLabel}
         </Button>
       </div>
     </div>
