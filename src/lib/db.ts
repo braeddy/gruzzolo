@@ -290,6 +290,8 @@ export interface GroupExpense extends GroupRecordBase {
   /** percentuali o quote scritte da chi l'ha inserita (assente: parti uguali o cifre) */
   split?: { mode: SplitMode; values: Record<string, number> }
   date: string
+  /** giorno in cui è stata scritta la prima volta (resta uguale nelle modifiche); per quelle importate è la loro data */
+  added?: string
   category: GroupCategory
   /** allegati che giustificano la spesa (foto dello scontrino, bolletta): il file cifrato sta sul server, vedi attachments.ts */
   files?: GroupFile[]
@@ -320,6 +322,8 @@ export interface GroupPayment extends GroupRecordBase {
   to: string
   amount: number
   date: string
+  /** giorno in cui è stato scritto la prima volta, come per le spese */
+  added?: string
   deleted?: boolean
 }
 
@@ -339,7 +343,7 @@ export interface GroupRow {
   mirror: boolean
   /** conto da cui escono i soldi quando paghi tu */
   accountId?: string
-  /** da questo giorno le spese diventano tuoi movimenti; quelle prima contano solo nel saldo iniziale */
+  /** giorno in cui sei entrato: le spese con una data precedente, se erano già scritte, contano solo nel saldo iniziale (beforeJoin in groups.ts) */
   since: string
   joinedAt: string
 }

@@ -482,7 +482,11 @@ export function startGroupSync() {
     await cleanupOrphans().catch(() => {})
     for (const g of await db.groups.toArray()) await pullGroup(g.id).catch(() => {})
   }
-  run()
+  // all'avvio i movimenti si riallineano anche senza novità dal server: se la regola di mirrorGroup cambia
+  // con una versione nuova, vale subito anche per le spese già scritte (scrive solo quello che è diverso)
+  db.groups.toArray().then(async (gs) => {
+    for (const g of gs) await mirrorGroup(g.id).catch(() => {})
+  }).finally(run)
   document.addEventListener('visibilitychange', run)
   window.addEventListener('online', run)
   setInterval(run, 60_000)
@@ -492,13 +496,27 @@ export function startGroupSync() {
 
 type Draft<T> = T extends GroupRecord ? Omit<T, 'at' | 'by'> : never
 
+/**
+ * Il giorno in cui una spesa o un pagamento sono stati scritti (`added`, vedi beforeJoin): oggi se sono nuovi,
+ * quello di prima se si modificano (i moduli rifanno il record da capo). Chi non l'aveva, perché scritto
+ * prima della 3.10.1, resta senza: vale la regola di allora.
+ */
+export function keepAdded(data: GroupRecord, old: GroupRecord | undefined, day: string): GroupRecord {
+  if (data.type !== 'expense' && data.type !== 'payment') return data
+  const prev = old?.type === data.type ? old : undefined
+  const added = data.added ?? (old ? prev?.added : day)
+  const { added: _a, ...rest } = data
+  return added ? { ...rest, added } : rest
+}
+
 /** salva subito qui (la pagina si aggiorna all'istante) e poi invia al server */
 export async function saveRecords(id: string, drafts: Draft<GroupRecord>[]) {
   const g = await db.groups.get(id)
   if (!g) throw new Error('Gruppo non trovato.')
   const at = Date.now()
-  const rows: GroupRecordRow[] = drafts.map((d) => {
-    const data = { ...d, at, by: g.memberId } as GroupRecord
+  const before = await db.groupRecords.bulkGet(drafts.map((d) => [id, recIdOf(d as GroupRecord)]))
+  const rows: GroupRecordRow[] = drafts.map((d, i) => {
+    const data = keepAdded({ ...d, at, by: g.memberId } as GroupRecord, before[i]?.data, today())
     return { groupId: id, recId: recIdOf(data), data, pending: 1 }
   })
   await db.groupRecords.bulkPut(rows)
@@ -528,9 +546,11 @@ export async function addImported(id: string, imported: ImportedGroup) {
       paidBy: who(e.paidBy),
       shares: Object.fromEntries(Object.entries(e.shares).map(([n, v]) => [who(n), v])),
       date: e.date,
+      // la storia portata da un'altra app: come se fosse stata scritta quel giorno
+      added: e.date,
       category: guessGroupCategory(e.title) ?? 'altro',
     })),
-    ...imported.payments.map((p): Draft<GroupPayment> => ({ type: 'payment', id: newId(), from: who(p.from), to: who(p.to), amount: p.amount, date: p.date })),
+    ...imported.payments.map((p): Draft<GroupPayment> => ({ type: 'payment', id: newId(), from: who(p.from), to: who(p.to), amount: p.amount, date: p.date, added: p.date })),
   ]
   await saveRecords(id, drafts)
 }
@@ -681,11 +701,36 @@ const sameTx = (a: Transaction, b: Transaction) =>
   a.note === b.note
 
 /**
+ * Una spesa o un pagamento c'erano già quando sei entrato nel gruppo? Allora sono storia: contano solo nel saldo
+ * iniziale del conto "gruppo". Non basta la data: una spesa di ieri segnata oggi, in un gruppo creato oggi, è tua
+ * e va nel mese. Conta anche quando è stata scritta (`added`; quelle importate hanno la loro data).
+ * Le spese scritte prima che esistesse `added` usano l'ultima modifica (`at`); le importazioni di allora si
+ * riconoscono perché sono state salvate tutte nello stesso istante (`batchAts`).
+ */
+export function beforeJoin(r: GroupExpense | GroupPayment, g: Pick<GroupRow, 'since' | 'joinedAt'>, batchAts: Set<number>) {
+  if (r.date >= g.since) return false
+  if (r.added) return r.added < g.since
+  return r.at < Date.parse(g.joinedAt) || batchAts.has(r.at)
+}
+
+/** gli istanti in cui sono state salvate più spese o pagamenti insieme: le importazioni da un'altra app */
+export function importBatches(records: (GroupExpense | GroupPayment)[]) {
+  const seen = new Set<number>()
+  const batch = new Set<number>()
+  for (const r of records) {
+    if (r.added) continue
+    if (seen.has(r.at)) batch.add(r.at)
+    seen.add(r.at)
+  }
+  return batch
+}
+
+/**
  * Tiene allineati i tuoi movimenti con il gruppo:
  *  - spesa pagata da te: la tua parte è un'uscita dal tuo conto, il resto un trasferimento verso il conto "gruppo" (soldi che ti devono)
  *  - spesa pagata da altri: la tua parte è un'uscita dal conto "gruppo" (soldi che devi)
  *  - soldi dati o ricevuti per pareggiare: trasferimenti tra il tuo conto e il conto "gruppo"
- * Le spese prima del giorno in cui sei entrato contano solo come saldo iniziale del conto "gruppo".
+ * Le spese che c'erano già quando sei entrato contano solo come saldo iniziale del conto "gruppo" (beforeJoin).
  */
 export async function mirrorGroup(id: string) {
   const g = await db.groups.get(id)
@@ -706,12 +751,13 @@ export async function mirrorGroup(id: string) {
     const where = st.info.name
     let opening = 0
     const add = (t: Omit<Transaction, 'createdAt'>, at: number) => want.set(t.id, { ...t, createdAt: new Date(at).toISOString() })
+    const batches = importBatches([...st.expenses, ...st.payments])
 
     for (const e of st.expenses) {
       const share = e.shares[me] ?? 0
       const paid = e.paidBy === me ? e.amount : 0
       if (!share && !paid) continue
-      if (e.date < g.since) {
+      if (beforeJoin(e, g, batches)) {
         opening += paid - share
         continue
       }
@@ -722,7 +768,7 @@ export async function mirrorGroup(id: string) {
     }
     for (const p of st.payments) {
       if (p.from !== me && p.to !== me) continue
-      if (p.date < g.since) {
+      if (beforeJoin(p, g, batches)) {
         opening += p.from === me ? p.amount : -p.amount
         continue
       }

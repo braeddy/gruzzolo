@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { briefOf, computeSplit, formatIban, groupState, guessGroupCategory, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
+import { beforeJoin, keepAdded, briefOf, computeSplit, formatIban, groupState, guessGroupCategory, importBatches, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
 import type { GroupExpense, GroupMember, GroupPayment, GroupRecord } from '../db'
 
 // Le spese divise: se qui si sbaglia un centesimo, i conti tra amici non tornano più.
@@ -186,5 +186,59 @@ describe('ricevere i soldi', () => {
     const text = reminderText('Marco', 2500, g, { paypal: 'MarioRossi', iban: 'IT60X0542811101000000123456' })
     expect(text).toContain('https://paypal.me/MarioRossi/25.00EUR')
     expect(text).toContain('IT60 X054 2811 1010 0000 0123 456')
+  })
+})
+
+describe('la tua parte nel mese', () => {
+  // entrato nel gruppo il 20 novembre alle 9
+  const joined = { since: '2026-11-20', joinedAt: '2026-11-20T09:00:00Z' }
+  const afterJoin = Date.parse('2026-11-20T10:00:00Z')
+  const beforeJoinAt = Date.parse('2026-11-10T10:00:00Z')
+
+  it('una spesa di giorni fa segnata oggi va nel mese, anche in un gruppo appena creato', () => {
+    const e = expense('cena', 4000, 'io', { io: 2000, sara: 2000 }, { date: '2026-11-17', added: '2026-11-20', at: afterJoin })
+    expect(beforeJoin(e, joined, new Set())).toBe(false)
+  })
+
+  it('quello che c’era già quando sei entrato conta solo nel saldo iniziale', () => {
+    const e = expense('treno', 4000, 'sara', { io: 2000, sara: 2000 }, { date: '2026-11-08', added: '2026-11-08', at: afterJoin })
+    expect(beforeJoin(e, joined, new Set())).toBe(true)
+    // anche se qualcuno la corregge dopo
+    expect(beforeJoin({ ...e, at: afterJoin + 1000 }, joined, new Set())).toBe(true)
+  })
+
+  it('le spese importate da un’altra app restano storia', () => {
+    const p = payment('rimborso', 'sara', 'io', 1500, { date: '2026-10-30', added: '2026-10-30', at: afterJoin })
+    expect(beforeJoin(p, joined, new Set())).toBe(true)
+  })
+
+  it('le spese scritte prima della 3.10.1: conta quando sono state salvate', () => {
+    const old = (id: string, at: number, date = '2026-11-17') => expense(id, 1000, 'io', { io: 500, sara: 500 }, { date, at })
+    // segnata dopo essere entrato: va nel mese
+    expect(beforeJoin(old('pizza', afterJoin), joined, new Set())).toBe(false)
+    // c'era già: storia
+    expect(beforeJoin(old('museo', beforeJoinAt), joined, new Set())).toBe(true)
+    // un'importazione di allora, salvata tutta nello stesso istante: storia
+    const imported = [old('a', afterJoin + 5), old('b', afterJoin + 5, '2026-11-01'), old('c', afterJoin + 9)]
+    const batches = importBatches(imported)
+    expect([...batches]).toEqual([afterJoin + 5])
+    expect(imported.map((e) => beforeJoin(e, joined, batches))).toEqual([true, true, false])
+  })
+
+  it('le spese da oggi in poi sono sempre nel mese', () => {
+    const e = expense('spesa', 1000, 'io', { io: 1000 }, { date: '2026-11-20', added: '2026-11-08', at: beforeJoinAt })
+    expect(beforeJoin(e, joined, new Set())).toBe(false)
+  })
+
+  it('il giorno in cui è stata scritta non cambia modificandola', () => {
+    const nuova = expense('cena', 4000, 'io', { io: 2000, sara: 2000 }, { date: '2026-11-17' })
+    expect((keepAdded(nuova, undefined, '2026-11-20') as GroupExpense).added).toBe('2026-11-20')
+    // il modulo rifà il record senza `added`: resta quello di prima
+    const scritta = { ...nuova, added: '2026-11-18' }
+    expect((keepAdded({ ...nuova, amount: 4500 }, scritta, '2026-11-25') as GroupExpense).added).toBe('2026-11-18')
+    // una spesa di prima della 3.10.1 resta senza, e segue la regola di allora
+    expect('added' in keepAdded({ ...nuova, amount: 4500 }, nuova, '2026-11-25')).toBe(false)
+    // le persone e il gruppo non lo hanno
+    expect('added' in keepAdded(member('io'), undefined, '2026-11-20')).toBe(false)
   })
 })

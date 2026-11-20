@@ -1,7 +1,7 @@
 {
   "name": "gruzzolo",
   "private": true,
-  "version": "3.10.0",
+  "version": "3.10.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -33,7 +33,20 @@
     "typescript": "~5.9.3",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^3.2.4",
+    "vitest": "^5.1.1",
     "wrangler": "^4.160.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.6"
+    },
+    "glob": {
+      "minimatch": "^11.0.9"
+    }
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261110.1": true,
+    "core-js": false
   }
 }
