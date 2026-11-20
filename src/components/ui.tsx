@@ -216,6 +216,8 @@ const tileTones: Record<Tone, string> = {
 
 const tileSizes = {
   sm: { box: 'size-8 rounded-[0.625rem] text-lg', icon: 'size-[18px]' },
+  // nelle righe degli elenchi: senza piastrina, grande come le emoji e le facce delle impostazioni dei gruppi
+  row: { box: 'size-8 text-[1.375rem]', icon: 'size-[22px]' },
   md: { box: 'size-11 rounded-xl text-[1.375rem]', icon: 'size-[22px]' },
   lg: { box: 'size-14 rounded-2xl text-3xl', icon: 'size-7' },
 }
@@ -273,11 +275,11 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
   )
 }
 
-// Gruppo di righe dentro un riquadro bianco, con titolo piccolo sopra
+// Gruppo di righe dentro un riquadro bianco, con il titolo sopra: grande come nelle impostazioni dei gruppi e nei riquadri del mese
 export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-5">
-      {title && <h2 className="px-1 pb-1.5 text-[0.9375rem] font-semibold text-muted">{title}</h2>}
+    <section className="mb-6">
+      {title && <h2 className="px-1 pb-2 text-lg leading-tight font-bold">{title}</h2>}
       <div className="divide-y divide-line overflow-hidden rounded-2xl bg-card">{children}</div>
     </section>
   )
@@ -290,10 +292,10 @@ type RowIcon = TileIcon
 function RowContent({ icon, tone, children, detail, trailing }: { icon?: RowIcon; tone?: Tone; children: ReactNode; detail?: ReactNode; trailing?: ReactNode }) {
   return (
     <>
-      {icon && <IconTile icon={icon} tone={tone ?? 'plain'} size="sm" />}
+      {icon && <IconTile icon={icon} tone={tone ?? 'plain'} size={tone && tone !== 'plain' ? 'sm' : 'row'} />}
       {/* niente testo tagliato: con il testo grande le righe vanno a capo */}
       <span className="min-w-0 flex-1">
-        <span className="block break-words">{children}</span>
+        <span className="block font-semibold break-words">{children}</span>
         {detail && <span className="block text-sm text-muted">{detail}</span>}
       </span>
       {trailing}
@@ -409,7 +411,7 @@ export function Disclosure({
   return (
     <div>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`${rowClass} hover:bg-fill/60 active:bg-fill`}>
-        {icon && <IconTile icon={icon} tone="plain" size="sm" />}
+        {icon && <IconTile icon={icon} tone="plain" size="row" />}
         <span className="min-w-0 flex-1">
           <span className="block break-words">{summary}</span>
           {detail && <span className="block text-sm text-muted">{detail}</span>}

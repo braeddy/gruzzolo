@@ -1,96 +1,132 @@
-import { useState } from 'react'
-import { Plus } from 'lucide-react'
-import { HeaderButton, Screen } from '../../components/Screen'
+import { useState, type ReactNode } from 'react'
+import { EyeOff, Pencil, Plus } from 'lucide-react'
+import { CategoryEditor } from '../../components/NewCategory'
+import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { Button, Section, SelectField, TextField } from '../../components/ui'
-import { db, newId, type Category, type CategoryGroup } from '../../lib/db'
-import { firstEmoji, groups } from '../../lib/labels'
+import { ErrorMessage } from '../../components/ui'
+import type { Category, CategoryGroup } from '../../lib/db'
+import { groups } from '../../lib/labels'
+import { createCategory, hideCategory, showCategory, updateCategory } from '../../lib/ops'
 import { useData } from '../../lib/useData'
+
+// Le tue categorie, come quelle dei gruppi (GroupSettingsPage → «Categorie delle spese»): ogni riga con l'icona, il
+// nome e quanti movimenti la usano, la matita per cambiarla e l'occhio per nasconderla, subito e con «Annulla».
+// Restano divise in necessità, desideri ed entrate, che servono al 50/30/20.
+
+const howMany = (n: number) => (n === 0 ? 'Nessun movimento' : n === 1 ? 'Un movimento' : `${n} movimenti`)
 
 export function CategoriesPage() {
   const data = useData()
+  // quella che si sta cambiando (id), quella nuova di una sezione (`nuova:` + sezione), o null
   const [editing, setEditing] = useState<string | null>(null)
+  const [error, setError] = useState('')
   if (!data) return <Splash />
 
-  async function add() {
-    const order = Math.max(0, ...data!.categories.map((c) => c.order)) + 1
-    const id = newId()
-    await db.categories.add({ id, name: 'Nuova categoria', emoji: '🔸', group: 'desideri', order })
-    setEditing(id)
+  async function run(action: () => Promise<unknown>) {
+    try {
+      setError('')
+      await action()
+      setEditing(null)
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
-  return (
-    <Screen
-      title="Categorie"
-      back="/impostazioni"
-      right={
-        <HeaderButton onClick={add} label="Nuova categoria">
-          <Plus className="size-7" strokeWidth={1.8} />
-        </HeaderButton>
-      }
-    >
-      <p className="text-sm text-muted">Il gruppo serve al metodo 50/30/20 e all’AI per distinguere ciò che è necessario dai desideri.</p>
-      {(Object.keys(groups) as CategoryGroup[]).map((g) => (
-        <Section key={g} title={groups[g]}>
-          {data.categories
-            .filter((c) => c.group === g && !c.archived)
-            .map((c) =>
-              editing === c.id ? (
-                <Editor key={c.id} category={c} onDone={() => setEditing(null)} />
-              ) : (
-                <button key={c.id} type="button" onClick={() => setEditing(c.id)} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-base active:bg-ink/[.04]">
-                  <span className="text-xl" aria-hidden="true">
-                    {c.emoji}
-                  </span>
-                  <span className="flex-1">{c.name}</span>
-                  <span className="text-sm text-muted">Modifica</span>
-                </button>
-              ),
-            )}
-        </Section>
-      ))}
-    </Screen>
+  const used = new Map<string, number>()
+  for (const t of data.transactions) if (t.categoryId) used.set(t.categoryId, (used.get(t.categoryId) ?? 0) + 1)
+  const hidden = data.categories.filter((c) => c.archived)
+
+  const iconButton = (label: string, onClick: () => void, icon: ReactNode) => (
+    <button type="button" onClick={onClick} aria-label={label} className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-fill">
+      {icon}
+    </button>
   )
-}
-
-function Editor({ category, onDone }: { category: Category; onDone: () => void }) {
-  const [name, setName] = useState(category.name)
-  const [emoji, setEmoji] = useState(category.emoji)
-  const [group, setGroup] = useState<CategoryGroup>(category.group)
-  async function save() {
-    await db.categories.update(category.id, { name: name.trim() || category.name, emoji: firstEmoji(emoji) || category.emoji, group })
-    onDone()
-  }
-  async function archive() {
-    if (!confirm(`Nascondere «${category.name}»? I movimenti passati restano.`)) return
-    await db.categories.update(category.id, { archived: true })
-    await db.budgets.delete(category.id)
-    onDone()
-  }
-  return (
-    <div className="mx-4 my-2 space-y-3 rounded-2xl border border-line p-3">
-      <div className="grid grid-cols-[72px_1fr] gap-2">
-        <TextField label="Icona" value={emoji} onChange={(e) => setEmoji(e.target.value)} />
-        <TextField label="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      </div>
-      <SelectField label="Gruppo" value={group} onChange={(e) => setGroup(e.target.value as CategoryGroup)}>
-        {(Object.keys(groups) as CategoryGroup[]).map((g) => (
-          <option key={g} value={g}>
-            {groups[g]}
-          </option>
-        ))}
-      </SelectField>
-      <div className="flex gap-2">
-        <Button size="sm" variant="danger" onClick={archive}>
-          Nascondi
-        </Button>
-        <Button size="sm" variant="secondary" onClick={onDone} className="ml-auto">
-          Annulla
-        </Button>
-        <Button size="sm" onClick={save}>
-          Salva
-        </Button>
-      </div>
+  const row = (c: Category) => (
+    <div key={c.id} className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
+      <span className="shrink-0 text-[1.375rem] leading-none" aria-hidden="true">
+        {c.emoji}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-semibold">{c.name}</span>
+        <span className="block text-sm text-muted">{howMany(used.get(c.id) ?? 0)}</span>
+      </span>
+      {iconButton(`Cambia ${c.name}`, () => setEditing(c.id), <Pencil className="size-5" />)}
+      {iconButton(`Nascondi ${c.name}`, () => run(() => hideCategory(c.id)), <EyeOff className="size-5" />)}
     </div>
+  )
+  const income = (g: CategoryGroup) => g === 'entrata'
+
+  return (
+    <Screen title="Categorie" back="/impostazioni">
+      {(Object.keys(groups) as CategoryGroup[]).map((g) => {
+        const list = data.categories.filter((c) => c.group === g && !c.archived)
+        // nelle uscite si può spostare una categoria tra necessità e desideri; le entrate restano entrate
+        const kind = income(g) ? undefined : g
+        return (
+          <section key={g} className="mb-6">
+            <h2 className="mb-2 px-1 text-lg font-bold">{groups[g]}</h2>
+            <div className="divide-y divide-line rounded-2xl bg-card">
+              {list.map((c) =>
+                editing === c.id ? (
+                  <div key={c.id} className="p-3">
+                    <CategoryEditor
+                      label="Nome della categoria"
+                      initialName={c.name}
+                      initialEmoji={c.emoji}
+                      askKind={!income(g)}
+                      initialKind={kind}
+                      submitLabel="Salva"
+                      onSubmit={(v) => run(() => updateCategory(c.id, { name: v.name, emoji: v.emoji, group: income(g) ? 'entrata' : v.kind }))}
+                      onCancel={() => setEditing(null)}
+                    />
+                  </div>
+                ) : (
+                  row(c)
+                ),
+              )}
+              {editing === `nuova:${g}` ? (
+                <div className="p-3">
+                  <CategoryEditor
+                    label={income(g) ? 'Nuova entrata' : 'Nuova categoria'}
+                    placeholder={income(g) ? 'Es. Lavoretti' : g === 'necessita' ? 'Es. Farmacia' : 'Es. Palestra'}
+                    askKind={!income(g)}
+                    initialKind={kind}
+                    onSubmit={(v) => run(() => createCategory({ name: v.name, emoji: v.emoji, group: income(g) ? 'entrata' : v.kind }))}
+                    onCancel={() => setEditing(null)}
+                  />
+                </div>
+              ) : (
+                <button type="button" onClick={() => setEditing(`nuova:${g}`)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-base font-semibold text-brand-ink hover:bg-fill/60">
+                  <Plus className="size-5" aria-hidden="true" />
+                  {income(g) ? 'Nuova entrata' : 'Nuova categoria'}
+                </button>
+              )}
+            </div>
+          </section>
+        )
+      })}
+
+      {hidden.length > 0 && (
+        <div className="mb-4 rounded-2xl bg-card p-4 text-base">
+          <p className="font-semibold">Nascoste dalle scelte</p>
+          {hidden.map((c) => (
+            <div key={c.id} className="mt-1 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-muted">
+                {c.emoji} {c.name}
+              </span>
+              <button type="button" onClick={() => run(() => showCategory(c.id))} className="min-h-11 shrink-0 px-1 font-semibold text-brand-ink">
+                Rimetti
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {error && (
+        <div className="mb-4">
+          <ErrorMessage>{error}</ErrorMessage>
+        </div>
+      )}
+      <p className="px-1 text-sm text-muted">Necessità e desideri servono al metodo 50/30/20. Una categoria nascosta resta sui movimenti che la usano già.</p>
+    </Screen>
   )
 }

@@ -132,6 +132,40 @@ export async function createCategory(input: { name: string; emoji: string; group
   return id
 }
 
+/** nome, icona e (per le uscite) necessità o desiderio di una categoria personale, con «Annulla» */
+export async function updateCategory(id: string, v: { name: string; emoji: string; group?: CategoryGroup }) {
+  const before = await db.categories.get(id)
+  if (!before) return
+  const name = v.name.trim() || before.name
+  const clash = (await db.categories.toArray()).find((c) => c.id !== id && !c.archived && c.name.trim().toLowerCase() === name.toLowerCase() && (c.group === 'entrata') === (before.group === 'entrata'))
+  if (clash) throw new Error(`C’è già una categoria «${clash.name}».`)
+  await db.categories.update(id, { name, emoji: v.emoji || before.emoji, group: v.group ?? before.group })
+  offerUndo(`«${name}» cambiata`, () => db.categories.put(before))
+}
+
+/**
+ * nasconde una categoria dalle scelte: i movimenti che la usano la tengono, il suo limite di budget si toglie.
+ * Niente conferma: si fa subito, con «Annulla» per qualche secondo
+ */
+export async function hideCategory(id: string) {
+  const before = await db.categories.get(id)
+  if (!before) return
+  const budget = await db.budgets.get(id)
+  await db.transaction('rw', db.categories, db.budgets, async () => {
+    await db.categories.update(id, { archived: true })
+    await db.budgets.delete(id)
+  })
+  offerUndo(`«${before.name}» nascosta`, async () => {
+    await db.categories.update(id, { archived: false })
+    if (budget) await db.budgets.put(budget)
+  })
+}
+
+/** rimette tra le scelte una categoria nascosta */
+export async function showCategory(id: string) {
+  await db.categories.update(id, { archived: false })
+}
+
 // ---------- budget ----------
 
 /**

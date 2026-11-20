@@ -36,6 +36,7 @@ export function CategoryEditor({
   initialEmoji = emojis[0],
   placeholder = 'Es. Palestra',
   askKind = false,
+  initialKind = 'desideri',
   submitLabel = 'Crea',
   onSubmit,
   onCancel,
@@ -45,6 +46,8 @@ export function CategoryEditor({
   initialEmoji?: string
   placeholder?: string
   askKind?: boolean
+  /** per una categoria che esiste già: com'era */
+  initialKind?: Kind
   submitLabel?: string
   onSubmit: (v: { name: string; emoji: string; kind: Kind }) => Promise<void> | void
   onCancel: () => void
@@ -54,7 +57,7 @@ export function CategoryEditor({
   // un'emoji qualsiasi, scritta con la tastiera del telefono: la si sceglie toccando «altra»
   const [custom, setCustom] = useState(emojis.includes(initialEmoji) ? '' : initialEmoji)
   const [typing, setTyping] = useState(false)
-  const [kind, setKind] = useState<Kind>('desideri')
+  const [kind, setKind] = useState<Kind>(initialKind)
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 

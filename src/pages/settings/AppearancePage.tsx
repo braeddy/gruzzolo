@@ -14,7 +14,7 @@ export function AppearancePage() {
     <Screen title="Aspetto" back="/impostazioni">
       <Section title="Su questo dispositivo">
         <div className="flex items-center gap-3 px-4 py-2.5">
-          <span className="min-w-0 flex-1 text-base">Testo</span>
+          <span className="min-w-0 flex-1 text-base font-semibold">Testo</span>
           {/* quattro "A" sempre più grandi: si capisce senza leggere. Misure fisse in px, così il selettore resta uguale a ogni grandezza */}
           <div role="radiogroup" aria-label="Grandezza del testo" className="flex gap-1">
             {textSizes.map((t, i) => (
