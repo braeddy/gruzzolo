@@ -60,6 +60,35 @@ const categoryWords: [RegExp, GroupCategory][] = [
   [/cinema|concerto|discoteca|serata|teatro|museo|regalo|festa|biglietti/, 'svago'],
 ]
 
+export interface GroupCategoryView {
+  /** per raggruppare: una categoria fissa, o `c:` più il nome scritto */
+  key: string
+  label: string
+  emoji: string
+}
+
+const customKey = (name: string) => `c:${name.trim().toLowerCase()}`
+
+/** la categoria di una spesa come si mostra: quella scritta da voi, se c'è, altrimenti una delle fisse */
+export function expenseCategory(e: Pick<GroupExpense, 'category' | 'custom'>): GroupCategoryView {
+  // arriva dai telefoni degli altri: se non è un nome vero si usa la categoria fissa
+  const name = typeof e.custom?.name === 'string' ? e.custom.name.trim() : ''
+  if (name) return { key: customKey(name), label: name, emoji: typeof e.custom?.emoji === 'string' && e.custom.emoji ? e.custom.emoji : '🔸' }
+  const c = groupCategories[e.category] ?? groupCategories.altro
+  return { key: e.category in groupCategories ? e.category : 'altro', label: c.label, emoji: c.emoji }
+}
+
+/** le categorie scritte da voi già usate nel gruppo, dalla più recente: si riscelgono con un tocco */
+export function customCategories(expenses: GroupExpense[]): { name: string; emoji: string }[] {
+  const seen = new Map<string, { name: string; emoji: string }>()
+  for (const e of [...expenses].sort((a, b) => b.at - a.at)) {
+    if (!e.custom) continue
+    const { key, label: name, emoji } = expenseCategory(e)
+    if (key.startsWith('c:') && !seen.has(key)) seen.set(key, { name, emoji })
+  }
+  return [...seen.values()]
+}
+
 /** dal titolo di una spesa indovina il tipo: se non è sicuro non dice niente */
 export function guessGroupCategory(title: string): GroupCategory | null {
   const t = title.toLowerCase()
@@ -745,8 +774,13 @@ export async function mirrorGroup(id: string) {
   if (g.mirror && pay) {
     const st = groupState((await db.groupRecords.where('groupId').equals(id).toArray()).map((r) => r.data), g.memberId)
     const cats = await db.categories.toArray()
-    const catId = (c: GroupCategory) =>
-      cats.find((x) => !x.archived && x.name === groupCategories[c].personal)?.id ?? cats.find((x) => !x.archived && x.name === 'Altro')?.id
+    const live = cats.filter((x) => !x.archived && x.group !== 'entrata')
+    // una categoria scritta nel gruppo va nella tua con lo stesso nome; se non ce l'hai, nella fissa (cioè Altro)
+    const catId = (e: GroupExpense) => {
+      const c = expenseCategory(e)
+      const own = c.key.startsWith('c:') ? live.find((x) => x.name.trim().toLowerCase() === c.label.toLowerCase()) : undefined
+      return (own ?? live.find((x) => x.name === groupCategories[e.category]?.personal) ?? live.find((x) => x.name === 'Altro'))?.id
+    }
     const me = g.memberId
     const where = st.info.name
     let opening = 0
@@ -762,7 +796,7 @@ export async function mirrorGroup(id: string) {
         continue
       }
       if (share > 0)
-        add({ id: `${prefix}${e.id}-q`, kind: 'uscita', amount: share, accountId: paid ? pay : accId, categoryId: catId(e.category), date: e.date, note: `${e.title} (${where})` }, e.at)
+        add({ id: `${prefix}${e.id}-q`, kind: 'uscita', amount: share, accountId: paid ? pay : accId, categoryId: catId(e), date: e.date, note: `${e.title} (${where})` }, e.at)
       if (paid - share > 0)
         add({ id: `${prefix}${e.id}-a`, kind: 'trasferimento', amount: paid - share, accountId: pay, toAccountId: accId, date: e.date, note: `Anticipato per ${where}: ${e.title}` }, e.at)
     }

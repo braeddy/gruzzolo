@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useNa
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from 'react'
 import { Shell } from './components/Shell'
 import { Sheet } from './components/Sheet'
+import { PageError } from './components/PageError'
 import { LockGate } from './components/LockGate'
 import { useData } from './lib/useData'
 import { HomePage } from './pages/HomePage'
@@ -54,9 +55,11 @@ export function App() {
   return (
     <BrowserRouter>
       <Gate>
-        <Suspense fallback={<Splash />}>
-          <AppRoutes />
-        </Suspense>
+        <PageError>
+          <Suspense fallback={<Splash />}>
+            <AppRoutes />
+          </Suspense>
+        </PageError>
       </Gate>
     </BrowserRouter>
   )

@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { CircleAlert, Cloud, CloudOff, LoaderCircle } from 'lucide-react'
 import { Wordmark } from './Logo'
+import { PageError } from './PageError'
 import { icons } from './icons'
 import { useSyncState, useSyncStatus } from '../lib/sync'
 import { useGroupList } from '../lib/groups'
@@ -44,9 +45,12 @@ export function Shell() {
       {/* in cima a ogni pagina: tira giù per aggiornare sincronizzazione e gruppi */}
       <PullToRefresh onRefresh={refreshAll} />
       {/* una pagina che si sta ancora scaricando: barra e menu restano al loro posto */}
-      <Suspense fallback={<div className="flex-1" />}>
-        <Outlet />
-      </Suspense>
+      {/* se la pagina si rompe resta questo riquadro con il motivo, non solo lo sfondo; cambiando pagina si riparte */}
+      <PageError key={pathname}>
+        <Suspense fallback={<div className="flex-1" />}>
+          <Outlet />
+        </Suspense>
+      </PageError>
       {topLevel.has(pathname) && (
         <>
           {/* spazio vuoto alto quanto la barra, così l'ultimo contenuto non finisce sotto */}

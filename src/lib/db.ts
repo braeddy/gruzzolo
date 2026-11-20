@@ -293,6 +293,11 @@ export interface GroupExpense extends GroupRecordBase {
   /** giorno in cui è stata scritta la prima volta (resta uguale nelle modifiche); per quelle importate è la loro data */
   added?: string
   category: GroupCategory
+  /**
+   * categoria scritta da voi (es. «Palestra»): vince su category, che resta 'altro' perché le versioni
+   * prima della 3.11 conoscono solo le categorie fisse e mostrano «Altro»
+   */
+  custom?: { name: string; emoji: string }
   /** allegati che giustificano la spesa (foto dello scontrino, bolletta): il file cifrato sta sul server, vedi attachments.ts */
   files?: GroupFile[]
   deleted?: boolean

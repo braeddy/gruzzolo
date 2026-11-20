@@ -1,6 +1,7 @@
 import { Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { SheetContext } from './Screen'
+import { PageError } from './PageError'
 
 // Il foglio che sale dal basso, come in iOS: «Aggiungi» e i moduli di modifica si aprono sopra la pagina di prima,
 // che resta lì sotto ferma dov'era. Si chiude con la «X», toccando fuori, con Esc o trascinandolo giù.
@@ -173,9 +174,11 @@ export function Sheet({ onDismiss, children }: { onDismiss: () => void; children
       >
         <div ref={scroller} data-sheet-scroll="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <SheetContext.Provider value={context}>
-            <Suspense fallback={<SheetLoading />}>
-              {children}
-            </Suspense>
+            <PageError>
+              <Suspense fallback={<SheetLoading />}>
+                {children}
+              </Suspense>
+            </PageError>
           </SheetContext.Provider>
         </div>
       </div>

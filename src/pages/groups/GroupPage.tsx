@@ -9,7 +9,7 @@ import { groupReport } from '../../lib/report'
 import { Button, ButtonLink, buttonClass, Notice } from '../../components/ui'
 import { newId, type GroupExpense, type GroupPayment } from '../../lib/db'
 import { monthLabel, monthOf, shortDate, today } from '../../lib/dates'
-import { formatIban, groupCategories, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
+import { expenseCategory, formatIban, leaveGroup, markSeen, paypalLink, reminderText, removeGroupEntry, saveRecords, useGroup, useGroupLive, useGroupStatus, type GroupState, type GroupView, type Transfer } from '../../lib/groups'
 import { eur } from '../../lib/money'
 import { safePhoto } from '../../lib/photo'
 import { FileList } from '../../components/GroupFiles'
@@ -387,7 +387,7 @@ function ExpenseRow({ id, me, x, state, fresh, open, onToggle }: { id: string; m
         {/* la faccia di chi ha pagato, nel suo colore, e nell'angolo il tipo di spesa */}
         <span className="relative shrink-0" aria-hidden="true">
           <Avatar name={state.fullName(x.paidBy)} me={paidByMe} tone={state.tone(x.paidBy)} photo={state.photo(x.paidBy)} size="lg" />
-          <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{groupCategories[x.category]?.emoji ?? '📦'}</span>
+          <span className="absolute -right-1.5 -bottom-1 text-base leading-none">{expenseCategory(x).emoji}</span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg leading-snug font-semibold">

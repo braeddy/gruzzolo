@@ -1,5 +1,5 @@
-import type { CategoryGroup, GroupCategory, MonthGoal, Transaction } from './db'
-import { groupCategories, type GroupState } from './groups'
+import type { CategoryGroup, MonthGoal, Transaction } from './db'
+import { expenseCategory, type GroupState } from './groups'
 import { daysBetween, daysInMonth, endOfMonth, fullDate, monthOf, shiftMonth, today } from './dates'
 import { eur } from './money'
 import { balances, chosenBudget, monthSaved, monthSpending, monthTotals, monthlyEquivalent, split503020, typical, type Data } from './finance'
@@ -466,8 +466,11 @@ export function groupReport(state: GroupState, me: string): GroupReport {
   const from = dates[0] ?? null
   const to = dates.at(-1) ?? null
   const days = from && to ? daysBetween(from, to) + 1 : 0
-  const byCat = new Map<string, number>()
-  for (const e of state.expenses) byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amount)
+  const byCat = new Map<string, { key: string; label: string; emoji: string; amount: number }>()
+  for (const e of state.expenses) {
+    const c = expenseCategory(e)
+    byCat.set(c.key, { ...c, amount: (byCat.get(c.key)?.amount ?? 0) + e.amount })
+  }
   const people = state.stats.map((m) => ({ id: m.id, name: m.id === me ? `${m.name} (tu)` : m.name, paid: m.paid, share: m.share, balance: m.balance }))
   return {
     name: state.info.name,
@@ -479,9 +482,7 @@ export function groupReport(state: GroupState, me: string): GroupReport {
     days,
     perDay: days ? Math.round(state.total / days) : 0,
     perPerson: state.members.length ? Math.round(state.total / state.members.length) : 0,
-    categories: [...byCat]
-      .map(([key, amount]) => ({ key, label: groupCategories[key as GroupCategory]?.label ?? 'Altro', emoji: groupCategories[key as GroupCategory]?.emoji ?? '📦', amount }))
-      .sort((a, b) => b.amount - a.amount),
+    categories: [...byCat.values()].sort((a, b) => b.amount - a.amount),
     people,
     transfers: state.transfers.map((t) => ({ from: state.fullName(t.from), to: state.fullName(t.to), amount: t.amount })),
     top: [...state.expenses]

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { beforeJoin, keepAdded, briefOf, computeSplit, formatIban, groupState, guessGroupCategory, importBatches, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
+import { beforeJoin, keepAdded, briefOf, computeSplit, customCategories, expenseCategory, formatIban, groupState, guessGroupCategory, importBatches, inviteLink, paypalLink, paypalName, reminderText, settle, splitByWeights, splitEqually, validIban } from '../groups'
 import type { GroupExpense, GroupMember, GroupPayment, GroupRecord } from '../db'
 
 // Le spese divise: se qui si sbaglia un centesimo, i conti tra amici non tornano più.
@@ -240,5 +240,30 @@ describe('la tua parte nel mese', () => {
     expect('added' in keepAdded({ ...nuova, amount: 4500 }, nuova, '2026-11-25')).toBe(false)
     // le persone e il gruppo non lo hanno
     expect('added' in keepAdded(member('io'), undefined, '2026-11-20')).toBe(false)
+  })
+})
+
+describe('categorie scritte da voi', () => {
+  it('una categoria scritta vince su quella fissa', () => {
+    expect(expenseCategory({ category: 'altro', custom: { name: ' Palestra ', emoji: '🏋️' } })).toEqual({ key: 'c:palestra', label: 'Palestra', emoji: '🏋️' })
+    expect(expenseCategory({ category: 'ristoranti' })).toEqual({ key: 'ristoranti', label: 'Ristoranti', emoji: '🍕' })
+    // una categoria fissa che questa versione non conosce (da una versione più nuova) diventa Altro
+    expect(expenseCategory({ category: 'boh' as never })).toEqual({ key: 'altro', label: 'Altro', emoji: '📦' })
+    // da un telefono che ha scritto qualcosa di strano: niente errore, vale la categoria fissa
+    expect(expenseCategory({ category: 'spesa', custom: { name: 5, emoji: null } as never })).toEqual({ key: 'spesa', label: 'Spesa', emoji: '🛒' })
+    expect(expenseCategory({ category: 'altro', custom: { name: 'Cane', emoji: 7 } as never }).emoji).toBe('🔸')
+  })
+
+  it('quelle già usate nel gruppo si riscelgono, una volta sola e dalla più recente', () => {
+    const list = customCategories([
+      expense('a', 100, 'io', { io: 100 }, { custom: { name: 'Palestra', emoji: '🏋️' }, at: 1 }),
+      expense('b', 100, 'io', { io: 100 }, { custom: { name: 'palestra ', emoji: '💪' }, at: 5 }),
+      expense('c', 100, 'io', { io: 100 }, { custom: { name: 'Cane', emoji: '🐶' }, at: 3 }),
+      expense('d', 100, 'io', { io: 100 }, { category: 'spesa', at: 9 }),
+    ])
+    expect(list).toEqual([
+      { name: 'palestra', emoji: '💪' },
+      { name: 'Cane', emoji: '🐶' },
+    ])
   })
 })

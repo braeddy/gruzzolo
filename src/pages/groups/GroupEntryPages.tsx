@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
+import { NewCategory } from '../../components/NewCategory'
 import { FileEditor } from '../../components/GroupFiles'
 import { deleteAttachment, maxFiles, uploadAttachment } from '../../lib/attachments'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -11,9 +13,9 @@ import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { DateChoice, MemberPicker } from '../../components/groupParts'
 import { Button, Disclosure, ErrorMessage, SaveButton, Segmented, TextField } from '../../components/ui'
-import { newId, type GroupCategory, type GroupFile, type GroupMember, type SplitMode } from '../../lib/db'
+import { db, newId, type GroupCategory, type GroupFile, type GroupMember, type SplitMode } from '../../lib/db'
 import { dayLabel, today } from '../../lib/dates'
-import { computeSplit, groupCategories, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
+import { computeSplit, customCategories, expenseCategory, groupCategories, guessGroupCategory, saveRecords, splitByItems, splitEqually, useGroup, type ReceiptItem } from '../../lib/groups'
 import { centsToInput, eur, parseAmount } from '../../lib/money'
 
 const bigAmount =
@@ -48,6 +50,9 @@ export function GroupExpensePage() {
   const [custom, setCustom] = useState<Record<string, string>>({})
   const [category, setCategory] = useState<GroupCategory>('altro')
   const [categoryTouched, setCategoryTouched] = useState(false)
+  // una categoria scritta da voi («Palestra»): se c'è, vale lei e non quella fissa
+  const [ownCategory, setOwnCategory] = useState<{ name: string; emoji: string } | null>(null)
+  const [creating, setCreating] = useState(false)
   const [date, setDate] = useState(today())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,6 +83,7 @@ export function GroupExpensePage() {
       setPaidBy(existing.paidBy)
       setAmong(Object.keys(existing.shares).filter((m) => existing.shares[m] > 0))
       setCategory(existing.category)
+      setOwnCategory(existing.custom ?? null)
       setCategoryTouched(true)
       setDate(existing.date)
       setFiles(existing.files ?? [])
@@ -120,6 +126,17 @@ export function GroupExpensePage() {
   const chosen = people.map((m) => m.id).filter((m) => among.includes(m))
   const typed = Object.fromEntries(chosen.map((m) => [m, mode === 'cifre' ? (parseAmount(custom[m] ?? '') ?? 0) : parseNumber(custom[m] ?? '')]))
   const { shares, problem } = computeSplit(cents, mode, chosen, typed)
+  const shown = expenseCategory({ category, custom: ownCategory ?? undefined })
+  const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  // quelle già usate nel gruppo, più quella di questa spesa se è nuova
+  const ownList = customCategories(state.expenses)
+  if (ownCategory && !ownList.some((c) => sameName(c.name, ownCategory.name))) ownList.unshift(ownCategory)
+
+  function pickCategory(c: GroupCategory, own: { name: string; emoji: string } | null) {
+    setCategory(c)
+    setOwnCategory(own)
+    setCategoryTouched(true)
+  }
 
   function toggleAmong(m: string) {
     setAmong(among.includes(m) ? among.filter((x) => x !== m) : [...among, m])
@@ -200,7 +217,9 @@ export function GroupExpensePage() {
         shares: Object.fromEntries(Object.entries(shares).filter(([, v]) => v > 0)),
         split: mode === 'percentuali' || mode === 'quote' ? { mode, values: typed } : undefined,
         date,
-        category,
+        // con una categoria scritta da voi quella fissa resta «altro»: è ciò che vede chi ha una versione vecchia
+        category: ownCategory ? 'altro' : category,
+        custom: ownCategory ?? undefined,
         files: files.length ? files : undefined,
       },
     ])
@@ -292,24 +311,44 @@ export function GroupExpensePage() {
 
         {/* il tipo si indovina dal titolo e il giorno quasi sempre è oggi: si aprono solo se serve cambiarli */}
         <div className="overflow-hidden rounded-2xl bg-card">
-          <Disclosure summary={`${groupCategories[category].emoji} ${groupCategories[category].label} · ${dayLabel(date)}`}>
+          <Disclosure summary={`${shown.emoji} ${shown.label} · ${dayLabel(date)}`}>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(groupCategories) as GroupCategory[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => {
-                    setCategory(c)
-                    setCategoryTouched(true)
-                  }}
-                  aria-pressed={category === c}
-                  className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-base font-medium ${category === c ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}
-                >
-                  <span aria-hidden="true">{groupCategories[c].emoji}</span>
+                <CategoryChip key={c} on={!ownCategory && category === c} onClick={() => pickCategory(c, null)} emoji={groupCategories[c].emoji}>
                   {groupCategories[c].label}
-                </button>
+                </CategoryChip>
               ))}
+              {ownList.map((c) => (
+                <CategoryChip key={c.name} on={!!ownCategory && sameName(ownCategory.name, c.name)} onClick={() => pickCategory('altro', c)} emoji={c.emoji}>
+                  {c.name}
+                </CategoryChip>
+              ))}
+              {/* la categoria che manca si crea qui, come in «Aggiungi»: la vedono tutti nel gruppo */}
+              {!creating && (
+                <CategoryChip on={false} onClick={() => setCreating(true)}>
+                  <Plus className="size-5" aria-hidden="true" />
+                  Nuova
+                </CategoryChip>
+              )}
             </div>
+            {creating && (
+              <NewCategory
+                income={false}
+                // se il titolo è una parola o due («palestra»), è probabilmente il nome che cerchi
+                initialName={/\d/.test(title) || title.trim().split(/\s+/).length > 2 ? '' : title.trim().charAt(0).toUpperCase() + title.trim().slice(1)}
+                onCreated={async (cid) => {
+                  // la stessa categoria entra anche tra le tue, così la tua parte nel mese finisce lì
+                  const c = await db.categories.get(cid)
+                  if (c) {
+                    const fixed = (Object.keys(groupCategories) as GroupCategory[]).find((k) => sameName(groupCategories[k].label, c.name) || sameName(groupCategories[k].personal, c.name))
+                    if (fixed) pickCategory(fixed, null)
+                    else pickCategory('altro', { name: c.name, emoji: c.emoji })
+                  }
+                  setCreating(false)
+                }}
+                onCancel={() => setCreating(false)}
+              />
+            )}
             <div className="mt-3">
               <DateChoice value={date} onChange={setDate} />
             </div>
@@ -494,5 +533,14 @@ function ItemSplit({
         </Button>
       </div>
     </div>
+  )
+}
+
+function CategoryChip({ on, onClick, emoji, children }: { on: boolean; onClick: () => void; emoji?: string; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-base font-medium ${on ? 'bg-brand text-white' : 'bg-ink/[.07]'}`}>
+      {emoji && <span aria-hidden="true">{emoji}</span>}
+      {children}
+    </button>
   )
 }

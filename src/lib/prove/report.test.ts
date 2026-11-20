@@ -3,7 +3,7 @@ import { catId, data, tx } from './dati'
 import { checkGoal, compareItems, fixedLine, groupReport, groupReportText, monthReport, suggestGoal, yearReport } from '../report'
 import { groupState, splitByItems } from '../groups'
 import { monthOf, shiftMonth, today } from '../dates'
-import type { GroupExpense, GroupMember } from '../db'
+import type { GroupExpense, GroupMember, GroupRecord } from '../db'
 
 // I resoconti: le cifre della pagina, del PDF e del messaggio per il gruppo vengono tutte da qui.
 
@@ -119,5 +119,23 @@ describe('resoconto di un gruppo', () => {
     const text = groupReportText(rep)
     expect(text).toContain('Resoconto «Vacanza»')
     expect(text).toContain('Marco dà')
+  })
+})
+
+describe('resoconto di un gruppo con categorie scritte da voi', () => {
+  it('ogni categoria scritta ha la sua riga, anche con maiuscole diverse', () => {
+    const records: GroupRecord[] = [
+      { type: 'info', name: 'Casa', emoji: '🏠', createdAt: '2026-01-01T00:00:00Z', at: 1, by: 'io' },
+      { type: 'member', id: 'io', name: 'Sara', joinedAt: '2026-01-01T00:00:00Z', at: 1, by: 'io' },
+      { type: 'member', id: 'mm', name: 'Marco', joinedAt: '2026-01-02T00:00:00Z', at: 1, by: 'io' },
+      { type: 'expense', id: 'e1', title: 'Croccantini', amount: 3000, paidBy: 'io', shares: { io: 1500, mm: 1500 }, date: '2026-11-02', category: 'altro', custom: { name: 'Cane', emoji: '🐶' }, at: 2, by: 'io' },
+      { type: 'expense', id: 'e2', title: 'Veterinario', amount: 5000, paidBy: 'mm', shares: { io: 2500, mm: 2500 }, date: '2026-11-03', category: 'altro', custom: { name: 'cane', emoji: '🐶' }, at: 3, by: 'mm' },
+      { type: 'expense', id: 'e3', title: 'Pizza', amount: 2000, paidBy: 'io', shares: { io: 1000, mm: 1000 }, date: '2026-11-04', category: 'ristoranti', at: 4, by: 'io' },
+    ]
+    const rep = groupReport(groupState(records, 'io'), 'io')
+    expect(rep.categories.map((c) => [c.label, c.emoji, c.amount])).toEqual([
+      ['Cane', '🐶', 8000],
+      ['Ristoranti', '🍕', 2000],
+    ])
   })
 })
