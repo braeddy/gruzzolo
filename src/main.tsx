@@ -10,6 +10,7 @@ import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
 import { applyGlass } from './lib/glass'
 import { startAnalytics } from './lib/analytics'
+import { refreshReminder } from './lib/push'
 
 // testo, tema e vetro scelti nel Profilo → Aspetto (prima di disegnare, così non "saltano")
 applyTextSize()
@@ -41,6 +42,9 @@ watchUpdates()
 
 // quante persone usano l'app: solo un conteggio anonimo delle aperture (analytics.ts)
 startAnalytics()
+
+// promemoria la sera: il telefono riconferma al server il suo indirizzo per le notifiche (push.ts)
+void refreshReminder()
 
 async function start() {
   await ensureCategories()

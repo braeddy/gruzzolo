@@ -250,6 +250,20 @@ async function push(req: Request, env: Env) {
     await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(id).run()
     return json({ ok: true })
   }
+  // «Mandami una notifica di prova»: subito, solo a un telefono già iscritto. Dice come ha risposto il servizio
+  // delle notifiche (Apple, Google...), così si capisce se il problema è sul server o sul telefono
+  if (body.action === 'test') {
+    const s = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE id = ?').bind(id).first<{ endpoint: string; p256dh: string; auth: string }>()
+    if (!s) return json({ error: 'missing' }, 404)
+    if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return json({ error: 'vapid' }, 503)
+    const vapid = { publicKey: env.VAPID_PUBLIC, privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK) as JsonWebKey, subject: env.VAPID_SUBJECT ?? 'https://gruzzolo.app' }
+    const status = await sendPush(s, JSON.stringify({ title: 'Gruzzolo', body: 'Prova riuscita: il promemoria arriva così.', url: '/impostazioni/promemoria' }), vapid)
+    if (status === 404 || status === 410) {
+      await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(id).run()
+      return json({ error: 'gone', status }, 410)
+    }
+    return json({ ok: status < 300, status })
+  }
   const { p256dh, auth } = body.keys ?? {}
   const hour = Number(body.hour)
   if (typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) return json({ error: 'keys' }, 400)

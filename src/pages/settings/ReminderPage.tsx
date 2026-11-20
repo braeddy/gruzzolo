@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Screen } from '../../components/Screen'
 import { Button, ErrorMessage, Notice, SelectField } from '../../components/ui'
-import { disableReminder, enableReminder, pushSupport, reminderHour } from '../../lib/push'
+import { disableReminder, enableReminder, pushSupport, reminderHour, testReminder } from '../../lib/push'
 
 const hours = Array.from({ length: 24 }, (_, h) => h)
 
@@ -22,6 +22,21 @@ export function ReminderPage() {
       await enableReminder(h)
       setHour(h)
       setDone(`Fatto: ogni giorno alle ${h}:00 ti arriva il promemoria.`)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** la prova arriva subito: se non compare, il problema è nelle impostazioni del telefono */
+  async function test() {
+    setError('')
+    setDone('')
+    setBusy(true)
+    try {
+      await testReminder()
+      setDone('Mandata: deve comparire tra pochi secondi. Se non arriva, guarda «Non arriva?» qui sotto.')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -73,6 +88,9 @@ export function ReminderPage() {
                     Sposta alle {choice}:00
                   </Button>
                 )}
+                <Button variant="secondary" onClick={test} busy={busy} className="w-full">
+                  Mandami una notifica di prova
+                </Button>
                 <Button variant="secondary" onClick={turnOff} busy={busy} className="w-full">
                   Spegni
                 </Button>
@@ -81,6 +99,24 @@ export function ReminderPage() {
             {done && <p className="text-base text-good-ink">{done}</p>}
             {error && <ErrorMessage>{error}</ErrorMessage>}
           </div>
+        )}
+
+        {support === 'ok' && hour !== null && (
+          <section className="rounded-2xl bg-card p-4 text-base">
+            <h2 className="text-lg font-bold">Non arriva?</h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5">
+              <li>
+                In <strong>Impostazioni → Notifiche → Gruzzolo</strong> le notifiche devono essere consentite, con «Blocco schermo» e «Banner» accesi.
+              </li>
+              <li>
+                Se Gruzzolo è nel <strong>Riepilogo programmato</strong>, la notifica arriva solo all’ora del riepilogo: toglila da lì.
+              </li>
+              <li>
+                Una <strong>Full immersion</strong> (Non disturbare, Sonno…) accesa a quell’ora la nasconde.
+              </li>
+              <li>Se hai tolto e rimesso Gruzzolo sulla schermata Home, apri l’app una volta: il promemoria si sistema da solo.</li>
+            </ul>
+          </section>
         )}
 
         <p className="text-sm text-muted">

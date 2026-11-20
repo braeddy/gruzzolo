@@ -37,6 +37,12 @@ async function post(body: unknown) {
   if (!res.ok) throw new Error('Il server dei promemoria non risponde: riprova tra poco.')
 }
 
+/** l'iscrizione alle notifiche di questo telefono, per il server */
+function subscriptionBody(sub: PushSubscription, hour: number) {
+  const json = sub.toJSON()
+  return { action: 'subscribe', endpoint: json.endpoint, keys: json.keys, hour, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }
+}
+
 /** accende (o sposta) il promemoria: chiede il permesso, va chiamata dal tocco */
 export async function enableReminder(hour: number) {
   if (pushSupport() !== 'ok') throw new Error('Su questo dispositivo le notifiche non si possono usare.')
@@ -44,9 +50,40 @@ export async function enableReminder(hour: number) {
   if (permission !== 'granted') throw new Error('Senza il permesso per le notifiche il promemoria non può arrivare. Puoi darlo nelle impostazioni del telefono, alla voce Gruzzolo.')
   const reg = await navigator.serviceWorker.ready
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(vapidPublic) }))
-  const json = sub.toJSON()
-  await post({ action: 'subscribe', endpoint: json.endpoint, keys: json.keys, hour, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  await post(subscriptionBody(sub, hour))
   writeSetting(key, String(hour))
+}
+
+/**
+ * All'apertura dell'app: se il promemoria è acceso, il telefono riconferma al server il suo indirizzo per le notifiche.
+ * iPhone a volte lo cambia (per esempio togliendo e rimettendo l'app sulla schermata Home) e il server continuava a
+ * scrivere a quello vecchio; così si aggiorna anche il fuso orario se si viaggia. Senza permesso o senza rete non fa niente.
+ */
+export async function refreshReminder() {
+  const hour = reminderHour()
+  if (hour === null || pushSupport() !== 'ok' || Notification.permission !== 'granted') return
+  try {
+    const reg = await navigator.serviceWorker.ready
+    const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(vapidPublic) }))
+    await post(subscriptionBody(sub, hour))
+  } catch {
+    // ci si riprova alla prossima apertura
+  }
+}
+
+/** «Mandami una notifica di prova»: il server la manda subito a questo telefono */
+export async function testReminder() {
+  if (Notification.permission !== 'granted') throw new Error('Le notifiche per Gruzzolo sono spente: accendile in Impostazioni → Notifiche → Gruzzolo, poi riattiva il promemoria qui.')
+  const reg = await navigator.serviceWorker.ready
+  const sub = await reg.pushManager.getSubscription()
+  const hour = reminderHour()
+  if (!sub || hour === null) throw new Error('Su questo telefono il promemoria non è più attivo: tocca «Spegni» e poi riattivalo.')
+  // prima ci si assicura che il server abbia l'indirizzo giusto, poi si chiede la prova
+  await post(subscriptionBody(sub, hour))
+  const res = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test', endpoint: sub.endpoint }) })
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: number; error?: string }
+  if (data.error === 'gone') throw new Error('Il servizio delle notifiche dice che questo telefono non le riceve più: tocca «Spegni» e poi riattiva il promemoria.')
+  if (!res.ok || !data.ok) throw new Error(`Il servizio delle notifiche ha rifiutato la prova${data.status ? ` (codice ${data.status})` : ''}. Riprova tra poco.`)
 }
 
 export async function disableReminder() {
