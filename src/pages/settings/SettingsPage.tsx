@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { Bell, Bot, ChevronRight, Info, LayoutDashboard, Lock, Mic, Palette, RefreshCw, SaveAll, ShieldCheck, Tags, Wallet } from 'lucide-react'
+import { Bell, Bot, ChevronRight, Info, LayoutDashboard, Lock, Mic, Palette, RefreshCw, SaveAll, Share2, ShieldCheck, Tags, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { icons } from '../../components/icons'
 import { MeAvatar } from '../../components/ProfileButton'
-import { RowLink, Section } from '../../components/ui'
+import { RowButton, RowLink, Section } from '../../components/ui'
+import { shareText } from '../../components/groupParts'
 import { daysBetween, today } from '../../lib/dates'
 import { providers } from '../../lib/ai'
 import { reminderHour } from '../../lib/push'
@@ -35,6 +37,10 @@ export function SettingsPage() {
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
       </Link>
+
+      <Section>
+        <InviteRow />
+      </Section>
 
       <Section title="Account e dispositivi">
         <RowLink to="/impostazioni/sincronizzazione" icon={RefreshCw} value={sync ? 'Attiva' : 'No'}>
@@ -87,5 +93,35 @@ export function SettingsPage() {
         </RowLink>
       </Section>
     </Screen>
+  )
+}
+
+/** il messaggio per chi non ha ancora Gruzzolo: cos'è, il link e come metterla sulla schermata Home dell'iPhone */
+export function appInviteText(link: string) {
+  return [
+    'Ti consiglio Gruzzolo: per vedere quanto spendi nel mese e dividere le spese con gli amici. È gratis, senza account, e i dati restano sul tuo telefono.',
+    link,
+    'Su iPhone aprilo con Safari, tocca Condividi e poi «Aggiungi alla schermata Home».',
+  ].join('\n')
+}
+
+/** «Invita un amico»: si apre la condivisione del telefono (WhatsApp, Messaggi...); dove non c'è, il messaggio si copia */
+function InviteRow() {
+  const [done, setDone] = useState<'' | 'copiato' | 'errore'>('')
+  async function invite() {
+    const how = await shareText(appInviteText(location.origin))
+    if (how === 'copiato' || how === 'errore') {
+      setDone(how)
+      setTimeout(() => setDone(''), 3000)
+    }
+  }
+  return (
+    <RowButton
+      icon={Share2}
+      onClick={invite}
+      detail={done === 'copiato' ? 'Messaggio copiato: incollalo dove vuoi' : done === 'errore' ? 'Non riesco a preparare il messaggio' : 'Manda il link di Gruzzolo a chi vuoi'}
+    >
+      Invita un amico
+    </RowButton>
   )
 }
