@@ -6,8 +6,18 @@ import { readSetting, writeSetting } from './storage'
 
 const key = 'gruzzolo-vetro'
 
+/**
+ * Su Android il vetro parte spento (si riaccende da Aspetto): Chrome su Android ricalcola la sfocatura a ogni movimento
+ * del dito e sui telefoni medi l'app si «bloccava» per qualche secondo, poi ripartiva piano piano. Safari su iPhone la
+ * fa molto più leggera.
+ */
+export function glassByDefault(userAgent = navigator.userAgent): boolean {
+  return !/Android/i.test(userAgent)
+}
+
 export function getGlass(): boolean {
-  return readSetting(key) !== 'no'
+  const saved = readSetting(key)
+  return saved ? saved !== 'no' : glassByDefault()
 }
 
 export function applyGlass(on = getGlass()) {
