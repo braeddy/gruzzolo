@@ -11,6 +11,7 @@ import { applyTheme, watchTheme } from './lib/theme'
 import { applyGlass } from './lib/glass'
 import { startAnalytics } from './lib/analytics'
 import { refreshReminder } from './lib/push'
+import { startFixedReminders } from './lib/fixedReminders'
 
 // testo, tema e vetro scelti nel Profilo → Aspetto (prima di disegnare, così non "saltano")
 applyTextSize()
@@ -45,6 +46,8 @@ startAnalytics()
 
 // promemoria la sera: il telefono riconferma al server il suo indirizzo per le notifiche (push.ts)
 void refreshReminder()
+// avvisi delle spese fisse: l'app prepara i testi che il telefono mostra con il promemoria (fixedReminders.ts)
+startFixedReminders()
 
 async function start() {
   await ensureCategories()

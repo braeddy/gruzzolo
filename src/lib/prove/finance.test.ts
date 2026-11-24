@@ -3,6 +3,8 @@ import { catId, conto, data, monthly, recurring, tx } from './dati'
 import { balances, emergency, monthFlow, newestFirst, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
+import { fixedNotices } from '../fixedReminders'
+import type { Recurring } from '../db'
 
 // Prove sui calcoli: se un numero cambia senza volerlo, qui si rompe subito qualcosa.
 
@@ -303,5 +305,33 @@ describe('ordine dei movimenti', () => {
       { id: 'b', date: '2026-11-20', createdAt: '2026-11-20T12:00:00.000Z' },
     ]
     expect([...list].sort(newestFirst).map((t) => t.id)).toEqual(['m', 'a', 'b', 'z'])
+  })
+})
+
+describe('avvisi delle spese fisse', () => {
+  const r = (over: Partial<Recurring>): Recurring => ({ id: 'aff', kind: 'uscita', amount: 65000, accountId: 'conto', note: 'Affitto', frequency: 'mensile', nextDate: '2026-12-01', active: true, createdAt: '', ...over })
+  const prefs = { on: true, before: 1, skip: [] }
+
+  it('avvisa il giorno prima, per ogni mese, solo per le uscite attive', () => {
+    const list = [r({}), r({ id: 'stip', kind: 'entrata', note: 'Stipendio' }), r({ id: 'off', active: false })]
+    const n = fixedNotices(list, [], prefs, '2026-11-24', 60)
+    expect(n.map((x) => [x.day, x.due])).toEqual([
+      ['2026-11-30', '2026-12-01'],
+      ['2026-12-31', '2027-01-01'],
+    ])
+    expect(n[0].title).toBe(`Domani: Affitto, ${eur(65000)}`)
+  })
+
+  it('mette insieme le spese dello stesso giorno e salta quelle tolte', () => {
+    const list = [r({}), r({ id: 'net', note: 'Netflix', amount: 1299 }), r({ id: 'gym', note: 'Palestra', amount: 4000 })]
+    const [first] = fixedNotices(list, [], { on: true, before: 0, skip: ['gym'] }, '2026-11-24', 10)
+    expect(first.day).toBe('2026-12-01')
+    expect(first.title).toBe(`Oggi: 2 spese fisse, ${eur(66299)}`)
+    expect(first.body).toBe(`Affitto ${eur(65000)} · Netflix ${eur(1299)}`)
+  })
+
+  it('spento o già passato, niente avvisi', () => {
+    expect(fixedNotices([r({})], [], { ...prefs, on: false }, '2026-11-24')).toEqual([])
+    expect(fixedNotices([r({ nextDate: '2026-11-24' })], [], prefs, '2026-11-24', 5)).toEqual([])
   })
 })

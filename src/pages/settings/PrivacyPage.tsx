@@ -68,6 +68,10 @@ export function PrivacyPage() {
             Il server conserva soltanto l’indirizzo a cui mandare la notifica su quel telefono, l’ora scelta e il fuso orario. Il messaggio è sempre lo stesso e
             non contiene nessun dato dei tuoi conti.
           </p>
+          <p>
+            Anche l’avviso delle spese fisse resta sul telefono: quando arriva il promemoria, è il telefono a guardare se c’è un affitto o un abbonamento in arrivo e
+            a scriverlo. Il server non sa quali spese fisse hai.
+          </p>
         </Block>
 
         <Block icon={SaveAll} title="Backup">

@@ -71,7 +71,7 @@ export function SettingsPage() {
           Cosa vedere nella pagina del mese
         </RowLink>
         <RowLink to="/impostazioni/promemoria" icon={Bell} value={reminderHour() === null ? 'No' : `alle ${reminderHour()}:00`}>
-          Promemoria la sera
+          Promemoria
         </RowLink>
         <RowLink to="/impostazioni/siri" icon={Mic}>
           Scorciatoia per Siri

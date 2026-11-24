@@ -257,7 +257,7 @@ async function push(req: Request, env: Env) {
     if (!s) return json({ error: 'missing' }, 404)
     if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return json({ error: 'vapid' }, 503)
     const vapid = { publicKey: env.VAPID_PUBLIC, privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK) as JsonWebKey, subject: env.VAPID_SUBJECT ?? 'https://gruzzolo.app' }
-    const status = await sendPush(s, JSON.stringify({ title: 'Gruzzolo', body: 'Prova riuscita: il promemoria arriva così.', url: '/impostazioni/promemoria' }), vapid)
+    const status = await sendPush(s, JSON.stringify({ title: 'Gruzzolo', body: 'Prova riuscita: il promemoria arriva così.', url: '/impostazioni/promemoria', kind: 'prova' }), vapid)
     if (status === 404 || status === 410) {
       await env.DB.prepare('DELETE FROM push_subs WHERE id = ?').bind(id).run()
       return json({ error: 'gone', status }, 410)
