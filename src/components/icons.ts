@@ -5,6 +5,9 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  Compass,
+  Lightbulb,
+  Scale,
   ChartColumn,
   ChartNoAxesColumn,
   PiggyBank,
@@ -55,4 +58,8 @@ export const icons = {
   categorie: ChartNoAxesColumn,
   andamento: ChartColumn,
   chiusura: CalendarCheck,
+  // i riquadri da aggiungere alla pagina del mese
+  segnali: Lightbulb,
+  mossa: Compass,
+  metodo: Scale,
 } satisfies Record<string, LucideIcon>
