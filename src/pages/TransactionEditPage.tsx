@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { Screen } from '../components/Screen'
 import { Splash } from '../components/Splash'
-import { Button, ButtonLink, Chip, Disclosure, ErrorMessage, Notice, SaveButton, Segmented, SelectField } from '../components/ui'
+import { Button, ButtonLink, Chip, ErrorMessage, Notice, SaveButton, Segmented, SelectField } from '../components/ui'
 import { TxAdvice } from '../components/TxAdvice'
 import { describeTx } from '../components/TxRow'
 import { groupOfTransaction } from '../lib/groups'
@@ -15,7 +15,7 @@ import { NewCategory } from '../components/NewCategory'
 import { parseWithAi } from '../lib/assistant'
 import { db, newId, nowIso, type Frequency, type Transaction, type TxKind } from '../lib/db'
 import { addDays, today } from '../lib/dates'
-import { isLiquid } from '../lib/finance'
+import { balances, isLiquid } from '../lib/finance'
 import { findCategory, frequencies, mainAccount } from '../lib/labels'
 import { centsToInput, parseAmount } from '../lib/money'
 import { deleteTransaction, nextOccurrence, saveTransaction } from '../lib/ops'
@@ -158,9 +158,17 @@ export function TransactionEditPage() {
   const shown = allCategories ? ranked : ranked.filter((c, i) => i < 7 || c.id === categoryId)
 
   const liquidFirst = [...accounts].sort((a, b) => Number(isLiquid(b)) - Number(isLiquid(a)))
-  // spese ed entrate passano da conti e contanti: i salvadanai si scelgono solo per spostare i soldi
-  const sources = kind === 'trasferimento' ? liquidFirst : liquidFirst.filter((a) => isLiquid(a) || a.id === accountId)
-  const moreOptions = (kind !== 'trasferimento' && sources.length > 1) || !id
+  // le entrate arrivano su conti e contanti; una spesa può anche uscire da un salvadanaio (le monete del salvadanaio vero,
+  // prese per un piccolo acquisto): è una spesa come le altre e il salvadanaio scende
+  const sources =
+    kind === 'trasferimento'
+      ? liquidFirst
+      : liquidFirst.filter((a) => isLiquid(a) || (kind === 'uscita' && a.kind === 'salvadanaio') || a.id === accountId)
+  const saved = id ? data.transactions.find((t) => t.id === id) : undefined
+  const fromPot = kind === 'uscita' ? sources.find((a) => a.id === accountId && a.kind === 'salvadanaio') : undefined
+  // dentro il salvadanaio non c'è abbastanza: lo si dice, ma si può salvare lo stesso (magari non avevi segnato tutto)
+  const potLeft = fromPot ? (balances(data).get(fromPot.id) ?? 0) + (saved?.accountId === fromPot.id && saved.kind === 'uscita' ? saved.amount : 0) : 0
+  const potShort = fromPot && (parseAmount(amount) ?? 0) > potLeft
 
   function setMode(m: Mode) {
     setKind(m)
@@ -367,6 +375,25 @@ export function TransactionEditPage() {
           </fieldset>
         )}
 
+        {/* da dove escono i soldi, subito sotto la categoria: conto, contanti o (per le spese) un salvadanaio */}
+        {kind !== 'trasferimento' && sources.length > 1 && (
+          <fieldset>
+            <legend className="mb-2 text-base font-medium">{kind === 'entrata' ? 'Sul conto' : sources.some((a) => a.kind === 'salvadanaio') ? 'Da dove li prendi' : 'Dal conto'}</legend>
+            <div className="flex flex-wrap gap-2">
+              {sources.map((a) => (
+                <Chip key={a.id} active={accountId === a.id} onClick={() => setAccountId(a.id)}>
+                  {a.emoji} {a.name}
+                </Chip>
+              ))}
+            </div>
+            {potShort && fromPot && (
+              <p className="mt-2 text-sm text-warn-ink">
+                In «{fromPot.name}» risultano {eur(Math.max(0, potLeft))}: se ci sono più monete, puoi salvare lo stesso.
+              </p>
+            )}
+          </fieldset>
+        )}
+
         {kind === 'trasferimento' && (
           <>
             <fieldset>
@@ -395,15 +422,18 @@ export function TransactionEditPage() {
           </>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip active={date === today()} onClick={() => setDate(today())}>
-            Oggi
-          </Chip>
-          <Chip active={date === addDays(today(), -1)} onClick={() => setDate(addDays(today(), -1))}>
-            Ieri
-          </Chip>
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Altro giorno" className="h-11 rounded-full bg-ink/[.07] px-3 text-base" />
-        </div>
+        <fieldset>
+          <legend className="mb-2 text-base font-medium">Quando</legend>
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip active={date === today()} onClick={() => setDate(today())}>
+              Oggi
+            </Chip>
+            <Chip active={date === addDays(today(), -1)} onClick={() => setDate(addDays(today(), -1))}>
+              Ieri
+            </Chip>
+            <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Altro giorno" className="h-11 rounded-full bg-ink/[.07] px-3 text-base" />
+          </div>
+        </fieldset>
 
         {/* la scorciatoia per i gruppi: cifra e nota già scritte passano con te */}
         {!id && kind === 'uscita' && data.groups.length > 0 && (
@@ -422,37 +452,18 @@ export function TransactionEditPage() {
           </div>
         )}
 
-        {moreOptions && (
-          <div className="overflow-hidden rounded-2xl bg-card">
-            <Disclosure summary="Altre opzioni">
-              <div className="space-y-4">
-                {kind !== 'trasferimento' && sources.length > 1 && (
-                  <fieldset>
-                    <legend className="mb-2 text-base font-medium">{kind === 'entrata' ? 'Sul conto' : 'Dal conto'}</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {sources.map((a) => (
-                        <Chip key={a.id} active={accountId === a.id} onClick={() => setAccountId(a.id)}>
-                          {a.emoji} {a.name}
-                        </Chip>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
-                {!id && (
-                  <SelectField label="Si ripete" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | '')}>
-                    <option value="">Mai</option>
-                    {(Object.keys(frequencies) as Frequency[])
-                      .filter((f) => f !== 'personalizzata')
-                      .map((f) => (
-                        <option key={f} value={f}>
-                          {frequencies[f]}
-                        </option>
-                      ))}
-                  </SelectField>
-                )}
-              </div>
-            </Disclosure>
-          </div>
+        {/* una volta stava in «Altre opzioni»: si vede sempre, così non si dimentica (scelta del proprietario) */}
+        {!id && (
+          <SelectField label="Si ripete" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | '')}>
+            <option value="">Mai</option>
+            {(Object.keys(frequencies) as Frequency[])
+              .filter((f) => f !== 'personalizzata')
+              .map((f) => (
+                <option key={f} value={f}>
+                  {frequencies[f]}
+                </option>
+              ))}
+          </SelectField>
         )}
 
         {error && <ErrorMessage>{error}</ErrorMessage>}

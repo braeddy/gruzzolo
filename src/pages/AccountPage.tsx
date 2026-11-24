@@ -81,9 +81,13 @@ export function AccountPage() {
       )}
 
       {isPot ? (
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <ButtonLink to={`/nuovo?tipo=trasferimento&verso=${a.id}`}>Metti dentro</ButtonLink>
-          <ButtonLink to={`/nuovo?tipo=trasferimento&conto=${a.id}`} variant="secondary">
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <ButtonLink size="sm" to={`/nuovo?tipo=trasferimento&verso=${a.id}`}>Metti dentro</ButtonLink>
+          {/* una spesa pagata con i soldi del salvadanaio: conta come spesa e il salvadanaio scende */}
+          <ButtonLink size="sm" to={`/nuovo?conto=${a.id}`} variant="secondary">
+            Spendi
+          </ButtonLink>
+          <ButtonLink size="sm" to={`/nuovo?tipo=trasferimento&conto=${a.id}`} variant="secondary">
             Togli
           </ButtonLink>
         </div>

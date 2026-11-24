@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, monthly, recurring, tx } from './dati'
-import { balances, emergency, monthFlow, newestFirst, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { balances, emergency, monthFlow, newestFirst, monthSpending, monthSaved, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 import { fixedNotices } from '../fixedReminders'
@@ -348,5 +348,24 @@ describe('pulsanti del riquadro del mese', () => {
     expect(pickHeroButtons(null)).toEqual(['budget', 'fisse', 'salvadanai'])
     expect(pickHeroButtons(['metodo', 'vecchio' as never, 'budget'])).toEqual(['metodo', 'budget'])
     expect(pickHeroButtons([])).toEqual([])
+  })
+})
+
+describe('spesa pagata con il salvadanaio', () => {
+  it('il salvadanaio scende, la spesa conta nel mese e il messo da parte resta quello', () => {
+    const pot = { ...conto, id: 'pot', name: 'Salvadanaio', kind: 'salvadanaio' as const, emoji: '🐷', initialBalance: 0, order: 3 }
+    const t = today()
+    const d = data({
+      accounts: [conto, pot],
+      transactions: [
+        tx({ amount: 2000, date: t, kind: 'trasferimento', toAccountId: 'pot' }),
+        tx({ amount: 350, date: t, accountId: 'pot', categoryId: catId('Altro') }),
+      ],
+    })
+    const bal = balances(d)
+    expect(bal.get('pot')).toBe(2000 - 350)
+    expect(bal.get('conto')).toBe(100000 - 2000)
+    expect(monthTotals(d, monthOf(t)).expense).toBe(350)
+    expect(monthSaved(d, monthOf(t)).saved).toBe(2000)
   })
 })
