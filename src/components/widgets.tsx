@@ -17,6 +17,7 @@ import {
   monthSaved,
   monthSpending,
   monthTotals,
+  accountsMonth,
   spentUntil,
   occurrences,
   pots,
@@ -462,6 +463,54 @@ export function GroupsWidget() {
             {v.unread > 0 && <span className="ml-2 inline-block size-2 rounded-full bg-friends align-middle" aria-label={`${v.unread} novità`} />}
           </span>
           <BalanceInline balance={v.state.myBalance} />
+        </Link>
+      ))}
+    </Widget>
+  )
+}
+
+// ---------- conti ----------
+
+/** il mese conto per conto: quanto è uscito e quanto è entrato da ognuno (mai il saldo). Si tocca un conto per i suoi movimenti */
+export function AccountsWidget({ data, month }: { data: Data; month: string }) {
+  const rows = accountsMonth(data, month)
+  const total = rows.reduce((s, r) => s + r.out, 0)
+  if (rows.length < 2) {
+    return (
+      <Widget title="Conti del mese">
+        <p className="text-base text-muted">
+          Hai un solo conto: tutte le spese escono da lì. Se paghi anche in contanti o con un’altra carta, aggiungila da{' '}
+          <Link to="/impostazioni/conti" className="font-semibold text-brand-ink">
+            Profilo → Conti
+          </Link>
+          .
+        </p>
+      </Widget>
+    )
+  }
+  return (
+    <Widget flush title="Conti del mese">
+      {rows.map(({ account: a, out, in: income, count }) => (
+        <Link key={a.id} to={`/conti/${a.id}`} className="block px-4 py-2.5 hover:bg-fill/50">
+          <span className="flex min-h-9 items-center gap-3">
+            <span className="w-7 shrink-0 text-center text-[1.375rem] leading-none" aria-hidden="true">
+              {a.emoji}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-medium">{a.name}</span>
+              <span className="block text-sm text-muted">
+                {count === 0 ? 'Nessun movimento' : count === 1 ? 'Un movimento' : `${count} movimenti`}
+                {income > 0 && <span className="text-in-ink"> · entrati {eur(income)}</span>}
+              </span>
+            </span>
+            <span className="shrink-0 text-right font-semibold tabular-nums">{out > 0 ? `−${eur(out)}` : '—'}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+          </span>
+          {total > 0 && (
+            <span className="mt-1.5 ml-10 block h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+              <span className="block h-full rounded-full bg-out" style={{ width: `${(out / total) * 100}%` }} />
+            </span>
+          )}
         </Link>
       ))}
     </Widget>

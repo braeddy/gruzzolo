@@ -23,6 +23,7 @@ const widgetIcons: Record<WidgetId, LucideIcon> = {
   mossa: icons.mossa,
   salvadanai: icons.salvadanai,
   metodo: icons.metodo,
+  conti: icons.conti,
 }
 
 const same = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i])

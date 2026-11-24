@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, monthly, recurring, tx } from './dati'
-import { balances, emergency, monthFlow, newestFirst, monthSpending, monthSaved, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { accountsMonth, balances, emergency, monthFlow, newestFirst, monthSpending, monthSaved, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 import { fixedNotices } from '../fixedReminders'
@@ -367,5 +367,28 @@ describe('spesa pagata con il salvadanaio', () => {
     expect(bal.get('conto')).toBe(100000 - 2000)
     expect(monthTotals(d, monthOf(t)).expense).toBe(350)
     expect(monthSaved(d, monthOf(t)).saved).toBe(2000)
+  })
+})
+
+describe('conti del mese', () => {
+  it('uscite ed entrate di ogni conto nel mese, senza saldo e senza i conti dei gruppi', () => {
+    const cassa = { ...conto, id: 'cassa', name: 'Contanti', kind: 'contanti' as const, order: 2 }
+    const amici = { ...conto, id: 'g', name: 'Amici', kind: 'gruppo' as const, order: 9 }
+    const t = today()
+    const d = data({
+      accounts: [conto, cassa, amici],
+      transactions: [
+        tx({ amount: 1000, date: t }),
+        tx({ amount: 4000, date: t, accountId: 'cassa' }),
+        tx({ amount: 50000, date: t, kind: 'entrata' }),
+        tx({ amount: 700, date: t, accountId: 'g' }),
+        tx({ amount: 9999, date: addDays(t, -40) }),
+      ],
+    })
+    const rows = accountsMonth(d, monthOf(t)).map((r) => [r.account.id, r.out, r.in, r.count])
+    expect(rows).toEqual([
+      ['cassa', 4000, 0, 1],
+      ['conto', 1000, 50000, 2],
+    ])
   })
 })

@@ -535,8 +535,9 @@ export type WidgetId =
   | 'mossa'
   | 'salvadanai'
   | 'metodo'
+  | 'conti'
 
-export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'metodo']
+export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi', 'scadenze', 'segnali', 'andamento', 'mossa', 'salvadanai', 'metodo', 'conti']
 
 /** Home essenziale: il resto si accende in Profilo → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
 export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi']

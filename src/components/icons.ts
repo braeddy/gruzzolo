@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   Compass,
+  Wallet,
   Lightbulb,
   Scale,
   ChartColumn,
@@ -62,4 +63,5 @@ export const icons = {
   segnali: Lightbulb,
   mossa: Compass,
   metodo: Scale,
+  conti: Wallet,
 } satisfies Record<string, LucideIcon>

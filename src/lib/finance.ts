@@ -101,6 +101,26 @@ export function pots(d: Data) {
   return activeAccounts(d).filter((a) => a.kind === 'salvadanaio')
 }
 
+/**
+ * il mese conto per conto: quanto è uscito (spese) e quanto è entrato. Mai il saldo: l'app ragiona sul mese.
+ * Ci sono i tuoi conti attivi e quelli archiviati che nel mese hanno movimenti, senza i conti dei gruppi;
+ * prima quelli da cui è uscito di più
+ */
+export function accountsMonth(d: Data, month: string) {
+  const rows = new Map(d.accounts.filter((a) => a.kind !== 'gruppo').map((a) => [a.id, { account: a, out: 0, in: 0, count: 0 }]))
+  for (const t of d.transactions) {
+    if (monthOf(t.date) !== month || (t.kind !== 'uscita' && t.kind !== 'entrata')) continue
+    const r = rows.get(t.accountId)
+    if (!r) continue
+    if (t.kind === 'uscita') r.out += t.amount
+    else r.in += t.amount
+    r.count++
+  }
+  return [...rows.values()]
+    .filter((r) => !r.account.archived || r.count > 0)
+    .sort((a, b) => b.out - a.out || b.in - a.in || a.account.order - b.account.order)
+}
+
 /** quanto c'è nei salvadanai e nei conti di risparmio: lì i soldi li sposti tu, quindi il conto torna */
 export function setAside(d: Data) {
   const bal = balances(d)

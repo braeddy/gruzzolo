@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Share, X } from 'lucide-react'
 import { Screen, iconButtonClass } from '../components/Screen'
 import { Splash } from '../components/Splash'
 import {
+  AccountsWidget,
   CategoriesWidget,
   GroupsWidget,
   InsightsWidget,
@@ -33,6 +34,7 @@ export const widgetLabels: Record<WidgetId, string> = {
   mossa: 'La tua prossima mossa',
   salvadanai: 'Salvadanai',
   metodo: 'Metodo di risparmio',
+  conti: 'Conti del mese',
 }
 
 const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
@@ -46,6 +48,7 @@ const render: Record<WidgetId, (d: Data, month: string) => ReactNode> = {
   mossa: (d) => <NextMoveWidget data={d} />,
   salvadanai: (d) => <PotsWidget data={d} />,
   metodo: (d) => <MethodWidget data={d} />,
+  conti: (d, m) => <AccountsWidget data={d} month={m} />,
 }
 
 /** riquadri scelti (quelli di versioni vecchie che non esistono più vengono ignorati) */
