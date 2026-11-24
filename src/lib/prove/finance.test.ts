@@ -4,6 +4,7 @@ import { balances, emergency, monthFlow, newestFirst, monthSpending, monthTotals
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 import { fixedNotices } from '../fixedReminders'
+import { heroRows, pickHeroButtons } from '../../components/heroButtons'
 import type { Recurring } from '../db'
 
 // Prove sui calcoli: se un numero cambia senza volerlo, qui si rompe subito qualcosa.
@@ -333,5 +334,19 @@ describe('avvisi delle spese fisse', () => {
   it('spento o già passato, niente avvisi', () => {
     expect(fixedNotices([r({})], [], { ...prefs, on: false }, '2026-11-24')).toEqual([])
     expect(fixedNotices([r({ nextDate: '2026-11-24' })], [], prefs, '2026-11-24', 5)).toEqual([])
+  })
+})
+
+describe('pulsanti del riquadro del mese', () => {
+  it('file il più possibile uguali, al massimo 3', () => {
+    const shape = (n: number) => heroRows(Array.from({ length: n }, (_, i) => i)).map((r) => r.length)
+    expect([1, 2, 3, 4, 5, 6].map(shape)).toEqual([[1], [2], [3], [2, 2], [3, 2], [3, 3]])
+    expect(shape(0)).toEqual([])
+  })
+
+  it('senza scelta quelli di partenza, e niente nomi sconosciuti', () => {
+    expect(pickHeroButtons(null)).toEqual(['budget', 'fisse', 'salvadanai'])
+    expect(pickHeroButtons(['metodo', 'vecchio' as never, 'budget'])).toEqual(['metodo', 'budget'])
+    expect(pickHeroButtons([])).toEqual([])
   })
 })

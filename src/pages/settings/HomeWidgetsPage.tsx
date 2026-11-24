@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, EyeOff, Plus, type LucideIcon } from 'lucide-react'
 import { icons } from '../../components/icons'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
-import { heroButtonInfo, heroButtons } from '../../components/widgets'
+import { heroButtonInfo, pickHeroButtons } from '../../components/heroButtons'
 import { allHeroButtons, allWidgets, defaultHeroButtons, defaultWidgets, setSetting, type HeroButtonId, type WidgetId } from '../../lib/db'
 import { useData } from '../../lib/useData'
 import { homeWidgets, widgetLabels } from '../HomePage'
@@ -31,14 +31,14 @@ export function HomeWidgetsPage() {
   const data = useData()
   if (!data) return <Splash />
   const shown = homeWidgets(data)
-  const buttons = heroButtons(data)
+  const buttons = pickHeroButtons(data.settings.heroButtons)
   const isDefault = same(shown, defaultWidgets) && same(buttons, defaultHeroButtons)
 
   return (
     <Screen title="Cosa vedere" back="/impostazioni">
       <Picker<HeroButtonId>
         title="Pulsanti nel riquadro del mese"
-        hint="Sul telefono, in fondo al riquadro. Sul computer stanno nella barra a sinistra."
+        hint="Sul telefono in fondo al riquadro, sul computer nella barra a sinistra."
         shown={buttons}
         all={allHeroButtons}
         label={(id) => heroButtonInfo[id].label}

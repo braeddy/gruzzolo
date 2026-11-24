@@ -10,6 +10,8 @@ import { refreshAll } from '../lib/refresh'
 import { dismissUndo, runUndo, useUndoOffer } from '../lib/undo'
 import { PullToRefresh } from './PullToRefresh'
 import { ProfileSideLink } from './ProfileButton'
+import { heroButtonInfo, useHeroButtons } from './heroButtons'
+import { monthOf, today } from '../lib/dates'
 
 // Struttura di tutte le pagine (tranne il benvenuto):
 //  - telefono: capsula in basso con le sezioni e, a destra, il cerchio per aggiungere un movimento
@@ -19,13 +21,6 @@ export const sections = [
   { to: '/', label: 'Mese', icon: icons.mese },
   { to: '/movimenti', label: 'Movimenti', icon: icons.movimenti },
   { to: '/gruppi', label: 'Gruppi', icon: icons.gruppi },
-] as const
-
-/** sul computer: quello che sul telefono sta nei pulsanti in fondo al riquadro del mese */
-const manage = [
-  { to: '/impostazioni/budget', label: 'Budget del mese', icon: icons.budget },
-  { to: '/impostazioni/ricorrenti', label: 'Spese e entrate fisse', icon: icons.fisse },
-  { to: '/obiettivi', label: 'Salvadanai', icon: icons.salvadanai },
 ] as const
 
 const topLevel = new Set(sections.map((s) => s.to as string))
@@ -165,6 +160,7 @@ const sideItem = ({ isActive }: { isActive: boolean }) =>
 
 /** computer: un pannello di vetro che galleggia a sinistra */
 function Sidebar({ news }: { news: number }) {
+  const manage = useHeroButtons()
   return (
     <aside className="glass fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-y-auto rounded-3xl px-3 py-5 lg:flex">
       <Link to="/" className="px-4">
@@ -188,17 +184,25 @@ function Sidebar({ news }: { news: number }) {
             </li>
           ))}
         </ul>
-        <p className="mt-6 mb-1 px-4 text-sm font-semibold text-muted">Gestisci il mese</p>
-        <ul className="space-y-0.5">
-          {manage.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink to={to} className={sideItem}>
-                <Icon className="size-5" strokeWidth={2} aria-hidden="true" />
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        {/* quello che sul telefono sta nei pulsanti in fondo al riquadro del mese: stessa scelta (Profilo → Cosa vedere) */}
+        {manage.length > 0 && (
+          <>
+            <p className="mt-6 mb-1 px-4 text-sm font-semibold text-muted">Gestisci il mese</p>
+            <ul className="space-y-0.5">
+              {manage.map((id) => {
+                const { long, icon: Icon, to } = heroButtonInfo[id]
+                return (
+                  <li key={id}>
+                    <NavLink to={to(monthOf(today()))} className={sideItem}>
+                      <Icon className="size-5" strokeWidth={2} aria-hidden="true" />
+                      {long}
+                    </NavLink>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
       </nav>
       <SyncBadge className="mt-4 mb-2 px-4" />
       <ProfileSideLink />
