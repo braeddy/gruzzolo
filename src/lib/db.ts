@@ -494,6 +494,8 @@ export interface Settings {
   lastBackup: string | null
   /** widget della Home, nell'ordine scelto (quelli assenti sono nascosti) */
   homeWidgets: WidgetId[] | null
+  /** i pulsanti in fondo al riquadro del mese sul telefono, nell'ordine scelto (null = quelli di partenza) */
+  heroButtons: HeroButtonId[] | null
   /** commento dell'AI sulla chiusura di un mese */
   monthReview: { month: string; text: string; createdAt: string } | null
   /** quanto vuoi spendere al massimo ogni mese, scritto da te: conta solo se `budgetMode` è «scelto» */
@@ -539,6 +541,14 @@ export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gr
 /** Home essenziale: il resto si accende in Profilo → Cosa vedere. Quello che sta già in un'altra sezione qui non si ripete */
 export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi']
 
+/** i pulsanti in fondo al riquadro del mese (solo sul telefono: sul computer stanno nella barra laterale) */
+export type HeroButtonId = 'budget' | 'fisse' | 'salvadanai' | 'resoconto' | 'categorie' | 'metodo'
+
+export const allHeroButtons: HeroButtonId[] = ['budget', 'fisse', 'salvadanai', 'resoconto', 'categorie', 'metodo']
+
+/** i tre di sempre: le cose che si regolano per il mese. Gli altri si aggiungono da Profilo → Cosa vedere */
+export const defaultHeroButtons: HeroButtonId[] = ['budget', 'fisse', 'salvadanai']
+
 export const defaultSettings: Settings = {
   onboarded: false,
   profile: defaultProfile,
@@ -547,6 +557,7 @@ export const defaultSettings: Settings = {
   lockCredential: null,
   lastBackup: null,
   homeWidgets: null,
+  heroButtons: null,
   monthReview: null,
   monthlyBudget: null,
   budgetMode: null,

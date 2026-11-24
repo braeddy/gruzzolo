@@ -30,6 +30,7 @@ import { useGroupList } from '../lib/groups'
 import { lastClosedMonth, monthReview, reviewYear, yearReviewTime } from '../lib/report'
 import { addDays, atMonth, dayLabel, monthLabel, monthOf, monthShort, shiftMonth, today } from '../lib/dates'
 import { eur } from '../lib/money'
+import { allHeroButtons, defaultHeroButtons, type HeroButtonId } from '../lib/db'
 
 const r = (c: number) => eur(c, { round: true })
 
@@ -84,8 +85,27 @@ const onDay = (day: string | null) => (day ? `il ${Number(day.slice(8))}` : 'que
  * Il pezzo più importante dell'app: quanto hai speso rispetto al budget. Il riferimento non sono MAI le entrate: i soldi che
  * entrano non sono tutti da spendere. Speso + spese fisse da pagare + quello che resta fa il budget, al centesimo.
  */
+/** i pulsanti che si possono mettere in fondo al riquadro del mese: nome, icona e dove portano */
+export const heroButtonInfo: Record<HeroButtonId, { label: string; icon: (typeof icons)[keyof typeof icons]; to: (month: string) => string }> = {
+  budget: { label: 'Budget', icon: icons.budget, to: () => '/impostazioni/budget' },
+  fisse: { label: 'Fisse', icon: icons.fisse, to: () => '/impostazioni/ricorrenti' },
+  salvadanai: { label: 'Salvadanai', icon: icons.salvadanai, to: () => '/obiettivi' },
+  resoconto: { label: 'Resoconto', icon: icons.chiusura, to: (m) => `/mese/${m}` },
+  categorie: { label: 'Categorie', icon: icons.categorie, to: () => '/impostazioni/categorie' },
+  metodo: { label: 'Metodo', icon: icons.metodo, to: () => '/impostazioni/metodo' },
+}
+
+/** i pulsanti scelti, nell'ordine scelto */
+export function heroButtons(d: Data): HeroButtonId[] {
+  return (d.settings.heroButtons ?? defaultHeroButtons).filter((b) => allHeroButtons.includes(b))
+}
+
+/** fino a 4 su una riga, poi a gruppi di 3 */
+const heroCols = (n: number) => (n === 1 ? 'grid-cols-1' : n === 2 ? 'grid-cols-2' : n === 4 ? 'grid-cols-4' : 'grid-cols-3')
+
 export function MonthHero({ data, month }: { data: Data; month: string }) {
   const { flow: f, limit, free, forecastFree, perDay, toSetAside } = monthSpending(data, month)
+  const buttons = heroButtons(data).filter((b) => b !== 'resoconto' || f.current)
   // senza budget (chi guarda solo le spese) il riferimento è il mese prima, fino allo stesso giorno
   const prev = shiftMonth(month, -1)
   const prevKnown = !limit && monthTotals(data, prev).count > 0
@@ -199,23 +219,25 @@ export function MonthHero({ data, month }: { data: Data; month: string }) {
         </Link>
       )}
 
-      {/* le tre cose che si regolano per il mese, dentro il riquadro (sul computer stanno nella barra laterale) */}
-      <nav aria-label="Gestisci il mese" className="mt-5 grid grid-cols-3 gap-2 lg:hidden">
-        {[
-          { to: '/impostazioni/budget', label: 'Budget', icon: icons.budget },
-          { to: '/impostazioni/ricorrenti', label: 'Fisse', icon: icons.fisse },
-          { to: '/obiettivi', label: 'Salvadanai', icon: icons.salvadanai },
-        ].map(({ to, label, icon: Icon }) => (
+      {/* le cose che si regolano per il mese, dentro il riquadro (sul computer stanno nella barra laterale): quali e in che
+          ordine si sceglie in Profilo → Cosa vedere. Nei mesi passati il resoconto ha già «Com'è andato» qui sopra */}
+      {buttons.length > 0 && (
+      <nav aria-label="Gestisci il mese" className={`mt-5 grid gap-2 lg:hidden ${heroCols(buttons.length)}`}>
+        {buttons.map((id) => {
+          const { label, icon: Icon, to } = heroButtonInfo[id]
+          return (
           <Link
-            key={to}
-            to={to}
+            key={id}
+            to={to(month)}
             className="flex min-h-15 flex-col items-center justify-center gap-1 rounded-2xl bg-white/[.1] px-1 py-2 text-center text-[0.875rem] leading-tight font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14)] transition-transform duration-300 ease-spring active:scale-95 hover:bg-white/[.14]"
           >
             <Icon className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span className="max-w-full break-words">{label}</span>
           </Link>
-        ))}
+          )
+        })}
       </nav>
+      )}
     </section>
   )
 }
