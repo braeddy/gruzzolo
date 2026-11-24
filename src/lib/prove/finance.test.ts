@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catId, conto, data, monthly, recurring, tx } from './dati'
-import { balances, emergency, monthFlow, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
+import { balances, emergency, monthFlow, newestFirst, monthSpending, monthTotals, safeToSpend, setAside, typical } from '../finance'
 import { addDays, daysInMonth, monthOf, shiftMonth, today } from '../dates'
 import { eur } from '../money'
 
@@ -291,5 +291,17 @@ describe('totali del mese', () => {
     expect(m.expense).toBe(5000)
     // i vecchi investimenti restano soldi messi da parte in quel mese
     expect(monthFlow(d, month).saved).toBe(70000)
+  })
+})
+
+describe('ordine dei movimenti', () => {
+  it('nello stesso giorno l’ultimo scritto va in cima', () => {
+    const list = [
+      { id: 'z', date: '2026-11-20', createdAt: '2026-11-20T08:00:00.000Z' },
+      { id: 'a', date: '2026-11-20', createdAt: '2026-11-20T19:30:00.000Z' },
+      { id: 'm', date: '2026-11-21', createdAt: '2026-11-21T07:00:00.000Z' },
+      { id: 'b', date: '2026-11-20', createdAt: '2026-11-20T12:00:00.000Z' },
+    ]
+    expect([...list].sort(newestFirst).map((t) => t.id)).toEqual(['m', 'a', 'b', 'z'])
   })
 })

@@ -145,12 +145,16 @@ function GroupHero({ view }: { view: GroupView }) {
       {others.length > 0 && (
         <ul className="mt-4 space-y-1 border-t border-white/15 pt-3" aria-label="Saldi">
           {others.map((m) => (
-            <li key={m.id} className="flex min-h-10 items-center gap-2.5">
-              <Avatar name={m.name} tone={state.tone(m.id)} photo={state.photo(m.id)} size="sm" ring="ring-2 ring-poster" />
-              <span className="min-w-0 flex-1 truncate text-base text-white/90">{m.name}</span>
-              <span className={`shrink-0 text-base font-bold tabular-nums ${m.balance > 0 ? 'text-hero-saved' : m.balance < 0 ? 'text-hero-out' : 'text-white/60'}`}>
-                {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? 'riceve' : 'dà'} ${eur(Math.abs(m.balance))}`}
-              </span>
+            <li key={m.id}>
+              {/* toccando una persona si apre la sua scheda: foto, a che punto siete, PayPal e IBAN */}
+              <Link to={`/gruppi/${group.id}/persona/${m.id}`} className="-mx-2 flex min-h-11 items-center gap-2.5 rounded-xl px-2 hover:bg-white/10">
+                <Avatar name={m.name} tone={state.tone(m.id)} photo={state.photo(m.id)} size="sm" ring="ring-2 ring-poster" />
+                <span className="min-w-0 flex-1 truncate text-base text-white/90">{m.name}</span>
+                <span className={`shrink-0 text-base font-bold tabular-nums ${m.balance > 0 ? 'text-hero-saved' : m.balance < 0 ? 'text-hero-out' : 'text-white/60'}`}>
+                  {m.balance === 0 ? 'in pari' : `${m.balance > 0 ? 'riceve' : 'dà'} ${eur(Math.abs(m.balance))}`}
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-white/50" aria-hidden="true" />
+              </Link>
             </li>
           ))}
         </ul>

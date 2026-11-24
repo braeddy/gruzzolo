@@ -25,6 +25,7 @@ const GroupExpensePage = page(() => import('./pages/groups/GroupEntryPages'), (m
 const GroupPaymentPage = page(() => import('./pages/groups/GroupEntryPages'), (m) => m.GroupPaymentPage)
 const GroupReportPage = page(() => import('./pages/groups/GroupReportPage'), (m) => m.GroupReportPage)
 const GroupExpensesPage = page(() => import('./pages/groups/GroupPage'), (m) => m.GroupExpensesPage)
+const GroupMemberPage = page(() => import('./pages/groups/GroupMemberPage'), (m) => m.GroupMemberPage)
 const GroupSettingsPage = page(() => import('./pages/groups/GroupSettingsPage'), (m) => m.GroupSettingsPage)
 const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.PrivacyPage)
 const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
@@ -71,6 +72,7 @@ const sheetPaths = [
   /^\/movimenti\/nuovo$/,
   /^\/movimento\/[^/]+$/,
   /^\/gruppi\/[^/]+\/(spesa|pagamento)(\/[^/]+)?$/,
+  /^\/gruppi\/[^/]+\/persona\/[^/]+$/,
   /^\/impostazioni\/ricorrenti\/[^/]+$/,
   /^\/conti\/nuovo$/,
   /^\/conti\/[^/]+\/modifica$/,
@@ -111,6 +113,7 @@ function AppRoutes() {
             <Route path="/gruppi/:id/spesa/:eid" element={<GroupExpensePage />} />
             <Route path="/gruppi/:id/pagamento" element={<GroupPaymentPage />} />
             <Route path="/gruppi/:id/pagamento/:pid" element={<GroupPaymentPage />} />
+            <Route path="/gruppi/:id/persona/:mid" element={<GroupMemberPage />} />
             <Route path="/impostazioni/ricorrenti/nuovo" element={<RecurringEditPage />} />
             <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
             <Route path="/conti/nuovo" element={<AccountEditPage />} />

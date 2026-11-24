@@ -57,7 +57,7 @@ export function AboutPage() {
         <p>
           Ogni gruppo ha un codice di 24 caratteri: chi lo riceve può entrare, vedere e aggiungere le spese. Le spese viaggiano cifrate e si aggiornano ogni pochi secondi su
           tutti i telefoni con il gruppo aperto. In cima al gruppo vedi quanto devi o ti devono e il saldo di ognuno; Gruzzolo calcola anche il numero minimo di passaggi di
-          soldi per pareggiare.
+          soldi per pareggiare. Toccando una persona si apre la sua scheda, con il PayPal e l’IBAN che ha scritto nel suo profilo.
         </p>
         <p>
           Se lo lasci attivo, la tua parte di ogni spesa diventa un tuo movimento e conta nel tuo mese. Quello che anticipi per gli altri non è una spesa: te lo devono, e lo

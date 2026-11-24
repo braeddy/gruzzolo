@@ -31,11 +31,18 @@ export interface Data {
   settings: Settings
 }
 
+/**
+ * l'ordine dei movimenti in tutta l'app: prima i giorni più recenti e, nello stesso giorno, prima quello scritto per
+ * ultimo. Prima contava solo il giorno, e a parità di giorno decideva l'id (casuale): l'ultima spesa finiva in fondo
+ */
+export const newestFirst = (a: Pick<Transaction, 'date' | 'createdAt'>, b: Pick<Transaction, 'date' | 'createdAt'>) =>
+  b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+
 export async function loadData(): Promise<Data> {
   const [accounts, transactions, categories, budgets, recurring, groups, settings] =
     await Promise.all([
       db.accounts.orderBy('order').toArray(),
-      db.transactions.orderBy('date').reverse().toArray(),
+      db.transactions.toArray().then((list) => list.sort(newestFirst)),
       db.categories.orderBy('order').toArray(),
       db.budgets.toArray(),
       db.recurring.toArray(),
