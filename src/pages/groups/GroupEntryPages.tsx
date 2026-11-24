@@ -60,6 +60,7 @@ export function GroupExpensePage() {
   const ai = useData()?.settings.ai
   const canPhoto = !!ai && providers[ai.provider].vision
   const [reading, setReading] = useState(false)
+  const [status, setStatus] = useState('')
   // le righe dello scontrino, finché si sta dividendo voce per voce
   const [items, setItems] = useState<ReceiptItem[] | null>(null)
   // allegati: partono appena scelti; se poi non salvi, quelli caricati adesso si cancellano dal server
@@ -166,8 +167,9 @@ export function GroupExpensePage() {
     if (!ai) return
     setError('')
     setReading(true)
+    setStatus('Leggo lo scontrino…')
     try {
-      const p = await readReceipt(ai, await receiptFromFile(file))
+      const p = await readReceipt(ai, await receiptFromFile(file), { onStatus: setStatus })
       if (!p) return setError('Non riesco a leggere il totale: prova con una foto più nitida, dritta e con tutto lo scontrino.')
       setAmount(centsToInput(Math.round(p.totale * 100)))
       if (p.negozio && !title.trim()) writeTitle(p.negozio)
@@ -180,6 +182,7 @@ export function GroupExpensePage() {
       setError((e as Error).message)
     } finally {
       setReading(false)
+      setStatus('')
     }
   }
 
@@ -250,6 +253,11 @@ export function GroupExpensePage() {
           <TextField label="Per cosa?" value={title} onChange={(e) => writeTitle(e.target.value)} placeholder="Es. Spesa al supermercato" className="min-w-0 flex-1" />
           {canPhoto && <ReceiptButton busy={reading} onFile={readPhoto} className="grid size-12 shrink-0 place-items-center rounded-xl bg-card text-ink active:bg-fill" />}
         </div>
+        {reading && status && (
+          <p role="status" className="-mt-3 px-1 text-sm text-muted">
+            {status}
+          </p>
+        )}
 
         <FileEditor groupId={id} files={files} onChange={setFiles} onUpload={(f) => uploaded.current.add(f.id)} busyExternal={attaching} />
 

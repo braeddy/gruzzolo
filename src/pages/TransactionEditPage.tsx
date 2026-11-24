@@ -46,6 +46,8 @@ export function TransactionEditPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [thinking, setThinking] = useState(false)
+  /** a che punto è l'AI («Leggo lo scontrino…»): uno scontrino può prendere qualche secondo */
+  const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
   // modifica: carica il movimento una sola volta
@@ -206,8 +208,9 @@ export function TransactionEditPage() {
     if (!ai || !data) return
     setMessage('')
     setThinking(true)
+    setStatus(file ? 'Leggo lo scontrino…' : 'Leggo la frase…')
     try {
-      const p = await parseWithAi(ai, note, file ? await receiptFromFile(file) : undefined)
+      const p = await parseWithAi(ai, note, file ? await receiptFromFile(file) : undefined, { onStatus: setStatus })
       if (!p) {
         setMessage(file ? 'Non riesco a leggere il totale: prova con una foto più nitida, dritta e con tutto lo scontrino.' : 'Non ho trovato un importo in questa frase.')
         return
@@ -219,6 +222,7 @@ export function TransactionEditPage() {
       setMessage((e as Error).message)
     } finally {
       setThinking(false)
+      setStatus('')
     }
   }
 
@@ -329,6 +333,11 @@ export function TransactionEditPage() {
               )}
               {!thinking && canPhoto && <ReceiptButton busy={false} onFile={(f) => askAi(f)} className="grid size-11 shrink-0 place-items-center rounded-full text-ink active:bg-fill" />}
             </div>
+            {thinking && status && (
+              <p role="status" className="mt-2 px-1 text-sm text-muted">
+                {status}
+              </p>
+            )}
             {message && <p className="mt-2 px-1 text-sm text-bad-ink">{message}</p>}
           </div>
         )}

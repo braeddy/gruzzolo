@@ -68,14 +68,23 @@ describe('seconda lettura', () => {
     return bodies
   }
 
-  it('se le voci non tornano rilegge con calma, dicendo cosa non tornava', async () => {
+  it('se le voci non tornano rilegge, sempre veloce, dicendo cosa non tornava', async () => {
     const bodies = fake(['{"totale":30,"voci":[{"nome":"Pizza","prezzo":18},{"nome":"Birra","prezzo":2}]}', '{"totale":30,"voci":[{"nome":"Pizza","prezzo":18},{"nome":"Birra","prezzo":12}]}'])
     const r = await readReceipt(groq, { image: 'data:image/jpeg;base64,AA' })
     expect(r?.voci.map((v) => v.prezzo)).toEqual([18, 12])
     expect(bodies).toHaveLength(2)
     expect(bodies[0].reasoning_effort).toBe('none')
-    expect(bodies[1].reasoning_effort).toBeUndefined()
+    // ragionare sulle voci di uno scontrino lungo faceva aspettare più di un minuto
+    expect(bodies[1].reasoning_effort).toBe('none')
     expect(JSON.stringify(bodies[1].messages)).toContain('non tornano')
+  })
+
+  it('se il totale non si trova rilegge con calma e dice a che punto è', async () => {
+    const bodies = fake(['{"totale":0}', '{"totale":7.5,"voci":[]}'])
+    const seen: string[] = []
+    expect((await readReceipt(groq, { image: 'data:image/jpeg;base64,AA' }, { onStatus: (t) => seen.push(t) }))?.totale).toBe(7.5)
+    expect(bodies[1].reasoning_effort).toBeUndefined()
+    expect(seen.join(' ')).toContain('rileggo')
   })
 
   it('se tornano basta una lettura sola', async () => {

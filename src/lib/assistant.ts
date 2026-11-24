@@ -199,7 +199,13 @@ function withReceipt(prompt: string, source?: ReceiptSource): string | ContentPa
 const receiptHints = `- Le cifre sono scritte all'italiana (12,50 = 12.5): nel JSON scrivile come numeri con il punto.
 - Il totale è quello pagato: "TOTALE", "TOTALE COMPLESSIVO", "IMPORTO PAGATO", "TOTALE EURO". Non è il subtotale, non è l'IVA ("DI CUI IVA"), non è il resto né il contante dato.`
 
-export async function parseWithAi(ai: AiSettings, text: string, source?: ReceiptSource): Promise<ParsedTx | null> {
+/** chi aspetta la lettura di uno scontrino vede a che punto è («Ricontrollo le righe…», «riprendo tra 12 secondi») */
+export interface ReadOptions {
+  onStatus?: (text: string) => void
+  signal?: AbortSignal
+}
+
+export async function parseWithAi(ai: AiSettings, text: string, source?: ReceiptSource, opts: ReadOptions = {}): Promise<ParsedTx | null> {
   const d = await loadData()
   const out = d.categories.filter((c) => c.group !== 'entrata' && !c.archived).map((c) => c.name)
   const inc = d.categories.filter((c) => c.group === 'entrata' && !c.archived).map((c) => c.name)
@@ -212,7 +218,7 @@ Conti: ${accounts.join(', ')}.
 ${source ? `${receiptHints}\n` : ''}Rispondi SOLO con JSON: {"tipo":"uscita"|"entrata","importo":numero in euro,"categoria":"una delle categorie","conto":"uno dei conti o null","data":"AAAA-MM-GG","nota":"descrizione breve con il negozio o la cosa"}. Se non c'è nessun importo rispondi {"importo":0}.`
   const content = withReceipt(`${instructions}\n\nTesto: ${text || (source ? '(vedi scontrino)' : '')}`, source)
   const read = async (think: boolean) => {
-    const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: think ? 2400 : 800, think })
+    const reply = await chat(ai, [{ role: 'user', content }], { json: true, maxTokens: think ? 2400 : 800, think, onStatus: opts.onStatus, signal: opts.signal })
     const parsed = parseJsonLoose<ParsedTx>(reply.content)
     const importo = euroNumber(parsed?.importo)
     return parsed && importo > 0 ? { ...parsed, importo } : null
@@ -220,6 +226,7 @@ ${source ? `${receiptHints}\n` : ''}Rispondi SOLO con JSON: {"tipo":"uscita"|"en
   const first = await read(false)
   // uno scontrino non letto si riprova una volta con calma (il modello ci ragiona sopra): più lento, ma capita di rado
   if (first || !source) return first
+  opts.onStatus?.('Non trovo il totale, lo rileggo con calma…')
   return read(true).catch(() => null)
 }
 
@@ -256,10 +263,12 @@ export function cleanReceipt(parsed: Partial<Record<keyof ReceiptRead, unknown>>
 
 /**
  * legge totale, negozio, giorno e le singole righe di uno scontrino: serve a dividerlo voce per voce.
- * Prima una lettura veloce, senza ragionamento. Se il totale manca o le voci non tornano con il totale,
- * una seconda lettura con calma, che sa cosa non tornava; si tiene la lettura più coerente.
+ * Prima una lettura veloce, senza ragionamento. Se le voci non tornano con il totale, una seconda lettura
+ * ancora veloce, che sa cosa non tornava; si tiene la lettura più coerente. Il ragionamento (lento: con le voci
+ * di uno scontrino lungo arrivava a un minuto e passa, e due foto di fila finivano il limite al minuto di Groq)
+ * resta solo per quando il totale non si trova proprio.
  */
-export async function readReceipt(ai: AiSettings, source: ReceiptSource): Promise<ReceiptRead | null> {
+export async function readReceipt(ai: AiSettings, source: ReceiptSource, opts: ReadOptions = {}): Promise<ReceiptRead | null> {
   const prompt = `Leggi lo scontrino ${source.image ? 'nella foto' : 'qui sotto'}. Oggi è ${today()}.
 Rispondi SOLO con JSON: {"negozio":"nome del negozio o del locale","data":"AAAA-MM-GG","totale":numero in euro,"voci":[{"nome":"cosa","prezzo":numero in euro}]}.
 ${receiptHints}
@@ -268,7 +277,7 @@ ${receiptHints}
 - La somma delle voci deve fare il totale: se non torna, rileggi le righe.
 - Se non riesci a leggere il totale rispondi {"totale":0}.`
   const read = async (think: boolean, note = '') => {
-    const reply = await chat(ai, [{ role: 'user', content: withReceipt(prompt + note, source) }], { json: true, maxTokens: think ? 4096 : 1800, think })
+    const reply = await chat(ai, [{ role: 'user', content: withReceipt(prompt + note, source) }], { json: true, maxTokens: think ? 4096 : 1800, think, onStatus: opts.onStatus, signal: opts.signal })
     return cleanReceipt(parseJsonLoose(reply.content))
   }
   const first = await read(false)
@@ -276,7 +285,11 @@ ${receiptHints}
   const note = first
     ? `\n\nUna prima lettura ha trovato totale ${first.totale} e voci che sommano ${(first.voci.reduce((s, v) => s + Math.round(v.prezzo * 100), 0) / 100).toFixed(2)}: non tornano. Rileggi con attenzione ogni riga e il totale.`
     : ''
-  const second = await read(true, note).catch(() => null)
+  opts.onStatus?.(first ? 'Le righe non tornano con il totale, le ricontrollo…' : 'Non trovo il totale, lo rileggo con calma…')
+  const second = await read(!first, note).catch((e) => {
+    if ((e as Error).name === 'AbortError') throw e
+    return null
+  })
   if (!second) return first
   if (!first || receiptAddsUp(second)) return second
   return Math.abs(receiptGap(second)) < Math.abs(receiptGap(first)) ? second : first

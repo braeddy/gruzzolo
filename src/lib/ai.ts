@@ -168,6 +168,9 @@ function sleep(ms: number, signal?: AbortSignal) {
 }
 
 const requestTimeout = 45_000
+/** una lettura veloce (scontrino, frase) senza ragionamento finisce in pochi secondi: se dopo 25 non è arrivata, il
+ *  modello è bloccato (capita ai modelli «preview») e conviene passare subito a quello di riserva invece di aspettarne 45 */
+const quickTimeout = 25_000
 /** oltre questa attesa non ha senso far aspettare: meglio un altro modello */
 const maxWait = 45
 /** un'attesa così breve conviene farla anche se c'è un altro modello libero */
@@ -229,9 +232,9 @@ export function forgetResting() {
 }
 
 /** una sola chiamata, con un tempo massimo: un servizio che non risponde non deve bloccare l'app */
-async function post(url: string, apiKey: string, body: unknown, signal?: AbortSignal) {
+async function post(url: string, apiKey: string, body: unknown, signal?: AbortSignal, timeout = requestTimeout) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new DOMException('Tempo scaduto', 'TimeoutError')), requestTimeout)
+  const timer = setTimeout(() => controller.abort(new DOMException('Tempo scaduto', 'TimeoutError')), timeout)
   const onAbort = () => controller.abort(new DOMException('Annullato', 'AbortError'))
   if (signal?.aborted) onAbort()
   else signal?.addEventListener('abort', onAbort, { once: true })
@@ -289,7 +292,7 @@ async function tryModel(ai: AiSettings, model: string, messages: ApiMessage[], o
     }
     let res: Response
     try {
-      res = await post(`${p.baseUrl}/chat/completions`, ai.apiKey, body, opts.signal)
+      res = await post(`${p.baseUrl}/chat/completions`, ai.apiKey, body, opts.signal, opts.think === false ? quickTimeout : requestTimeout)
     } catch (e) {
       if (!(e instanceof AiError) || e.kind === 'tempo' || retried.has('rete')) throw e
       retried.add('rete')

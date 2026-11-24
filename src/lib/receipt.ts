@@ -47,7 +47,8 @@ function toImage(source: CanvasImageSource, width: number, height: number) {
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
   enhance(img.data)
   ctx.putImageData(img, 0, 0)
-  return canvas.toDataURL('image/jpeg', 0.85)
+  // 0,8: in bianco e nero le scritte restano nitide e la foto pesa meno da mandare con la rete del telefono
+  return canvas.toDataURL('image/jpeg', 0.8)
 }
 
 /**
