@@ -47,7 +47,7 @@ function subscriptionBody(sub: PushSubscription, hour: number) {
 export async function enableReminder(hour: number) {
   if (pushSupport() !== 'ok') throw new Error('Su questo dispositivo le notifiche non si possono usare.')
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Senza il permesso per le notifiche il promemoria non può arrivare. Puoi darlo nelle impostazioni del telefono, alla voce Gruzzolo.')
+  if (permission !== 'granted') throw new Error('Senza il permesso per le notifiche il promemoria non può arrivare. Puoi darlo nelle impostazioni del telefono, alla voce AuraGruzzolo.')
   const reg = await navigator.serviceWorker.ready
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(vapidPublic) }))
   await post(subscriptionBody(sub, hour))
@@ -73,7 +73,7 @@ export async function refreshReminder() {
 
 /** «Mandami una notifica di prova»: il server la manda subito a questo telefono */
 export async function testReminder() {
-  if (Notification.permission !== 'granted') throw new Error('Le notifiche per Gruzzolo sono spente: accendile in Impostazioni → Notifiche → Gruzzolo, poi riattiva il promemoria qui.')
+  if (Notification.permission !== 'granted') throw new Error('Le notifiche per AuraGruzzolo sono spente: accendile in Impostazioni → Notifiche → AuraGruzzolo, poi riattiva il promemoria qui.')
   const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.getSubscription()
   const hour = reminderHour()

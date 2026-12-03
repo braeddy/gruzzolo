@@ -1,4 +1,4 @@
-# Gruzzolo
+# AuraGruzzolo
 
 Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. Con le spese divise tra amici. Si installa sull'iPhone come app (PWA) e si usa anche dal PC. Costo zero: gira sul piano gratuito di Cloudflare e l'AI (scontrini, commenti, proposta di budget) usa una chiave gratuita che ognuno incolla nelle impostazioni.
 

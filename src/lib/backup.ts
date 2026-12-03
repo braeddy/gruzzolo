@@ -48,7 +48,7 @@ export async function exportBackup(password = '') {
   // su iPhone il foglio "Condividi" permette di salvarlo in File o mandarlo dove vuoi
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Backup Gruzzolo' })
+      await navigator.share({ files: [file], title: 'Backup AuraGruzzolo' })
       await setSetting('lastBackup', nowIso())
       return
     } catch (e) {
@@ -107,7 +107,7 @@ export async function exportCsv() {
     ]),
   ]
   const csv = '\ufeff' + rows.map((r) => r.map((x) => cell(String(x))).join(';')).join('\r\n')
-  await saveFile(new File([csv], `gruzzolo-movimenti-${today()}.csv`, { type: 'text/csv' }), 'Movimenti Gruzzolo')
+  await saveFile(new File([csv], `gruzzolo-movimenti-${today()}.csv`, { type: 'text/csv' }), 'Movimenti AuraGruzzolo')
 }
 
 /** true se il file è un backup protetto da password */
@@ -127,16 +127,16 @@ export async function importBackup(file: File, password = '') {
   try {
     data = JSON.parse(await file.text())
   } catch {
-    throw new Error('Questo file non è un backup di Gruzzolo.')
+    throw new Error('Questo file non è un backup di AuraGruzzolo.')
   }
-  if (data.app !== 'gruzzolo') throw new Error('Questo file non è un backup di Gruzzolo.')
+  if (data.app !== 'gruzzolo') throw new Error('Questo file non è un backup di AuraGruzzolo.')
   if (data.encrypted) {
     if (!password) throw new PasswordNeeded()
     const key = await passwordKey(password, fromBase64(data.salt ?? ''))
     data = await decryptJson<Plain>(key, data.data ?? '', true, 'Password sbagliata: riprova.')
   }
   const tables = data.tables
-  if (!tables) throw new Error('Questo file non è un backup di Gruzzolo.')
+  if (!tables) throw new Error('Questo file non è un backup di AuraGruzzolo.')
   await db.transaction('rw', [...tableNames.map((n) => db.table(n)), db.groupRecords, db.local], async () => {
     for (const name of tableNames) {
       const rows = tables[name] ?? []

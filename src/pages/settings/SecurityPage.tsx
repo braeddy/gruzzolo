@@ -52,11 +52,11 @@ export function SecurityPage() {
         <ScanFace className="size-16" strokeWidth={1.4} aria-hidden="true" />
         <p className="mt-3 text-xl font-bold">{on ? 'Blocco attivo' : 'Proteggi i tuoi numeri'}</p>
         <p className="mt-1 max-w-xs text-muted">
-          {on ? 'All’apertura, e dopo un minuto fuori dall’app, Gruzzolo chiede Face ID.' : 'Chi prende il tuo telefono sbloccato non vedrà i tuoi soldi.'}
+          {on ? 'All’apertura, e dopo un minuto fuori dall’app, AuraGruzzolo chiede Face ID.' : 'Chi prende il tuo telefono sbloccato non vedrà i tuoi soldi.'}
         </p>
       </div>
       {!supported ? (
-        <Notice tone="warn">Questo dispositivo o browser non supporta Face ID per le app web. Installa Gruzzolo sulla schermata Home dell’iPhone e riprova.</Notice>
+        <Notice tone="warn">Questo dispositivo o browser non supporta Face ID per le app web. Installa AuraGruzzolo sulla schermata Home dell’iPhone e riprova.</Notice>
       ) : on ? (
         <Button variant="danger" onClick={disable} busy={busy} className="w-full">
           Disattiva blocco
@@ -66,7 +66,7 @@ export function SecurityPage() {
           <Button onClick={enable} busy={busy} className="w-full">
             Attiva Face ID
           </Button>
-          <p className="mt-3 text-sm text-muted">iPhone ti chiederà di salvare una «passkey» per Gruzzolo: è il modo in cui le app web usano Face ID.</p>
+          <p className="mt-3 text-sm text-muted">iPhone ti chiederà di salvare una «passkey» per AuraGruzzolo: è il modo in cui le app web usano Face ID.</p>
         </>
       )}
       {error && (

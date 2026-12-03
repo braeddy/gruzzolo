@@ -8,7 +8,7 @@ import { monthLabel, monthShort, shortDate } from '../lib/dates'
 import { fixedLine, otherLines, r0, rateLine, reviewYear, yearReport } from '../lib/report'
 import { useData } from '../lib/useData'
 
-/** il tuo anno in Gruzzolo: gli stessi conti del mese, sull'anno intero, e il PDF da tenere */
+/** il tuo anno in AuraGruzzolo: gli stessi conti del mese, sull'anno intero, e il PDF da tenere */
 export function YearReviewPage() {
   const { year: param } = useParams()
   const data = useData()

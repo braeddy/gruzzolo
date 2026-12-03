@@ -45,7 +45,7 @@ export function pdfText(s: string) {
 
 export function buildPdf(title: string, blocks: Block[]) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  doc.setProperties({ title: pdfText(title), creator: 'Gruzzolo' })
+  doc.setProperties({ title: pdfText(title), creator: 'AuraGruzzolo' })
   let y = page.m
   let pageNo = 1
 
@@ -61,7 +61,7 @@ export function buildPdf(title: string, blocks: Block[]) {
   }
   const footer = () => {
     font(8, false, muted)
-    doc.text(pdfText(`Gruzzolo - ${title} - pagina ${pageNo}`), page.m, page.h - 8)
+    doc.text(pdfText(`AuraGruzzolo - ${title} - pagina ${pageNo}`), page.m, page.h - 8)
   }
   const newPage = () => {
     footer()

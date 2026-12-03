@@ -101,7 +101,7 @@ export function OnboardingPage() {
               <TextField label="Come ti chiami?" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" placeholder="Il tuo nome" />
               <Notice>I tuoi dati restano sui tuoi dispositivi. Nessun account, nessun collegamento alla banca.</Notice>
               <Link to="/collega" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
-                <span className="font-semibold text-brand-ink">Usi già Gruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
+                <span className="font-semibold text-brand-ink">Usi già AuraGruzzolo su un altro dispositivo?</span> Collegalo con il codice di sincronizzazione e ritrovi
                 tutti i dati.
               </Link>
               <Link to="/gruppi/entra" className="block rounded-xl border border-line bg-card p-3 text-sm hover:bg-fill">
@@ -159,7 +159,7 @@ export function OnboardingPage() {
                 ))}
               </div>
               <p className="text-sm text-muted">
-                Gruzzolo ti aiuta a ragionare sui tuoi soldi, ma non è un consulente finanziario abilitato: le decisioni restano tue.
+                AuraGruzzolo ti aiuta a ragionare sui tuoi soldi, ma non è un consulente finanziario abilitato: le decisioni restano tue.
               </p>
             </>
           )}

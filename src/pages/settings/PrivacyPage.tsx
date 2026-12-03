@@ -33,7 +33,7 @@ export function PrivacyPage() {
         </Block>
 
         <Block icon={Cloud} title="Sincronizzazione (solo se la attivi)">
-          <p>Una copia va sul server di Gruzzolo, ma parte già cifrata con il tuo codice di 32 caratteri.</p>
+          <p>Una copia va sul server di AuraGruzzolo, ma parte già cifrata con il tuo codice di 32 caratteri.</p>
           <p className="text-muted">Senza il codice nessuno può leggerla, nemmeno chi gestisce il server.</p>
         </Block>
 
@@ -85,7 +85,7 @@ export function PrivacyPage() {
           <p>
             Ogni volta che apri l’app, <strong>Cloudflare Web Analytics</strong> conta un’apertura: la pagina aperta, il Paese, il tipo di dispositivo e il browser. Non usa
             cookie, non salva niente sul telefono e non riceve nomi, cifre o codici: quando l’indirizzo ne contiene (inviti, sincronizzazione, scorciatoia di Siri) non conta
-            proprio niente. Serve solo a sapere quante persone usano Gruzzolo.
+            proprio niente. Serve solo a sapere quante persone usano AuraGruzzolo.
           </p>
         </Block>
 

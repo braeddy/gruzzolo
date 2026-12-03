@@ -28,8 +28,8 @@ export default defineConfig({
       includeAssets: ['logo.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: '/',
-        name: 'Gruzzolo',
-        short_name: 'Gruzzolo',
+        name: 'AuraGruzzolo',
+        short_name: 'AuraGruzzolo',
         description: 'Il tuo mese in chiaro: quanto puoi spendere, quanto hai speso, quanto resta. E le spese divise con gli amici.',
         lang: 'it',
         start_url: '/',

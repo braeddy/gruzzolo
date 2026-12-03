@@ -1082,17 +1082,17 @@ export function inviteLink(formatted: string) {
 
 /** testo pronto da mandare su WhatsApp per invitare qualcuno */
 export function inviteText(g: Pick<GroupRow, 'code' | 'name' | 'emoji'>, formatted: string) {
-  return `Ti invito nel gruppo «${g.emoji} ${g.name}» su Gruzzolo, per dividere le spese.
+  return `Ti invito nel gruppo «${g.emoji} ${g.name}» su AuraGruzzolo, per dividere le spese.
 
 Entra da qui: ${inviteLink(formatted)}
 
-Se hai già Gruzzolo installato sul telefono, aprilo, vai su Gruppi → «Ho un codice» e scrivi: ${formatted}`
+Se hai già AuraGruzzolo installato sul telefono, aprilo, vai su Gruppi → «Ho un codice» e scrivi: ${formatted}`
 }
 
 /** testo pronto per ricordare a qualcuno che ti deve dei soldi */
 export function reminderText(who: string, amount: number, g: Pick<GroupRow, 'name' | 'emoji'>, pay?: PayInfo) {
   const how = payLines(pay, amount)
-  const text = `Ciao ${who}! Nel gruppo «${g.emoji} ${g.name}» su Gruzzolo mi devi ${euro(amount)}. Quando riesci me li passi? Grazie!`
+  const text = `Ciao ${who}! Nel gruppo «${g.emoji} ${g.name}» su AuraGruzzolo mi devi ${euro(amount)}. Quando riesci me li passi? Grazie!`
   return how.length ? [text, '', ...how].join('\n') : text
 }
 

@@ -15,7 +15,7 @@ export function AppIcon({ className }: Props) {
 export function Wordmark({ className = '' }: Props) {
   return (
     <span className={`font-black leading-none tracking-[-0.06em] ${className}`}>
-      gruzzolo<span className="text-brand-ink">.</span>
+      auragruzzolo<span className="text-brand-ink">.</span>
     </span>
   )
 }

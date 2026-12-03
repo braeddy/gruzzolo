@@ -68,7 +68,7 @@ export function ReminderPage() {
         {support === 'installa' ? (
           <Notice>
             Sull’iPhone le notifiche arrivano solo all’app aggiunta alla schermata Home: in Safari tocca <strong>Condividi</strong> e poi{' '}
-            <strong>Aggiungi alla schermata Home</strong>, apri Gruzzolo da lì e torna in questa pagina.
+            <strong>Aggiungi alla schermata Home</strong>, apri AuraGruzzolo da lì e torna in questa pagina.
           </Notice>
         ) : support === 'no' ? (
           <Notice>Questo browser non permette le notifiche. Prova dall’app installata sul telefono.</Notice>
@@ -112,21 +112,21 @@ export function ReminderPage() {
             <h2 className="text-lg font-bold">Non arriva?</h2>
             <ul className="mt-2 list-disc space-y-1.5 pl-5">
               <li>
-                In <strong>Impostazioni → Notifiche → Gruzzolo</strong> le notifiche devono essere consentite, con «Blocco schermo» e «Banner» accesi.
+                In <strong>Impostazioni → Notifiche → AuraGruzzolo</strong> le notifiche devono essere consentite, con «Blocco schermo» e «Banner» accesi.
               </li>
               <li>
-                Se Gruzzolo è nel <strong>Riepilogo programmato</strong>, la notifica arriva solo all’ora del riepilogo: toglila da lì.
+                Se AuraGruzzolo è nel <strong>Riepilogo programmato</strong>, la notifica arriva solo all’ora del riepilogo: toglila da lì.
               </li>
               <li>
                 Una <strong>Full immersion</strong> (Non disturbare, Sonno…) accesa a quell’ora la nasconde.
               </li>
-              <li>Se hai tolto e rimesso Gruzzolo sulla schermata Home, apri l’app una volta: il promemoria si sistema da solo.</li>
+              <li>Se hai tolto e rimesso AuraGruzzolo sulla schermata Home, apri l’app una volta: il promemoria si sistema da solo.</li>
             </ul>
           </section>
         )}
 
         <p className="text-sm text-muted">
-          Il server di Gruzzolo conosce solo l’indirizzo per le notifiche di questo telefono e l’ora scelta, non i tuoi conti né le tue spese fisse: l’avviso lo scrive
+          Il server di AuraGruzzolo conosce solo l’indirizzo per le notifiche di questo telefono e l’ora scelta, non i tuoi conti né le tue spese fisse: l’avviso lo scrive
           il telefono quando arriva il promemoria. Vale solo per questo dispositivo.
         </p>
       </div>

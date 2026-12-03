@@ -6,7 +6,7 @@ import { budgetLine, checkLine, compareItems, fixedLine, goalText, groupPeriod, 
 
 // I resoconti come elenco di blocchi per il PDF. Prima pagina: il riassunto che basta da solo. Dopo: i dettagli.
 
-const made = () => `Resoconto di Gruzzolo, creato il ${fullDate(today())}`
+const made = () => `Resoconto di AuraGruzzolo, creato il ${fullDate(today())}`
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function monthPdf(d: Data, rep: MonthReport, plan: MonthPlan | undefined, comment: string | null, friends: string[]) {
@@ -58,11 +58,11 @@ export function monthPdf(d: Data, rep: MonthReport, plan: MonthPlan | undefined,
     b.push({ type: 'heading', text: 'Il parere dell’AI' })
     b.push({ type: 'text', text: comment.replace(/\*\*/g, '') })
   }
-  return { blob: buildPdf(`Resoconto ${name}`, b), name: `Gruzzolo ${rep.month}.pdf` }
+  return { blob: buildPdf(`Resoconto ${name}`, b), name: `AuraGruzzolo ${rep.month}.pdf` }
 }
 
 export function yearPdf(rep: YearReport, comment: string | null) {
-  const b: Block[] = [{ type: 'title', text: `Il tuo ${rep.year} in Gruzzolo`, sub: made() }]
+  const b: Block[] = [{ type: 'title', text: `Il tuo ${rep.year} in AuraGruzzolo`, sub: made() }]
   b.push({ type: 'hero', label: rep.saved >= 0 ? 'Hai risparmiato' : 'Hai speso più di quanto è entrato', value: r0(Math.abs(rep.saved)), note: rateLine({ ...rep, income: rep.income }) ?? undefined })
   b.push({ type: 'stats', items: [{ label: 'Entrate', value: r0(rep.income) }, { label: 'Uscite', value: r0(rep.expense) }, { label: 'Messi da parte', value: r0(Math.max(0, rep.setAside)) }] })
   if (rep.best) b.push({ type: 'text', text: `Il mese migliore: ${monthLabel(rep.best.month)} (${rep.best.saved >= 0 ? `risparmiati ${r0(rep.best.saved)}` : `${r0(-rep.best.saved)} più del guadagnato`}).` })
@@ -96,7 +96,7 @@ export function yearPdf(rep: YearReport, comment: string | null) {
     b.push({ type: 'heading', text: 'Il parere dell’AI' })
     b.push({ type: 'text', text: comment.replace(/\*\*/g, '') })
   }
-  return { blob: buildPdf(`Il tuo ${rep.year}`, b), name: `Gruzzolo anno ${rep.year}.pdf` }
+  return { blob: buildPdf(`Il tuo ${rep.year}`, b), name: `AuraGruzzolo anno ${rep.year}.pdf` }
 }
 
 export { deliverPdf } from './pdf'
@@ -117,5 +117,5 @@ export function groupPdf(rep: GroupReport) {
     b.push({ type: 'heading', text: 'Le spese più grandi' })
     b.push({ type: 'list', items: rep.top.map((x) => ({ left: x.title, right: r0(x.amount), sub: `pagata da ${x.paidBy} - ${fullDate(x.date)}` })) })
   }
-  return { blob: buildPdf(`Resoconto ${rep.name}`, b), name: `Gruzzolo ${rep.name.replace(/[\/:*?"<>|]/g, '')}.pdf` }
+  return { blob: buildPdf(`Resoconto ${rep.name}`, b), name: `AuraGruzzolo ${rep.name.replace(/[\/:*?"<>|]/g, '')}.pdf` }
 }

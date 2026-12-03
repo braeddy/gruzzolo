@@ -26,15 +26,15 @@ export function ShortcutPage() {
       <div className="space-y-4">
         <Card>
           <p className="text-base">
-            Puoi registrare una spesa senza aprire l’app: dici <strong>«Ehi Siri, aggiungi spesa»</strong>, rispondi a due domande e Gruzzolo si apre con il
+            Puoi registrare una spesa senza aprire l’app: dici <strong>«Ehi Siri, aggiungi spesa»</strong>, rispondi a due domande e AuraGruzzolo si apre con il
             movimento già compilato. Tocchi Salva e hai finito.
           </p>
           <p className="mt-2 text-sm text-muted">Si prepara una volta sola, in due minuti. Serve l’app Comandi, che c’è già su ogni iPhone.</p>
         </Card>
 
         <Notice tone="warn">
-          <strong>Importante:</strong> il comando apre Gruzzolo in Safari, non nell’app sulla schermata Home, e Safari tiene i suoi dati separati. Una volta sola, apri
-          Gruzzolo in Safari e collegalo con il codice di sincronizzazione (Profilo → Sincronizzazione): così la spesa salvata lì arriva anche nell’app.
+          <strong>Importante:</strong> il comando apre AuraGruzzolo in Safari, non nell’app sulla schermata Home, e Safari tiene i suoi dati separati. Una volta sola, apri
+          AuraGruzzolo in Safari e collegalo con il codice di sincronizzazione (Profilo → Sincronizzazione): così la spesa salvata lì arriva anche nell’app.
         </Notice>
 
         <SectionTitle>L’indirizzo da incollare</SectionTitle>

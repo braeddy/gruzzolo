@@ -12,6 +12,8 @@ type Props = {
   back?: string
   /** pulsanti a destra nella barra */
   right?: ReactNode
+  /** a sinistra nella barra, solo nelle sezioni principali (nel Mese il nome dell'app, come nella barra laterale del computer) */
+  left?: ReactNode
   /** contenuto largo (cruscotti); senza, la colonna è stretta come un modulo */
   wide?: boolean
   children: ReactNode
@@ -29,7 +31,7 @@ export const SheetContext = createContext<{
 //  - in alto una barra senza fondo, con i pulsanti tondi di vetro; i contenuti che ci passano sotto sfumano
 //  - nelle sezioni principali il titolo grande sta sotto la barra e, scorrendo, si rimpicciolisce al centro della barra
 //  - nelle sottopagine e nei fogli il titolo è piccolo al centro
-export function Screen({ title, subtitle, back, right, wide, children }: Props) {
+export function Screen({ title, subtitle, back, right, left, wide, children }: Props) {
   const navigate = useNavigate()
   const location = useLocation()
   const sheet = useContext(SheetContext)
@@ -75,7 +77,9 @@ export function Screen({ title, subtitle, back, right, wide, children }: Props) 
     <button type="button" onClick={goBack} aria-label="Indietro" className={iconButtonClass}>
       <ChevronLeft className="size-6" strokeWidth={2.2} />
     </button>
-  ) : null
+  ) : (
+    left ?? null
+  )
 
   return (
     <>

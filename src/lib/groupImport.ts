@@ -1,6 +1,6 @@
 import { euroNumber } from './receipt'
 
-// Un gruppo che esiste già in un'altra app, portato in Gruzzolo quando lo si crea:
+// Un gruppo che esiste già in un'altra app, portato in AuraGruzzolo quando lo si crea:
 //  - Splid: il PDF «Riepilogo» (l'esportazione gratuita). Una riga per spesa con titolo, importo, chi ha pagato, data e
 //    poi due colonne per persona: in verde quanto ha pagato, in rosso la sua parte. Le righe «Pagamento» sono rimborsi.
 //  - Splitwise: il CSV esportato. Una riga per spesa con data, descrizione, categoria, costo, valuta e una colonna per

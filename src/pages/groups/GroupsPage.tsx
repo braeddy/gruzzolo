@@ -31,7 +31,7 @@ export function GroupsPage() {
     >
       {list.length === 0 ? (
         <div className="pt-6">
-          <p className="px-1 text-center text-lg text-muted">Casa, vacanze, cene: ognuno segna quello che paga e Gruzzolo calcola chi deve quanto a chi.</p>
+          <p className="px-1 text-center text-lg text-muted">Casa, vacanze, cene: ognuno segna quello che paga e AuraGruzzolo calcola chi deve quanto a chi.</p>
           <div className="mt-6 space-y-2">
             <ButtonLink to="/gruppi/nuovo" className="w-full">
               <Plus className="size-5" aria-hidden="true" />
@@ -421,7 +421,7 @@ export function GroupJoinPage() {
         <div className="space-y-5">
           {inSafari && (
             <Notice>
-              <strong>Hai già Gruzzolo sulla schermata Home?</strong> Copia il codice e aprilo da lì (Gruppi → «Ho un codice»): Safari e l’app tengono dati separati.
+              <strong>Hai già AuraGruzzolo sulla schermata Home?</strong> Copia il codice e aprilo da lì (Gruppi → «Ho un codice»): Safari e l’app tengono dati separati.
               <button
                 type="button"
                 className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold underline"

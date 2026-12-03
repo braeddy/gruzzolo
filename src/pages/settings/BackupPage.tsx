@@ -145,7 +145,7 @@ export function BackupPage() {
       <Button
         variant="danger"
         onClick={async () => {
-          if (confirm('Cancellare TUTTI i dati di Gruzzolo da questo dispositivo? Non si può annullare.') && confirm('Sicuro sicuro? Hai fatto un backup?')) await wipeAll()
+          if (confirm('Cancellare TUTTI i dati di AuraGruzzolo da questo dispositivo? Non si può annullare.') && confirm('Sicuro sicuro? Hai fatto un backup?')) await wipeAll()
         }}
         className="w-full"
       >

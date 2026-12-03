@@ -96,10 +96,10 @@ export function SettingsPage() {
   )
 }
 
-/** il messaggio per chi non ha ancora Gruzzolo: cos'è, il link e come metterla sulla schermata Home dell'iPhone */
+/** il messaggio per chi non ha ancora AuraGruzzolo: cos'è, il link e come metterla sulla schermata Home dell'iPhone */
 export function appInviteText(link: string) {
   return [
-    'Ti consiglio Gruzzolo: per vedere quanto spendi nel mese e dividere le spese con gli amici. È gratis, senza account, e i dati restano sul tuo telefono.',
+    'Ti consiglio AuraGruzzolo: per vedere quanto spendi nel mese e dividere le spese con gli amici. È gratis, senza account, e i dati restano sul tuo telefono.',
     link,
     'Su iPhone aprilo con Safari, tocca Condividi e poi «Aggiungi alla schermata Home».',
   ].join('\n')
@@ -119,7 +119,7 @@ function InviteRow() {
     <RowButton
       icon={Share2}
       onClick={invite}
-      detail={done === 'copiato' ? 'Messaggio copiato: incollalo dove vuoi' : done === 'errore' ? 'Non riesco a preparare il messaggio' : 'Manda il link di Gruzzolo a chi vuoi'}
+      detail={done === 'copiato' ? 'Messaggio copiato: incollalo dove vuoi' : done === 'errore' ? 'Non riesco a preparare il messaggio' : 'Manda il link di AuraGruzzolo a chi vuoi'}
     >
       Invita un amico
     </RowButton>

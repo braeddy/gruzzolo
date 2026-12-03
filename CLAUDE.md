@@ -1,4 +1,6 @@
-# Gruzzolo – note per lo sviluppo
+# AuraGruzzolo – note per lo sviluppo
+
+**Nome**: dalla 3.20 l'app si chiama **AuraGruzzolo** (scelta del nuovo proprietario, dicembre 2026: fa parte della linea di app «Aura», stile comune in `STILE-AURA.md`). Cambia solo il nome che si vede (testi, manifest, `<title>`, wordmark «auragruzzolo.»): restano `gruzzolo` il database IndexedDB, le chiavi in `localStorage`, il campo `app` dei backup, il worker e l'indirizzo, altrimenti chi usa già l'app perderebbe i dati. Sul telefono il wordmark sta in alto a sinistra nella pagina del Mese (`left` di `Screen`), come in cima alla barra laterale del computer.
 
 PWA per tenere sotto controllo il mese, cioè **quanto si spende rispetto al budget, che nasce da quanto entra**, con spese divise tra amici e un aiuto dell'AI per scontrini, commenti e budget (React + TypeScript + Vite, Tailwind 4, Dexie/IndexedDB) più un piccolo server Cloudflare Worker (`worker/index.ts`). La usano l'utente e i suoi amici, su iPhone e anche dal PC. Chi l'ha commissionata era alle prime armi: Claude scriveva tutto il codice e spiegava in italiano semplice.
 

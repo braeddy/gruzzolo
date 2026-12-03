@@ -25,8 +25,8 @@ export async function createLock(name: string) {
   const cred = (await navigator.credentials.create({
     publicKey: {
       challenge: random(32),
-      rp: { name: 'Gruzzolo', id: location.hostname },
-      user: { id: random(16), name: `gruzzolo-${name || 'io'}`, displayName: name || 'Gruzzolo' },
+      rp: { name: 'AuraGruzzolo', id: location.hostname },
+      user: { id: random(16), name: `gruzzolo-${name || 'io'}`, displayName: name || 'AuraGruzzolo' },
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },
         { type: 'public-key', alg: -257 },

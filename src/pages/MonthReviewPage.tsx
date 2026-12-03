@@ -194,7 +194,7 @@ export function MonthReviewPage() {
 
         {(month.endsWith('-12') || (monthOf(today()).endsWith('-01') && year < today().slice(0, 4))) && (
           <ButtonLink to={`/anno/${year}`} variant="secondary" className="w-full">
-            Il tuo {year} in Gruzzolo
+            Il tuo {year} in AuraGruzzolo
           </ButtonLink>
         )}
         <ButtonLink to={`/movimenti?mese=${month}`} variant="secondary" className="w-full">

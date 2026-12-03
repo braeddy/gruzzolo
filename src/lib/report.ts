@@ -509,6 +509,6 @@ export function groupReportText(rep: GroupReport) {
   }
   lines.push('', rep.transfers.length ? 'Per sistemare i conti:' : 'Tutti in pari!')
   for (const t of rep.transfers) lines.push(`- ${t.from} dà ${eur(t.amount)} a ${t.to}`)
-  lines.push('', 'Fatto con Gruzzolo')
+  lines.push('', 'Fatto con AuraGruzzolo')
   return lines.join('\n')
 }

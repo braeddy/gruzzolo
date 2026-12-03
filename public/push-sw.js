@@ -33,7 +33,7 @@ function localDay() {
 }
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'Gruzzolo', body: 'Hai segnato le spese di oggi? Tocca qui per aggiungerle.', url: '/nuovo' }
+  let data = { title: 'AuraGruzzolo', body: 'Hai segnato le spese di oggi? Tocca qui per aggiungerle.', url: '/nuovo' }
   try {
     if (event.data) data = { ...data, ...event.data.json() }
   } catch {

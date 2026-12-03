@@ -1,4 +1,4 @@
-// Quante persone usano Gruzzolo: Cloudflare Web Analytics (gratis). Ogni apertura dell'app manda a Cloudflare solo
+// Quante persone usano AuraGruzzolo: Cloudflare Web Analytics (gratis). Ogni apertura dell'app manda a Cloudflare solo
 // la pagina aperta, il Paese, il tipo di dispositivo e il browser: niente cookie, niente dati salvati sul telefono,
 // niente nomi né cifre. I numeri si guardano nel pannello di Cloudflare: Web Analytics → gruzzolo.tappa.workers.dev.
 

@@ -92,7 +92,7 @@ export function fixedNotices(list: Recurring[], cats: Pick<Category, 'id' | 'nam
       const total = items.reduce((s, x) => s + x.amount, 0)
       const title = items.length === 1 ? `${when(prefs.before)}: ${items[0].name}, ${eur(items[0].amount)}` : `${when(prefs.before)}: ${items.length} spese fisse, ${eur(total)}`
       const day = prefs.before === 0 ? 'oggi' : dayText.format(fromDay(due))
-      const body = items.length === 1 ? `Esce ${day}: la segna Gruzzolo da solo.` : items.map((x) => `${x.name} ${eur(x.amount)}`).join(' · ')
+      const body = items.length === 1 ? `Esce ${day}: la segna AuraGruzzolo da solo.` : items.map((x) => `${x.name} ${eur(x.amount)}`).join(' · ')
       return { day: addDays(due, -prefs.before), due, title, body }
     })
     .filter((n) => n.day >= from && n.day <= last)

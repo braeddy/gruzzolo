@@ -587,7 +587,7 @@ export function MonthClosedWidget({ data }: { data: Data }) {
       {year && (
         <Link to={`/anno/${year}`} className="mb-3 flex min-h-14 break-inside-avoid items-center gap-3 rounded-2xl bg-card px-4 py-3 hover:bg-fill/60 active:bg-fill">
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-medium">Il tuo {year} in Gruzzolo</span>
+            <span className="block text-base font-medium">Il tuo {year} in AuraGruzzolo</span>
             <span className="block text-sm text-muted">Com’è andato l’anno, con il PDF da tenere</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />

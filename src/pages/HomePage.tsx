@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Share, X } from 'lucide-react'
 import { Screen, iconButtonClass } from '../components/Screen'
 import { Splash } from '../components/Splash'
+import { Wordmark } from '../components/Logo'
 import {
   AccountsWidget,
   CategoriesWidget,
@@ -72,6 +73,12 @@ export function HomePage() {
     <Screen
       wide
       title={<MonthTitle month={month} />}
+      // sul telefono il nome dell'app in alto a sinistra, come in cima alla barra laterale del computer
+      left={
+        <span className="px-1 lg:hidden">
+          <Wordmark className="text-[1.375rem]" />
+        </span>
+      }
       // l'anno si scrive solo se non è quello in corso
       subtitle={month.slice(0, 4) !== today().slice(0, 4) ? month.slice(0, 4) : undefined}
       right={
@@ -149,7 +156,7 @@ function InstallHint() {
   if (hidden || standalone || !ios) return null
   return (
     <div className="relative mb-6 break-inside-avoid rounded-2xl bg-card p-4 pr-12 text-base">
-      <p className="font-medium">Installa Gruzzolo sull’iPhone</p>
+      <p className="font-medium">Installa AuraGruzzolo sull’iPhone</p>
       <p className="mt-0.5 text-muted">
         Tocca <Share className="inline size-5 align-text-bottom" aria-label="Condividi" /> e poi «Aggiungi alla schermata Home».
       </p>

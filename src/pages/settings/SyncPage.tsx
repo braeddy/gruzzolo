@@ -57,7 +57,7 @@ export function SyncPage() {
             </Button>
           </Card>
           <Notice className="mt-3">
-            Sull’altro dispositivo apri Gruzzolo → il tuo profilo (in alto a destra) → Sincronizzazione → «Ho già un codice» e incollalo. Mandatelo per esempio su WhatsApp a te
+            Sull’altro dispositivo apri AuraGruzzolo → il tuo profilo (in alto a destra) → Sincronizzazione → «Ho già un codice» e incollalo. Mandatelo per esempio su WhatsApp a te
             stesso. <strong>Non darlo a nessun altro</strong>: chi lo ha vede i tuoi conti.
           </Notice>
 
@@ -105,7 +105,7 @@ export function SyncPage() {
       ) : (
         <>
           <p className="text-base">
-            Usa Gruzzolo su telefono, PC e tablet con gli stessi dati: quello che inserisci da una parte compare dall’altra in pochi secondi.
+            Usa AuraGruzzolo su telefono, PC e tablet con gli stessi dati: quello che inserisci da una parte compare dall’altra in pochi secondi.
           </p>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
             <li>🔒 I dati partono già cifrati: il server vede solo caratteri illeggibili.</li>
