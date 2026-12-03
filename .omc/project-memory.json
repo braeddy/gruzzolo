@@ -1,0 +1,208 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1796222747727,
+  "projectRoot": "/Users/francesco/Documents/gruzzolo",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "tsconfig.json"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "react",
+        "version": "19.3.1",
+        "category": "frontend"
+      },
+      {
+        "name": "react-dom",
+        "version": "19.3.1",
+        "category": "frontend"
+      },
+      {
+        "name": "vite",
+        "version": "8.3.5",
+        "category": "build"
+      },
+      {
+        "name": "vitest",
+        "version": "5.1.1",
+        "category": "testing"
+      }
+    ],
+    "packageManager": "npm",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": "npm run build",
+    "testCommand": "npm test",
+    "lintCommand": null,
+    "devCommand": "npm run dev",
+    "scripts": {
+      "dev": "vite",
+      "build": "tsc -b && vite build",
+      "preview": "vite preview",
+      "icone": "node scripts/genera-icone.mjs",
+      "pubblica": "npm run build && wrangler deploy",
+      "prove": "vitest run",
+      "test": "vitest run"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": "type-based"
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "public",
+      "scripts",
+      "src"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "dist": {
+      "path": "dist",
+      "purpose": "Distribution/build output",
+      "fileCount": 13,
+      "lastAccessed": 1796222747658,
+      "keyFiles": [
+        "apple-touch-icon-180x180.png",
+        "index.html",
+        "logo-maskable.svg",
+        "logo.svg",
+        "manifest.webmanifest"
+      ]
+    },
+    "migrations": {
+      "path": "migrations",
+      "purpose": "Database migrations",
+      "fileCount": 4,
+      "lastAccessed": 1796222747667,
+      "keyFiles": [
+        "0001_vaults.sql",
+        "0002_groups.sql",
+        "0003_push.sql",
+        "0004_group_files.sql"
+      ]
+    },
+    "public": {
+      "path": "public",
+      "purpose": "Public files",
+      "fileCount": 8,
+      "lastAccessed": 1796222747680,
+      "keyFiles": [
+        "apple-touch-icon-180x180.png",
+        "logo-maskable.svg",
+        "logo.svg",
+        "maskable-icon-512x512.png",
+        "push-sw.js"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 1,
+      "lastAccessed": 1796222747682,
+      "keyFiles": [
+        "genera-icone.mjs"
+      ]
+    },
+    "src": {
+      "path": "src",
+      "purpose": "Source code",
+      "fileCount": 4,
+      "lastAccessed": 1796222747683,
+      "keyFiles": [
+        "App.tsx",
+        "index.css",
+        "main.tsx",
+        "vite-env.d.ts"
+      ]
+    },
+    "worker": {
+      "path": "worker",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1796222747683,
+      "keyFiles": [
+        "index.ts",
+        "push.ts"
+      ]
+    },
+    "dist/assets": {
+      "path": "dist/assets",
+      "purpose": "Static assets",
+      "fileCount": 56,
+      "lastAccessed": 1796222747695,
+      "keyFiles": [
+        "AboutPage-BsNOR7aL.js",
+        "AccountEditPage-CPhpNP4Z.js",
+        "AccountPage-3DTM4AYL.js"
+      ]
+    },
+    "src/components": {
+      "path": "src/components",
+      "purpose": "UI components",
+      "fileCount": 26,
+      "lastAccessed": 1796222747700,
+      "keyFiles": [
+        "GroupFiles.tsx",
+        "LockGate.tsx",
+        "Logo.tsx"
+      ]
+    },
+    "src/lib": {
+      "path": "src/lib",
+      "purpose": "Library code",
+      "fileCount": 37,
+      "lastAccessed": 1796222747705,
+      "keyFiles": [
+        "advisor.ts",
+        "ai.ts",
+        "aiContext.ts"
+      ]
+    },
+    "src/pages": {
+      "path": "src/pages",
+      "purpose": "Page components",
+      "fileCount": 9,
+      "lastAccessed": 1796222747705,
+      "keyFiles": [
+        "AccountEditPage.tsx",
+        "AccountPage.tsx",
+        "HomePage.tsx"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "STILE-GRUZZOLO.md",
+      "accessCount": 1,
+      "lastAccessed": 1796228641344,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

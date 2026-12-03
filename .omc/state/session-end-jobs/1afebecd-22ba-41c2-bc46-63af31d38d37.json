@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "jobId": "0a42ef7c-941f-457e-b3e5-3875e19fa2bf",
+  "sessionId": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+  "scopeKey": "e179acbfdf8860f75257deb8ffcb5c9d93285b049098a024d8799239c68a63cb",
+  "revision": 63,
+  "createdAt": "2026-12-02T14:46:52.791Z",
+  "updatedAt": "2026-12-02T14:47:25.452Z",
+  "producerGraceExpiresAt": "2026-12-02T14:47:22.792Z",
+  "bestEffortDeadlineAt": "2026-12-02T14:48:15.792Z",
+  "producers": {
+    "core": {
+      "state": "sealed",
+      "intentKey": "f3d145572927b98eeaf031dd957415aa1548e6a0221d6b4364f5d616ad0559ac",
+      "payloadDigest": "f3d145572927b98eeaf031dd957415aa1548e6a0221d6b4364f5d616ad0559ac",
+      "sealedAt": "2026-12-02T14:47:23.259Z",
+      "sealedBy": "recovery"
+    },
+    "wiki": {
+      "state": "no-op",
+      "sealedAt": "2026-12-02T14:46:52.806Z",
+      "sealedBy": "wiki-producer"
+    }
+  },
+  "actions": {
+    "foreground-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "957230d4d92b3c66d4d16ee1c8b99e64d844ec08ef777792707966c269d7aa61",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-12-02T14:47:22.868Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "2d2fa315-58a3-4628-b8ed-c10de9b952a8",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:23.249Z"
+    },
+    "wiki-capture": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "56c3b432ef7a7efca9ecd088d8610f7a4ec7eca9ef480868beeb0e88b87a890d",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "completedAt": "2026-12-02T14:46:52.806Z"
+    },
+    "team-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "b456825bab569b43f0871005231a862b48d5b6481264104ef1130c83869821a0",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-12-02T14:47:23.275Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "24c35fcf-eb6f-4c5d-99f0-f8a1601675d8",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:23.668Z"
+    },
+    "python-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "a62087df8552335e747989a66c6af6a6a646708f9451d03d7cc230da2aa40b56",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-12-02T14:47:23.687Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "9be7665e-f97c-4e7d-9c7b-59b9b754eee2",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:24.008Z"
+    },
+    "reply-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "8593ef563060a7d4aadce3b195d836be4403faee194946e683d36c8269235886",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-12-02T14:47:24.025Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "245f5b92-f6dc-47a2-b3ad-22462137a669",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:24.320Z"
+    },
+    "callback": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "16ad10bd0c56d00d63de8acc314771a8258f05d5e16623b5574fafc01d18c276",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-12-02T14:47:24.339Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "3a76dd4f-48a1-4db9-af2d-963bc00b05e9",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:24.583Z"
+    },
+    "notification": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "6f11c8425660876d0fb9f432a1b5871878b4cd61452fb30ec92ee57d9fb63090",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-12-02T14:47:24.599Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "77293680-dc00-4867-9517-5c6535c1cfb7",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:24.841Z"
+    },
+    "openclaw": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "15e781ec835565ed1328c9c0ebb8679fa9361c5c831c6654ff329fde888aa702",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "ended_at": "2026-12-02T14:47:23.100Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-12-02T14:47:24.860Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "f557bb47-5e12-4923-b37c-1e128f09f6ea",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:25.136Z"
+    },
+    "spawn-next": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "152915f2f13f7c31257b3bcfc07bd1ee0112dc438e2e40dfbc0b5bd7bf0b3ff8",
+      "payload": {
+        "transcriptPath": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+        "cwd": "/Users/francesco/Documents/gruzzolo",
+        "reason": "other",
+        "input": {
+          "session_id": "1afebecd-22ba-41c2-bc46-63af31d38d37",
+          "transcript_path": "/Users/francesco/.claude/projects/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37.jsonl",
+          "cwd": "/Users/francesco/Documents/gruzzolo",
+          "scratchpad_dir": "/private/tmp/claude-501/-Users-francesco-Documents-gruzzolo/1afebecd-22ba-41c2-bc46-63af31d38d37/scratchpad",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-12-02T14:47:25.160Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "d55c64ce-9ca6-49a7-98e1-d7b841f3d529",
+        "phase": "terminal",
+        "deadlineAt": "2026-12-02T14:47:32.799Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-12-02T14:47:25.414Z"
+    }
+  },
+  "owner": null,
+  "phase": "complete",
+  "recoverableFailure": {
+    "reason": "actions-settled",
+    "releasedAt": "2026-12-02T14:47:25.432Z",
+    "ownerNonce": "70f21d4c-c5c5-4bf7-8c6b-a1bdbfa7252e"
+  },
+  "completion": {
+    "completedAt": "2026-12-02T14:47:25.432Z",
+    "terminalDigest": "9025aee77b118db2548137e10d4915abe5cc7b18538911d0d000431600223cf4",
+    "terminalRevision": 62
+  }
+}
