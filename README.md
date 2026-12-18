@@ -41,7 +41,7 @@ Sull'iPhone si apre l'indirizzo con Safari e si sceglie «Aggiungi alla schermat
 
 ### Statistiche (facoltative)
 
-Per sapere quante persone usano l'app: in Cloudflare → Web Analytics → «Add a site» con l'indirizzo dell'app, e il token del codice che ti mostra va in `src/lib/analytics.ts` (`webAnalyticsToken`). I numeri si guardano lì, in Web Analytics.
+L'app conta da sola, in modo anonimo, quanti dispositivi la usano (tabella `usage`). Per vedere i numeri nell'app scegli una chiave lunga e salvala con `npx wrangler secret put STATS_KEY`, poi apri una volta `https://<il-tuo-indirizzo>/impostazioni/statistiche#chiave=LA-TUA-CHIAVE` sul telefono: la pagina compare nel Profilo, sotto «Per chi gestisce l'app».
 
 ## Chi la usava già
 

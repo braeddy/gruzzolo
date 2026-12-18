@@ -1,24 +1,111 @@
-// Quante persone usano AuraGruzzolo: Cloudflare Web Analytics (gratis). Ogni apertura dell'app manda a Cloudflare solo
-// la pagina aperta, il Paese, il tipo di dispositivo e il browser: niente cookie, niente dati salvati sul telefono,
-// niente nomi né cifre. I numeri si guardano nel pannello di Cloudflare: Web Analytics → gruzzolo.tappa.workers.dev.
+// Quante persone usano Gruzzolo, contate dal server di Gruzzolo (niente servizi esterni). Una volta al giorno ogni
+// dispositivo dice solo «sono stato usato oggi», con il tipo (telefono, tablet, computer), il sistema e se l'app è
+// installata. Niente nomi, niente codici, niente identificativi: sul telefono resta solo il giorno dell'ultimo
+// conteggio, per non contare due volte. I numeri li vede il proprietario nella pagina «Quanti usano Gruzzolo»
+// (StatsPage), aperta con la chiave segreta STATS_KEY del server.
 
-/**
- * il «token» del sito in Cloudflare → Web Analytics → Manage site (non è un segreto: sta nella pagina).
- * Vuoto = statistiche spente. Cambiando account Cloudflare va rifatto (vedi README).
- */
-export const webAnalyticsToken = 'e8bad3699fc64f429448be0660b0c8cf'
+import { readSetting, writeSetting } from './storage'
 
-/**
- * Si conta solo l'apertura dell'app (spa: false), non ogni pagina. E mai quando l'indirizzo ha qualcosa dopo il «#»
- * (i codici segreti degli inviti e della sincronizzazione) o dopo il «?» (la scorciatoia di Siri apre
- * /movimenti/nuovo?importo=12,50&nota=pizza): niente di tutto questo deve uscire dal telefono.
- */
-export function startAnalytics(token = webAnalyticsToken) {
-  if (!token || !import.meta.env.PROD || location.hash || location.search) return
-  const s = document.createElement('script')
-  s.type = 'module'
-  s.defer = true
-  s.src = 'https://static.cloudflareinsights.com/beacon.min.js'
-  s.dataset.cfBeacon = JSON.stringify({ token, spa: false })
-  document.head.appendChild(s)
+const savedKey = 'gruzzolo-conteggio'
+/** dove la pagina delle statistiche ricorda la chiave (solo su questo dispositivo) */
+export const statsKeyName = 'gruzzolo-chiave-statistiche'
+
+export interface DeviceInfo {
+  dev: 'telefono' | 'tablet' | 'computer'
+  os: 'iPhone' | 'Android' | 'Windows' | 'Mac' | 'altro'
+  app: 'installata' | 'browser'
+}
+
+/** che dispositivo è, solo a grandi linee */
+export function deviceInfo(userAgent: string, standalone: boolean, touch: boolean): DeviceInfo {
+  const ua = userAgent
+  // l'iPad si presenta come un Mac, ma ha lo schermo che si tocca
+  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch)
+  const os: DeviceInfo['os'] = /iPhone|iPod/.test(ua) || ipad ? 'iPhone' : /Android/i.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : 'altro'
+  const dev: DeviceInfo['dev'] = ipad || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? 'tablet' : /iPhone|iPod|Android|Mobile/i.test(ua) ? 'telefono' : 'computer'
+  return { dev, os, app: standalone ? 'installata' : 'browser' }
+}
+
+/** si conta oggi? Una volta al giorno; `mese` la prima volta nel mese, `nuovo` la prima volta in assoluto */
+export function usagePlan(saved: string | null, today: string): { nuovo: boolean; mese: boolean } | null {
+  if (saved === today) return null
+  return { nuovo: !saved, mese: !saved || saved.slice(0, 7) !== today.slice(0, 7) }
+}
+
+function localDay() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** all'avvio e al rientro nell'app: se oggi questo dispositivo non è ancora stato contato, lo conta */
+export function startUsageCount() {
+  if (!import.meta.env.PROD) return
+  let sending = false
+  const run = async () => {
+    const today = localDay()
+    const plan = usagePlan(readSetting(savedKey), today)
+    if (!plan || sending || !navigator.onLine) return
+    sending = true
+    try {
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+      const info = deviceInfo(navigator.userAgent, !!standalone, navigator.maxTouchPoints > 1)
+      const res = await fetch('/api/conta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...info, ...plan }) })
+      // se non è arrivato si riprova alla prossima apertura
+      if (res.ok) writeSetting(savedKey, today)
+    } catch {
+      // senza rete: si riprova la prossima volta
+    } finally {
+      sending = false
+    }
+  }
+  run()
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && run())
+}
+
+// ---------- i numeri per la pagina del proprietario ----------
+
+export interface UsageRow {
+  day: string
+  key: string
+  n: number
+}
+export interface Features {
+  sync?: number
+  sync30?: number
+  groups?: number
+  groups30?: number
+  reminders?: number
+  files?: number
+  filesSize?: number
+}
+
+/** dai totali di ogni giorno: gli ultimi 30 giorni, il mese in corso e quello prima, e da cosa nel mese */
+export function summarizeUsage(rows: UsageRow[], today: string) {
+  const get = (day: string, key: string) => rows.find((r) => r.day === day && r.key === key)?.n ?? 0
+  const days: { day: string; attivi: number; nuovi: number }[] = []
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(`${today}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() - i)
+    const day = d.toISOString().slice(0, 10)
+    days.push({ day, attivi: get(day, 'attivi'), nuovi: get(day, 'nuovi') })
+  }
+  const month = today.slice(0, 7)
+  const prev = new Date(`${month}-01T12:00:00Z`)
+  prev.setUTCMonth(prev.getUTCMonth() - 1)
+  const prevMonth = prev.toISOString().slice(0, 7)
+  const inMonth = (m: string, key: string) => rows.filter((r) => r.day.startsWith(m) && r.key === key).reduce((s, r) => s + r.n, 0)
+  const split = (kind: 'dev' | 'os' | 'app') => {
+    const parts = new Map<string, number>()
+    for (const r of rows) if (r.day.startsWith(month) && r.key.startsWith(`mese:${kind}:`)) parts.set(r.key.slice(`mese:${kind}:`.length), (parts.get(r.key.slice(`mese:${kind}:`.length)) ?? 0) + r.n)
+    return [...parts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+  }
+  return {
+    today: get(today, 'attivi'),
+    days,
+    month: { attivi: inMonth(month, 'mese'), nuovi: inMonth(month, 'nuovi') },
+    prevMonth: { attivi: inMonth(prevMonth, 'mese') },
+    dev: split('dev'),
+    os: split('os'),
+    app: split('app'),
+  }
 }

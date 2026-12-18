@@ -6,3 +6,6 @@ dev-dist
 .wrangler
 *.log
 .DS_Store
+
+# il link con la chiave della dashboard «Quanti usano l'app»: resta solo su questo PC
+link-statistiche.txt

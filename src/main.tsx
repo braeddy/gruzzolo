@@ -9,7 +9,7 @@ import { startGroupSync } from './lib/groups'
 import { applyTextSize } from './lib/textSize'
 import { applyTheme, watchTheme } from './lib/theme'
 import { applyGlass } from './lib/glass'
-import { startAnalytics } from './lib/analytics'
+import { startUsageCount } from './lib/analytics'
 import { refreshReminder } from './lib/push'
 import { startFixedReminders } from './lib/fixedReminders'
 
@@ -41,8 +41,8 @@ function watchUpdates() {
 }
 watchUpdates()
 
-// quante persone usano l'app: solo un conteggio anonimo delle aperture (analytics.ts)
-startAnalytics()
+// quante persone usano l'app: una volta al giorno un conteggio anonimo sul server di Gruzzolo (analytics.ts)
+startUsageCount()
 
 // promemoria la sera: il telefono riconferma al server il suo indirizzo per le notifiche (push.ts)
 void refreshReminder()

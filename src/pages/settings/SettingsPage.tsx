@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Bell, Bot, ChevronRight, Info, LayoutDashboard, Lock, Mic, Palette, RefreshCw, SaveAll, Share2, ShieldCheck, Tags, Wallet } from 'lucide-react'
+import { Bell, Bot, ChartNoAxesColumn, ChevronRight, Info, LayoutDashboard, Lock, Mic, Palette, RefreshCw, SaveAll, Share2, ShieldCheck, Tags, Wallet } from 'lucide-react'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { icons } from '../../components/icons'
@@ -15,6 +15,8 @@ import { safePhoto } from '../../lib/photo'
 import { useSyncState } from '../../lib/sync'
 import { useData } from '../../lib/useData'
 import { appearanceSummary } from './AppearancePage'
+import { statsKeyName } from '../../lib/analytics'
+import { readSetting } from '../../lib/storage'
 
 // Il tuo profilo: in cima tu (nome, foto, entrate, come ricevere i soldi), poi le impostazioni divise per tipo.
 // Quello che si regola una volta e poi non si tocca più. Budget, fisse e salvadanai stanno nel riquadro della pagina del mese.
@@ -92,6 +94,15 @@ export function SettingsPage() {
           Come funziona e avvisi
         </RowLink>
       </Section>
+
+      {/* solo per chi gestisce l'app: compare dopo aver aperto una volta il link con la chiave delle statistiche */}
+      {readSetting(statsKeyName) && (
+        <Section title="Per chi gestisce l’app">
+          <RowLink to="/impostazioni/statistiche" icon={ChartNoAxesColumn}>
+            Quanti usano l’app
+          </RowLink>
+        </Section>
+      )}
     </Screen>
   )
 }

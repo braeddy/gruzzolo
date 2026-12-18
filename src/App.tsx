@@ -28,6 +28,7 @@ const GroupExpensesPage = page(() => import('./pages/groups/GroupPage'), (m) => 
 const GroupMemberPage = page(() => import('./pages/groups/GroupMemberPage'), (m) => m.GroupMemberPage)
 const GroupSettingsPage = page(() => import('./pages/groups/GroupSettingsPage'), (m) => m.GroupSettingsPage)
 const PrivacyPage = page(() => import('./pages/settings/PrivacyPage'), (m) => m.PrivacyPage)
+const StatsPage = page(() => import('./pages/settings/StatsPage'), (m) => m.StatsPage)
 const JoinPage = page(() => import('./pages/settings/SyncPage'), (m) => m.JoinPage)
 const SyncPage = page(() => import('./pages/settings/SyncPage'), (m) => m.SyncPage)
 const HomeWidgetsPage = page(() => import('./pages/settings/HomeWidgetsPage'), (m) => m.HomeWidgetsPage)
@@ -196,6 +197,7 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="/impostazioni/sincronizzazione" element={<SyncPage />} />
               <Route path="/impostazioni/home" element={<HomeWidgetsPage />} />
               <Route path="/impostazioni/privacy" element={<PrivacyPage />} />
+              <Route path="/impostazioni/statistiche" element={<StatsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

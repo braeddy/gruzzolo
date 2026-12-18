@@ -83,9 +83,9 @@ export function PrivacyPage() {
 
         <Block icon={BarChart3} title="Quante persone usano l’app">
           <p>
-            Ogni volta che apri l’app, <strong>Cloudflare Web Analytics</strong> conta un’apertura: la pagina aperta, il Paese, il tipo di dispositivo e il browser. Non usa
-            cookie, non salva niente sul telefono e non riceve nomi, cifre o codici: quando l’indirizzo ne contiene (inviti, sincronizzazione, scorciatoia di Siri) non conta
-            proprio niente. Serve solo a sapere quante persone usano AuraGruzzolo.
+            Una volta al giorno l’app dice al server di AuraGruzzolo solo «sono stata usata oggi», con il tipo di dispositivo (telefono, tablet o computer), il sistema
+            (iPhone, Android…) e se è installata sulla schermata Home. Niente nomi, cifre, codici o altri dati: il server tiene solo i totali di ogni giorno, e sul telefono
+            resta soltanto il giorno dell’ultimo conteggio. Serve solo a sapere quante persone usano l’app.
           </p>
         </Block>
 

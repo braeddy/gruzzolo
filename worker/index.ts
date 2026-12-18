@@ -6,6 +6,7 @@
 //                 Anche qui la chiave è nel codice del gruppo, che conoscono solo i membri.
 //     Gli allegati delle spese (/api/group/<id>/file/<file>) sono file cifrati allo stesso modo, in Workers KV.
 //  3. /api/push   il promemoria la sera: solo l'indirizzo delle notifiche e l'ora, nessun dato.
+//  4. /api/conta  quanti usano l'app: solo totali per giorno; /api/stats li legge per il proprietario (chiave STATS_KEY).
 
 import { sendPush } from './push'
 
@@ -37,6 +38,8 @@ interface Env {
   /** chiave privata VAPID in JWK: è un segreto (wrangler secret put VAPID_PRIVATE_JWK) */
   VAPID_PRIVATE_JWK?: string
   VAPID_SUBJECT?: string
+  /** chiave segreta della dashboard «Quanti usano Gruzzolo» (wrangler secret put STATS_KEY) */
+  STATS_KEY?: string
 }
 
 const MAX_DATA = 1_900_000
@@ -316,6 +319,64 @@ async function sendReminders(env: Env) {
   }
 }
 
+// ---------- 4. /api/conta e /api/stats: quanti usano l'app ----------
+// Ogni dispositivo, una volta al giorno, dice solo «sono stato usato oggi» con il tipo (telefono, tablet, computer),
+// il sistema e se l'app è installata: niente nomi, niente codici, niente indirizzi IP salvati. Il server tiene solo i
+// totali di ogni giorno (tabella usage). Chi ha la chiave STATS_KEY (il proprietario) li legge con /api/stats.
+
+const usageValues: Record<string, string[]> = {
+  dev: ['telefono', 'tablet', 'computer'],
+  os: ['iPhone', 'Android', 'Windows', 'Mac', 'altro'],
+  app: ['installata', 'browser'],
+}
+
+async function countUse(req: Request, env: Env) {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+  const text = await req.text()
+  if (text.length > 300) return json({ error: 'body' }, 400)
+  const body = (() => {
+    try {
+      return JSON.parse(text) as Record<string, unknown>
+    } catch {
+      return null
+    }
+  })()
+  if (!body) return json({ error: 'body' }, 400)
+  for (const [k, list] of Object.entries(usageValues)) if (!list.includes(String(body[k]))) return json({ error: 'body' }, 400)
+  const keys = ['attivi', `dev:${body.dev}`, `os:${body.os}`, `app:${body.app}`]
+  if (body.nuovo === true) keys.push('nuovi')
+  // la prima volta nel mese: serve a contare i dispositivi diversi del mese, e da cosa
+  if (body.mese === true) keys.push('mese', `mese:dev:${body.dev}`, `mese:os:${body.os}`, `mese:app:${body.app}`)
+  const day = new Date().toISOString().slice(0, 10)
+  await env.DB.batch(keys.map((k) => env.DB.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, 1) ON CONFLICT (day, key) DO UPDATE SET n = n + 1').bind(day, k)))
+  return json({ ok: true })
+}
+
+async function stats(req: Request, env: Env) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405)
+  if (!env.STATS_KEY) return json({ error: 'not_configured' }, 503)
+  const token = req.headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
+  if ((await sha256(token)) !== (await sha256(env.STATS_KEY))) return json({ error: 'auth' }, 403)
+  const now = Date.now()
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+  const from = day(now - 62 * 86_400_000)
+  const month30 = day(now - 30 * 86_400_000)
+  const [rows, features] = await env.DB.batch<Record<string, number | string | null>>([
+    env.DB.prepare('SELECT day, key, n FROM usage WHERE day >= ? ORDER BY day').bind(from),
+    env.DB.prepare(
+      `SELECT
+        (SELECT count(*) FROM vaults) AS sync,
+        (SELECT count(*) FROM vaults WHERE updated_at >= ?) AS sync30,
+        (SELECT count(*) FROM group_vaults) AS groups,
+        (SELECT count(DISTINCT group_id) FROM group_records WHERE updated_at >= ?) AS groups30,
+        (SELECT count(*) FROM push_subs) AS reminders,
+        (SELECT count(*) FROM group_files) AS files,
+        (SELECT coalesce(sum(size), 0) FROM group_files) AS filesSize`,
+    ).bind(month30, month30),
+  ])
+  return json({ usage: rows.results, features: features.results[0] ?? {} })
+}
+
 export default {
   async fetch(req: Request, env: Env) {
     const url = new URL(req.url)
@@ -326,6 +387,8 @@ export default {
       if (file) return await groupFile(req, env, file[1], file[2])
       if (path.startsWith('/api/group/')) return await group(req, env, path.slice('/api/group/'.length), url)
       if (path === '/api/push') return await push(req, env)
+      if (path === '/api/conta') return await countUse(req, env)
+      if (path === '/api/stats') return await stats(req, env)
       if (path.startsWith('/api/')) return json({ error: 'not_found' }, 404)
     } catch (e) {
       return json({ error: 'server', message: (e as Error).message }, 500)
