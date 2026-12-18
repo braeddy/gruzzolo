@@ -210,7 +210,8 @@ function Gate({ children }: { children: ReactNode }) {
   const location = useLocation()
   if (!data) return <Splash />
   // chi è stato invitato in un gruppo può usarlo anche prima di configurare il resto dell'app
-  const open = location.pathname === '/benvenuto' || location.pathname === '/collega' || location.pathname.startsWith('/gruppi')
+  // la dashboard del proprietario si apre anche dove l'app non è configurata (Safari sull'iPhone, aperto da un link)
+  const open = location.pathname === '/benvenuto' || location.pathname === '/collega' || location.pathname.startsWith('/gruppi') || location.pathname === '/impostazioni/statistiche'
   if (!data.settings.onboarded && !open) return <Navigate to="/benvenuto" replace />
   return <LockGate credential={data.settings.lockCredential}>{children}</LockGate>
 }

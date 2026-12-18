@@ -30,11 +30,19 @@ describe('quanti usano Gruzzolo', () => {
   })
 
   it('non manda niente che dica chi è: solo tipo, sistema, installata e i due segni del giorno', () => {
-    const src = readFileSync('src/lib/analytics.ts', 'utf8')
+    const all = readFileSync('src/lib/analytics.ts', 'utf8')
+    // il conteggio, da startUsageCount alla funzione dopo: lì l'indirizzo della pagina non si legge mai
+    const start = all.indexOf('export function startUsageCount')
+    const src = all.slice(start, all.indexOf('export', start + 10))
     expect(src).toContain('JSON.stringify({ ...info, ...plan })')
-    expect(src).not.toMatch(/location\.(href|hash|search)/)
+    expect(src).not.toMatch(/location\.(href|hash|search|pathname)/)
     const worker = readFileSync('worker/index.ts', 'utf8')
     expect(worker).toMatch(/INSERT INTO usage \(day, key, n\)/)
+  })
+
+  it('il link della dashboard salva la chiave prima che l’app scelga la pagina, anche dove non è configurata', () => {
+    expect(readFileSync('src/main.tsx', 'utf8')).toMatch(/saveStatsKeyFromLink\(\)[\s\S]*createRoot/)
+    expect(readFileSync('src/App.tsx', 'utf8')).toMatch(/const open = [^\n]*'\/impostazioni\/statistiche'/)
   })
 
   it('i totali: oggi, ultimi 30 giorni, il mese e da cosa', () => {

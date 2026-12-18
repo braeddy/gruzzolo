@@ -16,6 +16,21 @@ export interface DeviceInfo {
   app: 'installata' | 'browser'
 }
 
+/** la pagina delle statistiche, aperta dal proprietario con il link che ha la chiave dopo il «#» */
+export const statsPath = '/impostazioni/statistiche'
+
+/**
+ * All'avvio, prima di tutto il resto: se l'indirizzo è il link della dashboard, la chiave si salva subito e sparisce
+ * dall'indirizzo. Prima la salvava la pagina stessa, ma dove l'app non era ancora configurata (Safari sull'iPhone,
+ * aperto da WhatsApp) si finiva nell'accoglienza e la chiave andava persa.
+ */
+export function saveStatsKeyFromLink() {
+  const key = /chiave=([\w-]+)/.exec(location.hash)?.[1]
+  if (!key || location.pathname !== statsPath) return
+  writeSetting(statsKeyName, key)
+  history.replaceState(history.state, '', location.pathname)
+}
+
 /** che dispositivo è, solo a grandi linee */
 export function deviceInfo(userAgent: string, standalone: boolean, touch: boolean): DeviceInfo {
   const ua = userAgent

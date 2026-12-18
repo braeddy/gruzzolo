@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { useRef } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { AppIcon, Wordmark } from '../../components/Logo'
 import { Screen } from '../../components/Screen'
 import { SectionTitle } from '../../components/ui'
@@ -7,6 +8,15 @@ import { SectionTitle } from '../../components/ui'
 // regola di cui si parla qui (budget, riquadro del mese, gruppi, AI) si aggiorna anche questa pagina.
 export function AboutPage() {
   const link = 'font-semibold text-brand-ink'
+  const navigate = useNavigate()
+  // cinque tocchi sulla versione aprono la dashboard del proprietario: nell'app installata sull'iPhone non si può
+  // aprire il link con la chiave (i link si aprono in Safari), quindi lì la chiave si incolla a mano
+  const taps = useRef({ n: 0, at: 0 })
+  function tapVersion() {
+    const now = Date.now()
+    taps.current = { n: now - taps.current.at < 1500 ? taps.current.n + 1 : 1, at: now }
+    if (taps.current.n >= 5) navigate('/impostazioni/statistiche')
+  }
   return (
     <Screen title="Come funziona e avvisi" back="/impostazioni">
       <div className="flex flex-col items-center py-4 text-center">
@@ -14,7 +24,9 @@ export function AboutPage() {
         <p className="mt-2 text-2xl">
           <Wordmark />
         </p>
-        <p className="text-sm text-muted">versione {__APP_VERSION__}</p>
+        <button type="button" onClick={tapVersion} className="min-h-11 px-3 text-sm text-muted">
+          versione {__APP_VERSION__}
+        </button>
       </div>
       <div className="space-y-3 text-base">
         <SectionTitle>Come segni le spese</SectionTitle>
