@@ -55,6 +55,7 @@ I dati stanno sui telefoni e sono legati all'indirizzo dell'app: a un indirizzo 
 | `npm run prove` | prove automatiche dei calcoli |
 | `npm run build` | controlla il codice e prepara in `dist/` la versione da pubblicare |
 | `npm run icone` | rigenera le icone PNG da `public/logo.svg` e `public/logo-maskable.svg` |
+| `npm run widget` | rifà `widget/AuraGruzzolo.js`, il widget per l'app Scriptable |
 | `npm run pubblica` | prepara l'app e la pubblica su Cloudflare (anche il server in `worker/`) |
 
 ## Dove sta cosa
@@ -70,5 +71,6 @@ I dati stanno sui telefoni e sono legati all'indirizzo dell'app: a un indirizzo 
 - `src/lib/groups.ts` – gruppi di spese condivise
 - `src/lib/crypto.ts` – cifratura (codici, AES, password)
 - `src/lib/insights.ts` – segnali oggettivi sui conti
+- `src/widget/` – il widget per la schermata Home dell'iPhone (app Scriptable); il file da incollare è `widget/AuraGruzzolo.js`
 - `src/lib/prove/` – le prove automatiche
 - `worker/index.ts` – il piccolo server (sincronizzazione e gruppi)

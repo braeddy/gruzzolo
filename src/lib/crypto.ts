@@ -28,7 +28,8 @@ export function formatCode(code: string) {
   return code.match(/.{1,4}/g)?.join('-') ?? code
 }
 
-function codeBytes(code: string) {
+/** i 20 (o 15) byte scritti nel codice: da qui nascono le chiavi, anche nel widget (`src/widget/`) */
+export function codeBytes(code: string) {
   let bits = ''
   for (const ch of code) {
     const v = alphabet.indexOf(ch)
@@ -38,7 +39,7 @@ function codeBytes(code: string) {
   return new Uint8Array(Array.from({ length: Math.floor(bits.length / 8) }, (_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2)))
 }
 
-const enc = new TextEncoder()
+const enc = /* @__PURE__ */ new TextEncoder()
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 
 export interface Keys {
