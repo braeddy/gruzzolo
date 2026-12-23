@@ -13,6 +13,23 @@ const dismissDistance = 110
 /** il foglio sale al massimo dopo questo tempo, anche se il modulo sta ancora caricando */
 const maxWait = 600
 
+/** quanto ci mette la tastiera a fermarsi dopo che si tocca un campo */
+const settleTime = 700
+
+/** scorre il foglio solo quanto basta perché il campo in cui si scrive stia tra la barra in alto e la tastiera */
+function showField(list: HTMLElement) {
+  const field = document.activeElement
+  if (!(field instanceof HTMLElement) || !list.contains(field) || !field.matches('input, textarea, select, [contenteditable]')) return
+  const box = list.getBoundingClientRect()
+  const r = field.getBoundingClientRect()
+  const margin = 24
+  // sopra al campo c'è la sua etichetta: deve restare leggibile anche quella
+  const top = box.top + (list.querySelector('header')?.offsetHeight ?? 0) + margin + 16
+  const bottom = box.bottom - margin
+  if (r.top < top || r.height > bottom - top) list.scrollTop -= top - r.top
+  else if (r.bottom > bottom) list.scrollTop += r.bottom - bottom
+}
+
 export function Sheet({ onDismiss, children }: { onDismiss: () => void; children: ReactNode }) {
   const overlay = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -87,16 +104,30 @@ export function Sheet({ onDismiss, children }: { onDismiss: () => void; children
     const vv = window.visualViewport
     const el = overlay.current
     if (!vv || !el) return
+    // iPhone porta da solo il campo toccato sopra la tastiera, ma poi il foglio si sposta e si accorcia e il campo finiva
+    // altrove, spesso sotto la tastiera. Quindi, solo mentre la tastiera si apre, il campo si rimette in vista qui:
+    // dopo no, altrimenti chi scorre il foglio con la tastiera aperta verrebbe riportato indietro.
+    let until = 0
     const fit = () => {
       el.style.setProperty('--vv-top', `${vv.offsetTop}px`)
       el.style.setProperty('--vv-h', `${vv.height}px`)
+      if (Date.now() < until && scroller.current) showField(scroller.current)
+    }
+    const onResize = () => {
+      until = Date.now() + settleTime
+      fit()
+    }
+    const onFocus = () => {
+      until = Date.now() + settleTime
     }
     fit()
-    vv.addEventListener('resize', fit)
+    vv.addEventListener('resize', onResize)
     vv.addEventListener('scroll', fit)
+    el.addEventListener('focusin', onFocus)
     return () => {
-      vv.removeEventListener('resize', fit)
+      vv.removeEventListener('resize', onResize)
       vv.removeEventListener('scroll', fit)
+      el.removeEventListener('focusin', onFocus)
     }
   }, [])
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { convert, joinSeries, quotesApi } from '../../../worker/quotes'
+import { convert, joinSeries, moments, quotesApi } from '../../../worker/quotes'
 
 // Il server dei prezzi, con un Yahoo finto: niente rete.
 
@@ -33,6 +33,21 @@ describe('prezzi dal server', () => {
     expect((await api('/api/history?s=a%2Fb')).status).toBe(400)
     expect(fetch).not.toHaveBeenCalled()
     expect(await quotesApi(new URL('https://x.test/api/altro'))).toBeNull()
+  })
+
+  it('il grafico di un titolo: euro, un cambio solo nella giornata, fasce sconosciute rifiutate', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(url.includes('EURUSD') ? answer({ symbol: 'EURUSD=X', regularMarketPrice: 2 }, [1000], [9]) : answer({ symbol: 'CCC', currency: 'USD' }, [1000, 1300, 1600], [100, null, 110])),
+    )
+    expect((await api('/api/chart?s=CCC&r=1g')).body.points).toEqual([[1000, 50], [1600, 55]])
+    expect((await api('/api/chart?s=CCC&r=boh')).status).toBe(400)
+    expect((await api('/api/chart?s=CCC&r=toString')).status).toBe(400)
+  })
+
+  it('il prezzo di una settimana vale per la sua fine, mai per il futuro', () => {
+    const day = 86_400
+    const bars = { meta: { symbol: 'X', regularMarketTime: 16 * day }, timestamp: [0, 7 * day, 14 * day], indicators: { quote: [{ close: [1, 2, 3] }] } }
+    expect(moments(bars, true)).toEqual([[4 * day, 1], [11 * day, 2], [16 * day, 3]])
   })
 
   it('la storia usa il cambio di quel giorno', () => {

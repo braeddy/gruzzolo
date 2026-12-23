@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Holding, Trade, Valuation } from '../db'
 import { addDays, today } from '../dates'
 import { loadData, monthFlow, monthSaved } from '../finance'
-import { composition, moneyReturn, portfolio, priceOn, quantityOn, trend, withOldData, type PortfolioData, type Price } from '../portfolio'
+import { composition, moneyReturn, portfolio, priceOn, quantityOn, sharesFor, trend, withOldData, type PortfolioData, type Price } from '../portfolio'
 import { data, tx } from './dati'
 
 const day = (ago: number) => addDays(today(), -ago)
@@ -16,6 +16,20 @@ const price = (eur: number, change: number | null = null): Record<string, Price>
   'VWCE.DE': { symbol: 'VWCE.DE', eur, native: eur, currency: 'EUR', change, at: new Date().toISOString() },
 })
 const all = (p: Partial<PortfolioData>): PortfolioData => ({ holdings: [etf], trades: [], valuations: [], prices: {}, histories: {}, ...p })
+
+describe('quote calcolate dall’importo', () => {
+  it('importo diviso prezzo, e tornando indietro si ritrova l’importo entro un centesimo', () => {
+    expect(sharesFor(100_000, 125)).toBe(8)
+    for (const [cents, eur] of [[50_000, 131.27], [10_000, 78_432.5], [2_500, 0.0832], [123_456, 1_034.9]]) {
+      expect(Math.abs(sharesFor(cents, eur)! * eur * 100 - cents)).toBeLessThanOrEqual(1)
+    }
+  })
+  it('senza importo o senza prezzo non inventa niente', () => {
+    expect(sharesFor(null, 100)).toBeNull()
+    expect(sharesFor(0, 100)).toBeNull()
+    expect(sharesFor(10_000, null)).toBeNull()
+  })
+})
 
 describe('valore e guadagno', () => {
   it('prezzo medio di carico con le commissioni, vendita in parte, dividendi e bolli', () => {

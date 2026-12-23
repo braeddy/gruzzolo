@@ -9,7 +9,7 @@ import { ButtonLink, Disclosure, Empty, Row, RowLink, Section, TextLink, Widget 
 import { fullDate } from '../../lib/dates'
 import type { Holding, Trade } from '../../lib/db'
 import { holdingKinds, tradeKinds } from '../../lib/labels'
-import { formatPrice, useFreshPrices, usePortfolio, usePricesState } from '../../lib/markets'
+import { formatPrice, stockPath, useFreshPrices, usePortfolio, usePricesState } from '../../lib/markets'
 import { eur } from '../../lib/money'
 import { removeTrade, removeValuation } from '../../lib/ops'
 import { isOld, portfolio } from '../../lib/portfolio'
@@ -106,9 +106,9 @@ export function HoldingPage() {
             </Row>
           )}
           {p.price && (
-            <Row detail={foreign ? formatPrice(p.price.native, p.price.currency) : undefined} trailing={<strong className="tabular-nums">{formatPrice(p.price.eur)}</strong>}>
+            <RowLink to={stockPath(p.price.symbol)} detail={foreign ? formatPrice(p.price.native, p.price.currency) : 'Grafico e statistiche'} value={<strong className="text-ink">{formatPrice(p.price.eur)}</strong>}>
               Ultimo prezzo
-            </Row>
+            </RowLink>
           )}
         </Section>
       )}

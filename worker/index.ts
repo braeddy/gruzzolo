@@ -7,7 +7,7 @@
 //     Gli allegati delle spese (/api/group/<id>/file/<file>) sono file cifrati allo stesso modo, in Workers KV.
 //  3. /api/push   il promemoria la sera: solo l'indirizzo delle notifiche e l'ora, nessun dato.
 //  4. /api/conta  quanti usano l'app: solo totali per giorno; /api/stats li legge per il proprietario (chiave STATS_KEY).
-//  5. /api/quote, /api/history, /api/search   prezzi di borsa per la pagina Investimenti (quotes.ts): riceve solo i codici dei titoli.
+//  5. /api/quote, /api/history, /api/chart, /api/search   prezzi di borsa per la pagina Investimenti (quotes.ts): riceve solo i codici dei titoli.
 
 import { sendPush } from './push'
 import { quotesApi } from './quotes'

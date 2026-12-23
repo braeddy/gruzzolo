@@ -1,15 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { X } from 'lucide-react'
-import { parseNumber } from '../../components/invest'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { SymbolSearch } from '../../components/SymbolSearch'
 import { Button, Chip, ErrorMessage, MoneyField, SaveButton, TextArea, TextField, Toggle } from '../../components/ui'
+import { useQuantity } from '../../components/useQuantity'
 import { today } from '../../lib/dates'
 import { db, type Holding, type HoldingKind } from '../../lib/db'
 import { holdingKinds } from '../../lib/labels'
-import { formatPrice, guessKind, refreshAfterSave, type FoundSymbol } from '../../lib/markets'
+import { guessKind, refreshAfterSave, type FoundSymbol } from '../../lib/markets'
 import { parseAmount } from '../../lib/money'
 import { createHolding, removeHolding } from '../../lib/ops'
 import { quotedByDefault, usesQuantity } from '../../lib/portfolio'
@@ -18,21 +18,25 @@ import { quotedByDefault, usesQuantity } from '../../lib/portfolio'
 export function HoldingEditPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // «Compra» nella pagina di un titolo: il modulo si apre già con quello
+  const [asked] = useSearchParams()
   const [before, setBefore] = useState<Holding | null>(null)
   const [loaded, setLoaded] = useState(!id)
   /** con le quote già scritte nelle operazioni non si può più passare a «senza quote»: i conti cambierebbero sotto mano */
   const [fixedMode, setFixedMode] = useState(false)
-  const [symbol, setSymbol] = useState('')
-  const [kind, setKind] = useState<HoldingKind>('etf')
-  const [name, setName] = useState('')
+  const [symbol, setSymbol] = useState(asked.get('simbolo') ?? '')
+  const [kind, setKind] = useState<HoldingKind>(symbol ? guessKind(asked.get('tipo') ?? '') : 'etf')
+  const [name, setName] = useState(asked.get('nome') ?? '')
   const [byQuantity, setByQuantity] = useState(true)
   const [note, setNote] = useState('')
-  const [quantity, setQuantity] = useState('')
   const [amount, setAmount] = useState('')
   const [fee, setFee] = useState('')
   const [date, setDate] = useState(today())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const chosen = useRef<HTMLDivElement>(null)
+  const paid = parseAmount(amount)
+  const { q, field: quantityField } = useQuantity({ symbol: !id && byQuantity ? symbol : undefined, date, cents: paid })
 
   useEffect(() => {
     if (!id) return
@@ -68,10 +72,9 @@ export function HoldingEditPage() {
     setByQuantity(true)
     if (!name.trim() || !before) setName(s.name)
     setError('')
+    // l'elenco dei risultati sparisce e la pagina si accorcia: si riparte dal titolo scelto, non da un punto a caso
+    requestAnimationFrame(() => chosen.current?.scrollIntoView({ block: 'nearest' }))
   }
-
-  const q = parseNumber(quantity)
-  const paid = parseAmount(amount)
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -85,7 +88,7 @@ export function HoldingEditPage() {
       navigate(-1)
       return
     }
-    const wantsFirst = Boolean(quantity.trim() || amount.trim())
+    const wantsFirst = Boolean(quantityField.value.trim() || amount.trim())
     if (wantsFirst) {
       if (byQuantity && !q) return setError('Scrivi quante quote hai comprato.')
       if (paid === null || (!byQuantity && !paid)) return setError('Scrivi quanto hai pagato in tutto.')
@@ -111,7 +114,7 @@ export function HoldingEditPage() {
     <Screen title={id ? 'Modifica investimento' : 'Nuovo investimento'} back={id ? `/investimenti/${id}` : '/investimenti'} right={<SaveButton form="investimento" busy={busy} />}>
       <form id="investimento" onSubmit={save} className="space-y-5">
         {symbol ? (
-          <div className="flex min-h-14 items-center gap-3 rounded-2xl bg-brand-soft py-2 pr-1.5 pl-4">
+          <div ref={chosen} className="flex min-h-14 scroll-mt-24 items-center gap-3 rounded-2xl bg-brand-soft py-2 pr-1.5 pl-4">
             <p className="min-w-0 flex-1 text-base">
               Prezzo automatico di <strong>{symbol}</strong>
             </p>
@@ -142,13 +145,8 @@ export function HoldingEditPage() {
         {!id && (
           <fieldset className="space-y-4">
             <legend className="mb-3 text-lg font-bold">{byQuantity ? 'Primo acquisto' : 'Primo versamento'}</legend>
-            {byQuantity && <TextField label="Quante quote" inputMode="decimal" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="Es. 10 oppure 0,25" />}
-            <MoneyField
-              label="Quanto hai pagato in tutto"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              hint={byQuantity && q && paid ? `${formatPrice(paid / 100 / q)} a quota` : undefined}
-            />
+            <MoneyField label="Quanto hai pagato in tutto" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            {byQuantity && <TextField {...quantityField} />}
             <div className="grid grid-cols-2 gap-3">
               <MoneyField label="Commissioni" value={fee} onChange={(e) => setFee(e.target.value)} />
               <TextField label="Data" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />

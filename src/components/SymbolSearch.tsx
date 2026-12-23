@@ -2,15 +2,18 @@ import { useId, useState } from 'react'
 import { Search } from 'lucide-react'
 import { typeLabel, useSymbolSearch, type FoundSymbol } from '../lib/markets'
 
-/** cerca un titolo per nome, sigla o ISIN: chi non lo trova va avanti lo stesso, scrivendo il valore a mano */
-export function SymbolSearch({ onPick }: { onPick: (s: FoundSymbol) => void }) {
+/**
+ * Cerca un titolo per nome, sigla o ISIN: chi non lo trova va avanti lo stesso, scrivendo il valore a mano.
+ * Con `browse` è la barra in cima agli investimenti: apre la pagina del titolo, quindi niente frasi del modulo.
+ */
+export function SymbolSearch({ onPick, browse }: { onPick: (s: FoundSymbol) => void; browse?: boolean }) {
   const id = useId()
   const [text, setText] = useState('')
   const { active, loading, results, error } = useSymbolSearch(text)
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-base font-semibold">
-        Cerca il titolo
+      <label htmlFor={id} className={browse ? 'sr-only' : 'mb-1.5 block text-base font-semibold'}>
+        {browse ? 'Cerca un titolo' : 'Cerca il titolo'}
       </label>
       <div className="relative">
         <Search className="pointer-events-none absolute inset-y-0 left-4 my-auto size-5 text-muted" aria-hidden="true" />
@@ -24,8 +27,8 @@ export function SymbolSearch({ onPick }: { onPick: (s: FoundSymbol) => void }) {
           onChange={(e) => setText(e.target.value)}
           // «Invio» qui cerca, non salva il modulo
           onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-          placeholder="Nome, sigla o ISIN (VWCE, Apple…)"
-          className="h-12 w-full rounded-xl border border-line bg-field pr-4 pl-11 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+          placeholder={browse ? 'Cerca un titolo' : 'Nome, sigla o ISIN (VWCE, Apple…)'}
+          className={`h-12 w-full border pr-4 pl-11 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20 ${browse ? 'rounded-full border-transparent bg-card' : 'rounded-xl border-line bg-field'}`}
         />
       </div>
       {active && (
@@ -33,7 +36,7 @@ export function SymbolSearch({ onPick }: { onPick: (s: FoundSymbol) => void }) {
           {loading && <p className="px-1 py-2 text-base text-muted">Cerco…</p>}
           {!loading && error && <p className="px-1 py-2 text-base text-bad-ink">{error}</p>}
           {!loading && !error && results.length === 0 && (
-            <p className="px-1 py-2 text-base text-muted">Nessun risultato. Prova con la sigla, oppure vai avanti: il valore lo scrivi tu.</p>
+            <p className="px-1 py-2 text-base text-muted">{browse ? 'Nessun risultato. Prova con la sigla.' : 'Nessun risultato. Prova con la sigla, oppure vai avanti: il valore lo scrivi tu.'}</p>
           )}
           {!loading && results.length > 0 && (
             <>
@@ -54,7 +57,7 @@ export function SymbolSearch({ onPick }: { onPick: (s: FoundSymbol) => void }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 px-1 text-sm text-muted">Lo stesso ETF sta in più borse: scegli quella dove lo compri (Milano, Xetra…).</p>
+              <p className="mt-2 px-1 text-sm text-muted">Lo stesso ETF sta in più borse: {browse ? 'guarda' : 'scegli'} quella dove lo compri (Milano, Xetra…).</p>
             </>
           )}
         </div>

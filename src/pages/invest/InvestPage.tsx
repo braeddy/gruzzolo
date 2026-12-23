@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import { Gain, gainText, PricesLine, signedPct, sourceText, TrendCard } from '../../components/invest'
 import { HeaderLink, Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
+import { SymbolSearch } from '../../components/SymbolSearch'
 import { SwipeRow } from '../../components/SwipeRow'
 import { ButtonLink, Disclosure, Empty, IconTile, Segmented, TextLink, Widget } from '../../components/ui'
 import type { InvestTargets } from '../../lib/db'
 import { holdingKinds } from '../../lib/labels'
-import { useFreshPrices, usePortfolio } from '../../lib/markets'
+import { stockPath, useFreshPrices, usePortfolio } from '../../lib/markets'
 import { eur, pct } from '../../lib/money'
 import { removeHolding } from '../../lib/ops'
 import { composition, portfolio, type Portfolio, type Position } from '../../lib/portfolio'
@@ -20,6 +21,7 @@ import { useData } from '../../lib/useData'
  */
 export function InvestPage() {
   useFreshPrices()
+  const navigate = useNavigate()
   const data = usePortfolio()
   const settings = useData()?.settings
   if (!data || !settings) return <Splash />
@@ -35,6 +37,9 @@ export function InvestPage() {
         </HeaderLink>
       }
     >
+      <div className="mb-5">
+        <SymbolSearch browse onPick={(s) => navigate(stockPath(s.symbol))} />
+      </div>
       {empty ? (
         <div className="rounded-2xl bg-card">
           <Empty emoji="📈" title="Ancora nessun investimento">

@@ -51,7 +51,7 @@ export function PrivacyPage() {
 
         <Block icon={TrendingUp} title="Investimenti (solo se li usi)">
           <p>
-            Per avere i prezzi, il server di AuraGruzzolo chiede a Yahoo Finance i codici dei titoli e le parole che scrivi nella ricerca (per esempio «VWCE»). Yahoo vede la
+            Per avere i prezzi, il server di AuraGruzzolo chiede a Yahoo Finance i codici dei titoli, i tuoi e quelli che apri, e le parole che scrivi nella ricerca (per esempio «VWCE»). Yahoo vede la
             richiesta del server, non il tuo telefono.
           </p>
           <p className="text-muted">Quante quote hai, quanto hai versato e quanto guadagni non vengono mai mandati, nemmeno all’AI.</p>

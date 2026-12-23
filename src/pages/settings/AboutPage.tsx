@@ -90,6 +90,11 @@ export function AboutPage() {
           parte rispetto agli obiettivi che scrivi tu.
         </p>
         <p>
+          In cima c’è la ricerca: apri la pagina di un titolo, anche se non ce l’hai, con il grafico (trascina il dito per leggere il prezzo di un giorno) e le statistiche.
+          «Compra» e «Vendi» segnano l’operazione qui nell’app: l’ordine vero lo fai dalla tua banca. «Vendi» c’è solo se hai delle quote.
+        </p>
+        <p>
+          Quando segni un acquisto scrivi quanto hai pagato: le quote si calcolano da sole con il prezzo di quel giorno, e se la banca te ne dà una cifra diversa la correggi.
           I prezzi arrivano da Yahoo Finance, convertiti in euro: possono essere in ritardo o mancare, per questo c’è sempre la data. I titoli di Stato italiani, come i BTP, di
           solito non ci sono: il valore lo scrivi a mano. Le tasse non sono calcolate, e l’app non dice cosa comprare o vendere.
         </p>

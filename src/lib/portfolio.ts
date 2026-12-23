@@ -305,6 +305,16 @@ export function priceOn(history: History | undefined, day: string): number | nul
 }
 
 /**
+ * Quante quote si comprano con quei soldi (centesimi) a quel prezzo (euro).
+ * I decimali bastano a tornare all'importo entro un centesimo: 4 per un ETF da 130 €, 7 per un bitcoin.
+ */
+export function sharesFor(cents: number | null, price: number | null): number | null {
+  if (!cents || !price || cents < 0 || price < 0) return null
+  const digits = Math.min(8, Math.max(2, Math.round(Math.log10(price * 100))))
+  return Number((cents / 100 / price).toFixed(digits)) || null
+}
+
+/**
  * Valore e soldi versati nei giorni passati. L'ultimo punto è il valore di oggi, lo stesso scritto in cima alla pagina.
  * Dove non c'è la storia dei prezzi vale l'ultimo valore scritto a mano, o quanto si è pagato.
  */

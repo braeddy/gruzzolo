@@ -155,6 +155,10 @@ export const glossary = {
     word: 'Fondo emergenza',
     text: 'soldi messi da parte solo per gli imprevisti (auto rotta, dentista, lavoro perso). Di solito si consiglia di avere da 3 a 6 mesi di spese.',
   },
+  volume: {
+    word: 'Scambi della giornata',
+    text: 'quante quote sono passate di mano nell’ultima giornata di borsa. Con tanti scambi è più facile comprare e vendere a un prezzo vicino a quello che vedi.',
+  },
   carico: {
     word: 'Prezzo medio di carico',
     text: 'quanto hai pagato in media ogni quota che hai adesso, commissioni comprese. Se il prezzo di oggi è più alto, stai guadagnando.',

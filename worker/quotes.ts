@@ -43,11 +43,19 @@ interface ChartMeta {
   regularMarketTime?: number
   chartPreviousClose?: number
   regularMarketChangePercent?: number
+  previousClose?: number
+  regularMarketDayLow?: number
+  regularMarketDayHigh?: number
+  fiftyTwoWeekLow?: number
+  fiftyTwoWeekHigh?: number
+  regularMarketVolume?: number
+  fullExchangeName?: string
+  instrumentType?: string
 }
 interface ChartResult {
   meta: ChartMeta
   timestamp?: number[]
-  indicators?: { quote?: { close?: (number | null)[] }[] }
+  indicators?: { quote?: { close?: (number | null)[]; open?: (number | null)[] }[] }
 }
 
 async function chart(symbol: string, range: string, interval: string, seconds: number) {
@@ -64,7 +72,8 @@ export function currencyOf(currency: string | undefined) {
 
 /** il prezzo di adesso, già in euro */
 export async function quote(symbol: string) {
-  const m = (await chart(symbol, '1d', '1d', 120))?.meta
+  const day = await chart(symbol, '1d', '1d', 120)
+  const m = day?.meta
   if (!m || typeof m.regularMarketPrice !== 'number' || !m.regularMarketTime) return { symbol, error: 'not_found' }
   const { pair, unit } = currencyOf(m.currency)
   const rate = pair ? (await chart(pair, '1d', '1d', 600))?.meta.regularMarketPrice : 1
@@ -78,6 +87,19 @@ export async function quote(symbol: string) {
     eur: (m.regularMarketPrice * unit) / rate,
     change,
     at: new Date(m.regularMarketTime * 1000).toISOString(),
+    // le statistiche della pagina del titolo, nella valuta della sua borsa: qui il cambio non c'entra
+    stats: {
+      type: m.instrumentType ?? '',
+      exchange: m.fullExchangeName ?? '',
+      // le crypto non chiudono mai: la «chiusura di ieri» di Yahoo per loro non torna con la variazione
+      previous: m.instrumentType === 'CRYPTOCURRENCY' ? null : (m.previousClose ?? m.chartPreviousClose ?? null),
+      open: day?.indicators?.quote?.[0]?.open?.find((v) => typeof v === 'number') ?? null,
+      dayLow: m.regularMarketDayLow ?? null,
+      dayHigh: m.regularMarketDayHigh ?? null,
+      yearLow: m.fiftyTwoWeekLow ?? null,
+      yearHigh: m.fiftyTwoWeekHigh ?? null,
+      volume: m.regularMarketVolume || null,
+    },
   }
 }
 
@@ -109,9 +131,9 @@ export function joinSeries(days: Point[], weeks: Point[]) {
 }
 
 /** ogni prezzo con il cambio di quel giorno (o dell'ultimo prima) */
-export function convert(points: Point[], rates: Point[], unit: number): Point[] {
+export function convert<K extends string | number>(points: [K, number][], rates: [K, number][], unit: number): [K, number][] {
   let i = 0
-  return points.flatMap(([day, value]): Point[] => {
+  return points.flatMap(([day, value]): [K, number][] => {
     while (i + 1 < rates.length && rates[i + 1][0] <= day) i++
     const rate = rates[i]?.[1]
     return rate ? [[day, Number(((value * unit) / rate).toPrecision(7))]] : []
@@ -123,6 +145,62 @@ export async function history(symbol: string) {
   const { pair, unit } = currencyOf(own.currency)
   if (!pair || !own.points.length) return { symbol, points: own.points.map(([d, v]): Point => [d, Number(v.toPrecision(7))]) }
   return { symbol, points: convert(own.points, (await series(pair)).points, unit) }
+}
+
+// ---------- il grafico della pagina di un titolo ----------
+
+/** fascia dell'app → periodo e passo di Yahoo, e per quanti secondi la risposta resta buona */
+const chartRanges: Record<string, [range: string, interval: string, seconds: number]> = {
+  '1g': ['1d', '5m', 120],
+  '1s': ['5d', '30m', 600],
+  '1m': ['1mo', '1d', 1800],
+  '6m': ['6mo', '1d', 3600],
+  '1a': ['1y', '1d', 3600],
+  '5a': ['5y', '1wk', 21600],
+  max: ['10y', '1wk', 21600],
+}
+
+type Moment = [seconds: number, value: number]
+
+/**
+ * I prezzi con il loro momento. Settimane e mesi portano la data d'inizio ma il prezzo della fine: valgono per il venerdì
+ * prima del periodo dopo, e l'ultimo per l'ultimo scambio.
+ */
+export function moments(r: ChartResult | null, long: boolean): Moment[] {
+  const close = r?.indicators?.quote?.[0]?.close ?? []
+  const times = r?.timestamp ?? []
+  const end = r?.meta.regularMarketTime ?? Infinity
+  const out: Moment[] = []
+  times.forEach((t, i) => {
+    const c = close[i]
+    const at = long ? Math.min(end, i + 1 < times.length ? times[i + 1] - 3 * 86_400 : Math.max(t, Number.isFinite(end) ? end : t)) : t
+    if (typeof c === 'number' && at > (out.at(-1)?.[0] ?? 0)) out.push([at, c])
+  })
+  return out
+}
+
+async function momentsOf(symbol: string, range: string) {
+  const [span, step, seconds] = chartRanges[range]
+  const [r, all] = await Promise.all([chart(symbol, span, step, seconds), range === 'max' ? chart(symbol, 'max', '1mo', 86_400) : null])
+  const points = moments(r, step === '1wk')
+  // prima degli ultimi dieci anni Yahoo dà un prezzo ogni tre mesi
+  const first = points[0]?.[0] ?? Infinity
+  return { currency: (r ?? all)?.meta.currency, points: [...moments(all, true).filter(([t]) => t < first), ...points] }
+}
+
+export async function chartOf(symbol: string, range: string) {
+  const own = await momentsOf(symbol, range)
+  const { pair, unit } = currencyOf(own.currency)
+  if (!own.points.length) return { symbol, points: [] }
+  let rates: Moment[] = [[0, 1]]
+  if (pair && range === '1g') {
+    // in un giorno solo un cambio per tutti: se no la variazione non sarebbe quella della borsa
+    const now = (await chart(pair, '1d', '1d', 600))?.meta.regularMarketPrice
+    rates = now ? [[0, now]] : []
+  } else if (pair) rates = (await momentsOf(pair, range)).points
+  // un prezzo di prima che il cambio esistesse in euro non si può dire
+  const from = (rates[0]?.[0] ?? 0) - 8 * 86_400
+  return { symbol, points: convert(own.points.filter(([t]) => t >= from), rates, unit) }
 }
 
 const kinds = new Set(['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', 'FUTURE'])
@@ -148,6 +226,11 @@ export async function quotesApi(url: URL): Promise<Response | null> {
     if (url.pathname === '/api/history') {
       const symbol = url.searchParams.get('s') ?? ''
       return symbolPattern.test(symbol) ? reply(await history(symbol)) : reply({ error: 'symbol' }, 400)
+    }
+    if (url.pathname === '/api/chart') {
+      const symbol = url.searchParams.get('s') ?? ''
+      const range = url.searchParams.get('r') ?? ''
+      return symbolPattern.test(symbol) && Object.hasOwn(chartRanges, range) ? reply(await chartOf(symbol, range)) : reply({ error: 'symbol' }, 400)
     }
     if (url.pathname === '/api/search') {
       const q = (url.searchParams.get('q') ?? '').trim().slice(0, 60)

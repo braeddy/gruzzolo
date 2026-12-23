@@ -38,6 +38,7 @@ const MonthReviewPage = page(() => import('./pages/MonthReviewPage'), (m) => m.M
 const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => m.ShortcutPage)
 const InvestPage = page(() => import('./pages/invest/InvestPage'), (m) => m.InvestPage)
 const HoldingPage = page(() => import('./pages/invest/HoldingPage'), (m) => m.HoldingPage)
+const StockPage = page(() => import('./pages/invest/StockPage'), (m) => m.StockPage)
 const HoldingEditPage = page(() => import('./pages/invest/HoldingEditPage'), (m) => m.HoldingEditPage)
 const TradeEditPage = page(() => import('./pages/invest/TradeEditPage'), (m) => m.TradeEditPage)
 const ValueEditPage = page(() => import('./pages/invest/ValueEditPage'), (m) => m.ValueEditPage)
@@ -186,6 +187,7 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="gruppi/:id/spese" element={<GroupExpensesPage />} />
               <Route path="obiettivi" element={<GoalsPage />} />
               <Route path="investimenti" element={<InvestPage />} />
+              <Route path="investimenti/titolo/:symbol" element={<StockPage />} />
               <Route path="investimenti/:id" element={<HoldingPage />} />
               {/* indirizzi delle versioni precedenti */}
               <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />

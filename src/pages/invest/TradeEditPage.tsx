@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { parseNumber, quantityText, quantityToInput, tradeLabel } from '../../components/invest'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { quantityText, quantityToInput, tradeLabel } from '../../components/invest'
 import { Screen } from '../../components/Screen'
 import { Splash } from '../../components/Splash'
 import { Button, Chip, ErrorMessage, MoneyField, SaveButton, TextField, Toggle } from '../../components/ui'
+import { useQuantity } from '../../components/useQuantity'
 import { today } from '../../lib/dates'
 import { db, type Holding, type HoldingKind, type Trade, type TradeKind } from '../../lib/db'
-import { formatPrice, loadPortfolio } from '../../lib/markets'
+import { loadPortfolio } from '../../lib/markets'
 import { centsToInput, parseAmount } from '../../lib/money'
 import { removeTrade, saveTrade } from '../../lib/ops'
 import { quantityOn, usesQuantity } from '../../lib/portfolio'
@@ -22,11 +23,11 @@ function kindsFor(kind: HoldingKind): TradeKind[] {
 export function TradeEditPage() {
   const { id = '', tid } = useParams()
   const navigate = useNavigate()
+  const [asked] = useSearchParams()
   const [holding, setHolding] = useState<Holding | null>()
   const [trades, setTrades] = useState<Trade[]>([])
   const [before, setBefore] = useState<Trade>()
-  const [kind, setKind] = useState<TradeKind>('acquisto')
-  const [quantity, setQuantity] = useState('')
+  const [kind, setKind] = useState<TradeKind>(asked.get('tipo') === 'vendita' ? 'vendita' : 'acquisto')
   const [amount, setAmount] = useState('')
   const [fee, setFee] = useState('')
   const [date, setDate] = useState(today())
@@ -34,6 +35,13 @@ export function TradeEditPage() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const cents = parseAmount(amount)
+  // le quote si calcolano solo per gli acquisti: quando vendi le sai già
+  const { q, setTyped: setQuantity, field: quantityField } = useQuantity({
+    symbol: kind === 'acquisto' && holding && usesQuantity(holding) ? holding.symbol : undefined,
+    date,
+    cents,
+  })
 
   useEffect(() => {
     let alive = true
@@ -44,7 +52,7 @@ export function TradeEditPage() {
       if (t) {
         setBefore(t)
         setKind(t.kind)
-        setQuantity(t.quantity ? quantityToInput(t.quantity) : '')
+        setQuantity(t.quantity ? quantityToInput(t.quantity) : null)
         setAmount(centsToInput(t.amount))
         setFee(centsToInput(t.fee ?? 0))
         setDate(t.date)
@@ -56,7 +64,7 @@ export function TradeEditPage() {
     return () => {
       alive = false
     }
-  }, [id, tid])
+  }, [id, tid, setQuantity])
 
   if (holding === undefined) return <Splash />
   const back = `/investimenti/${id}`
@@ -71,8 +79,6 @@ export function TradeEditPage() {
   const moves = kind === 'acquisto' || kind === 'vendita'
   const withQuantity = moves && usesQuantity(holding)
   const owned = date ? quantityOn(trades, date, tid) : 0
-  const q = parseNumber(quantity)
-  const cents = parseAmount(amount)
   const kinds = kindsFor(holding.kind)
   const shownKinds = kinds.includes(kind) ? kinds : [...kinds, kind]
   const amountLabel = kind === 'acquisto' ? 'Quanto hai pagato in tutto' : kind === 'commissione' ? 'Quanto hai speso' : 'Quanto hai ricevuto'
@@ -119,9 +125,10 @@ export function TradeEditPage() {
             </Chip>
           ))}
         </div>
+        <MoneyField label={amountLabel} value={amount} onChange={(e) => setAmount(e.target.value)} />
         {withQuantity && (
           <div>
-            <TextField label="Quante quote" inputMode="decimal" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="Es. 10 oppure 0,25" />
+            <TextField {...quantityField} />
             {kind === 'vendita' && owned > 0 && (
               <button type="button" onClick={() => setQuantity(quantityToInput(owned))} className="mt-1 min-h-11 px-1 text-base font-semibold text-brand-ink">
                 Tutte: {quantityText(owned)}
@@ -129,12 +136,6 @@ export function TradeEditPage() {
             )}
           </div>
         )}
-        <MoneyField
-          label={amountLabel}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          hint={withQuantity && q && cents ? `${formatPrice(cents / 100 / q)} a quota` : undefined}
-        />
         {kind === 'vendita' && !withQuantity && (
           <div className="rounded-2xl bg-card px-4 py-2">
             <Toggle checked={all} onChange={setAll} label={holding.kind === 'deposito' || holding.kind === 'previdenza' ? 'Ho prelevato tutto' : 'Ho venduto tutto'} />
