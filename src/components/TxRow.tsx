@@ -25,7 +25,7 @@ export function describeTx(d: Data, t: Transaction) {
     title = t.note || `Verso ${to?.name ?? '?'}`
     detail = fromGroup ? 'Con il gruppo' : `${account?.name ?? '?'} → ${to?.name ?? '?'}`
   } else if (t.kind === 'investimento' || t.kind === 'disinvestimento') {
-    // movimenti di quando l'app seguiva anche gli investimenti
+    // movimenti di quando gli investimenti passavano dal mese
     emoji = '📦'
     title = t.note || txKinds[t.kind]
     detail = txKinds[t.kind]

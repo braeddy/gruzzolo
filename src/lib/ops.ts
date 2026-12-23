@@ -1,4 +1,4 @@
-import { db, setSetting, newId, nowIso, type Account, type CategoryGroup, type Recurring, type Transaction } from './db'
+import { db, setSetting, newId, nowIso, type Account, type CategoryGroup, type Holding, type InvestTargets, type Recurring, type Trade, type Transaction, type Valuation } from './db'
 import { addDays, addMonths, daysInMonth, today } from './dates'
 import { defaultCategories, frequencyStep } from './labels'
 import { offerUndo } from './undo'
@@ -177,4 +177,60 @@ export async function saveMonthlyBudget(cents: number) {
     await setSetting('monthlyBudget', cents > 0 ? cents : null)
     await setSetting('budgetMode', cents > 0 ? 'scelto' : 'nessuno')
   })
+}
+
+// ---------- investimenti: tabelle loro, mai `transactions` ----------
+
+export type HoldingInput = Pick<Holding, 'name' | 'kind' | 'byQuantity' | 'symbol' | 'note'>
+
+/** `first`: il primo acquisto, scritto nello stesso modulo */
+export async function createHolding(input: HoldingInput, first?: Pick<Trade, 'date' | 'amount' | 'quantity' | 'fee'>) {
+  const h: Holding = { ...input, id: newId(), initialInvested: 0, currentValue: 0, valueUpdatedAt: nowIso(), createdAt: nowIso() }
+  await db.transaction('rw', db.holdings, db.trades, async () => {
+    await db.holdings.add(h)
+    if (first) await db.trades.add({ ...first, id: newId(), holdingId: h.id, kind: 'acquisto', createdAt: nowIso() })
+  })
+  return h
+}
+
+/** via l'investimento con le sue operazioni e i valori scritti a mano; «Annulla» rimette tutto */
+export async function removeHolding(h: Holding) {
+  const trades = await db.trades.where('holdingId').equals(h.id).toArray()
+  const valuations = await db.valuations.where('holdingId').equals(h.id).toArray()
+  await db.transaction('rw', db.holdings, db.trades, db.valuations, async () => {
+    await db.trades.bulkDelete(trades.map((t) => t.id))
+    await db.valuations.bulkDelete(valuations.map((v) => v.id))
+    await db.holdings.delete(h.id)
+  })
+  offerUndo(`${h.name}: eliminato`, () =>
+    db.transaction('rw', db.holdings, db.trades, db.valuations, async () => {
+      await db.holdings.put(h)
+      await db.trades.bulkPut(trades)
+      await db.valuations.bulkPut(valuations)
+    }),
+  )
+}
+
+export async function saveTrade(input: Omit<Trade, 'id' | 'createdAt'> & { id?: string }) {
+  const before = input.id ? await db.trades.get(input.id) : undefined
+  await db.trades.put({ ...input, id: input.id ?? newId(), createdAt: before?.createdAt ?? nowIso() })
+}
+
+export async function removeTrade(t: Trade) {
+  await db.trades.delete(t.id)
+  offerUndo('Operazione eliminata', () => db.trades.put(t))
+}
+
+/** quanto vale tutto in un certo giorno, scritto a mano: uno al giorno, l'ultimo vince */
+export async function saveValuation(holdingId: string, date: string, value: number) {
+  await db.valuations.put({ id: `v-${holdingId}-${date}`, holdingId, date, value, at: nowIso() })
+}
+
+export async function removeValuation(v: Valuation) {
+  await db.valuations.delete(v.id)
+  offerUndo('Valore eliminato', () => db.valuations.put(v))
+}
+
+export async function saveInvestTargets(targets: InvestTargets) {
+  await setSetting('investTargets', targets)
 }

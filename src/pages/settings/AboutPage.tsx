@@ -80,6 +80,20 @@ export function AboutPage() {
           i saldi da confrontare e poi crea persone, spese e rimborsi.
         </p>
 
+        <SectionTitle>Investimenti</SectionTitle>
+        <p>
+          È una pagina a parte, da aggiungere in{' '}
+          <Link to="/impostazioni/home" className={link}>
+            Profilo → Cosa vedere nella pagina del mese
+          </Link>
+          . Quello che segni lì non tocca mai il mese: né spese, né budget, né soldi messi da parte. Vedi quanto valgono, quanto hai versato, il guadagno e quanto pesa ogni
+          parte rispetto agli obiettivi che scrivi tu.
+        </p>
+        <p>
+          I prezzi arrivano da Yahoo Finance, convertiti in euro: possono essere in ritardo o mancare, per questo c’è sempre la data. I titoli di Stato italiani, come i BTP, di
+          solito non ci sono: il valore lo scrivi a mano. Le tasse non sono calcolate, e l’app non dice cosa comprare o vendere.
+        </p>
+
         <SectionTitle>Da tenere d’occhio</SectionTitle>
         <p>
           Sono controlli fissi sui tuoi numeri: ritmo di spesa, categorie fuori media, budget, fondo emergenza, abbonamenti, obiettivi in ritardo. Puoi metterli nella pagina

@@ -1,4 +1,4 @@
-import type { AccountKind, Category, CategoryGroup, Frequency, FrequencyUnit, Recurring, SavingMethod, TxKind } from './db'
+import type { AccountKind, Category, CategoryGroup, Frequency, FrequencyUnit, HoldingKind, Recurring, SavingMethod, TradeKind, TxKind } from './db'
 import type { Data } from './finance'
 
 export const accountKinds: Record<AccountKind, { label: string; emoji: string; liquid: boolean }> = {
@@ -128,11 +128,48 @@ export const defaultCategories: Omit<Category, 'id'>[] = [
   { name: 'Altre entrate', emoji: '➕', group: 'entrata', order: 36 },
 ]
 
+export const holdingKinds: Record<HoldingKind, { label: string; emoji: string }> = {
+  etf: { label: 'ETF', emoji: '🌍' },
+  azioni: { label: 'Azioni', emoji: '🏢' },
+  obbligazioni: { label: 'Obbligazioni', emoji: '📜' },
+  titoli_stato: { label: 'Titoli di Stato', emoji: '🏛️' },
+  fondi: { label: 'Fondi', emoji: '🧺' },
+  crypto: { label: 'Crypto', emoji: '🪙' },
+  deposito: { label: 'Conto deposito', emoji: '🔒' },
+  oro: { label: 'Oro e materie prime', emoji: '🥇' },
+  previdenza: { label: 'Fondo pensione', emoji: '🌳' },
+  altro: { label: 'Altro', emoji: '📦' },
+}
+
+export const tradeKinds: Record<TradeKind, { label: string; emoji: string }> = {
+  acquisto: { label: 'Acquisto', emoji: '➕' },
+  vendita: { label: 'Vendita', emoji: '➖' },
+  dividendo: { label: 'Dividendo', emoji: '💶' },
+  cedola: { label: 'Cedola o interessi', emoji: '💶' },
+  commissione: { label: 'Spese', emoji: '🧾' },
+}
+
 /** parole tecniche spiegate in modo semplice (si aprono toccandole, vedi components/Term.tsx) */
 export const glossary = {
   emergenza: {
     word: 'Fondo emergenza',
     text: 'soldi messi da parte solo per gli imprevisti (auto rotta, dentista, lavoro perso). Di solito si consiglia di avere da 3 a 6 mesi di spese.',
+  },
+  carico: {
+    word: 'Prezzo medio di carico',
+    text: 'quanto hai pagato in media ogni quota che hai adesso, commissioni comprese. Se il prezzo di oggi è più alto, stai guadagnando.',
+  },
+  carta: {
+    word: 'Guadagno sulla carta',
+    text: 'la differenza tra quanto vale oggi e quanto l’hai pagato. Diventa vero solo quando vendi: fino ad allora può salire o scendere.',
+  },
+  realizzato: {
+    word: 'Guadagno realizzato',
+    text: 'quello che hai guadagnato o perso con le vendite già fatte, tolte le commissioni. Le tasse non sono calcolate.',
+  },
+  rendimento: {
+    word: 'Rendimento all’anno',
+    text: 'quanto hanno reso in media i tuoi soldi ogni anno, contando quando li hai versati, i dividendi e le commissioni. 100 € versati un mese fa pesano meno di 100 € versati due anni fa.',
   },
 } as const
 

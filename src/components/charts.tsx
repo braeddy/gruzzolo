@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { fullDate, monthShort, shortDate } from '../lib/dates'
 import { eur, eurShort } from '../lib/money'
 
 // Grafici fatti a mano in SVG, leggeri. Regole: tratti sottili, griglia appena visibile,
@@ -538,5 +539,105 @@ export function SplitBar({ income, needs, wants, saved }: { income: number; need
         ))}
       </ul>
     </div>
+  )
+}
+
+// ---------- investimenti: valore e soldi versati ----------
+
+/**
+ * due linee sullo stesso asse: quanto valgono (piena, verde) e quanto hai versato (tratteggiata, grigia).
+ * Toccando o con le frecce si legge ogni giorno: la riga sopra fa anche da legenda.
+ */
+export function ValueLines({ points }: { points: { day: string; value: number; cost: number }[] }) {
+  const [at, setAt] = useState<number | null>(null)
+  const W = 320
+  const H = 170
+  const all = points.flatMap((p) => [p.value, p.cost])
+  const low = Math.min(...all)
+  const high = Math.max(...all)
+  // non parte per forza da zero: si guarda come cambia. Se è piatto resta un po' d'aria sopra e sotto
+  const air = Math.max((high - low) * 0.12, high * 0.02, 100)
+  const min = Math.max(0, low - air)
+  const max = high + air
+  const lines = [0.1, 0.5, 0.9].map((f) => min + (max - min) * f)
+  // le cifre stanno in una colonna a sinistra: sopra la linea si leggevano male
+  const gutter = Math.max(...lines.map((v) => eur(v, { round: true }).length)) * 5.6 + 6
+  const pad = { l: gutter, r: 8, t: 14, b: 22 }
+  const last = points.length - 1
+  const shown = Math.min(at ?? last, last)
+  const x = (i: number) => pad.l + ((W - pad.l - pad.r) * i) / last
+  const y = (v: number) => H - pad.b - ((H - pad.t - pad.b) * (v - min)) / (max - min)
+  const line = (key: 'value' | 'cost') => points.map((p, i) => `${x(i)},${y(p[key])}`).join(' ')
+  const p = points[shown]
+  const sameYear = points[0].day.slice(0, 4) === points[last].day.slice(0, 4)
+  const dayText = (day: string) => (sameYear ? shortDate(day) : `${monthShort(day.slice(0, 7))} ${day.slice(0, 4)}`)
+
+  function pick(e: PointerEvent<HTMLElement>) {
+    const box = e.currentTarget.getBoundingClientRect()
+    const place = ((e.clientX - box.left) / box.width) * W
+    setAt(Math.min(last, Math.max(0, Math.round(((place - pad.l) / (W - pad.l - pad.r)) * last))))
+  }
+
+  function move(e: KeyboardEvent) {
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+    if (!step) return
+    e.preventDefault()
+    setAt(Math.min(last, Math.max(0, shown + step)))
+  }
+
+  return (
+    <figure>
+      <figcaption className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+        <span className="text-muted">{at === null ? 'Oggi' : fullDate(p.day)}</span>
+        <span className="flex flex-wrap gap-x-4 tabular-nums">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-brand" />
+            Valore <strong>{eur(p.value, { round: true })}</strong>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="w-4 border-t-2 border-dashed border-muted" />
+            Versati <strong>{eur(p.cost, { round: true })}</strong>
+          </span>
+        </span>
+      </figcaption>
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Valore nel tempo"
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={shown}
+        aria-valuetext={`${fullDate(p.day)}: valore ${eur(p.value, { round: true })}, versati ${eur(p.cost, { round: true })}`}
+        className="cursor-crosshair touch-pan-y rounded-lg"
+        onPointerDown={pick}
+        onPointerMove={pick}
+        onPointerLeave={() => setAt(null)}
+        onPointerUp={(e) => e.pointerType !== 'mouse' && setAt(null)}
+        onKeyDown={move}
+        onBlur={() => setAt(null)}
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" aria-hidden="true">
+          {lines.map((v) => (
+            <g key={v}>
+              <line x1={pad.l} x2={W} y1={y(v)} y2={y(v)} stroke={grid} strokeWidth={1} />
+              <text x={0} y={y(v) + 4} fontSize={11} fill={label}>
+                {eur(v, { round: true })}
+              </text>
+            </g>
+          ))}
+          <polyline points={line('cost')} fill="none" stroke="var(--color-muted)" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" />
+          <polyline points={line('value')} fill="none" stroke="var(--color-brand)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {at !== null && <line x1={x(shown)} x2={x(shown)} y1={pad.t} y2={H - pad.b} stroke={axis} strokeWidth={1} />}
+          {at !== null && <circle cx={x(shown)} cy={y(p.cost)} r={4} fill="var(--color-muted)" stroke="var(--color-card)" strokeWidth={2} />}
+          <circle cx={x(shown)} cy={y(p.value)} r={4.5} fill="var(--color-brand)" stroke="var(--color-card)" strokeWidth={2} />
+          <text x={pad.l} y={H - 5} fontSize={11} fill={label}>
+            {dayText(points[0].day)}
+          </text>
+          <text x={W} y={H - 5} fontSize={11} fill={label} textAnchor="end">
+            {dayText(points[last].day)}
+          </text>
+        </svg>
+      </div>
+    </figure>
   )
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { BarChart3, Bell, Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, Users } from 'lucide-react'
+import { BarChart3, Bell, Bot, Cloud, HardDrive, Lock, SaveAll, ShieldCheck, TrendingUp, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Screen } from '../../components/Screen'
@@ -22,7 +22,7 @@ export function PrivacyPage() {
     <Screen title="Dove finiscono i tuoi dati" back="/impostazioni">
       <div className="space-y-4">
         <Block icon={HardDrive} title="Sul tuo telefono (o PC)">
-          <p>Qui c’è tutto: conti, movimenti, budget, salvadanai, i tuoi gruppi e la chiave dell’AI.</p>
+          <p>Qui c’è tutto: conti, movimenti, budget, salvadanai, investimenti, i tuoi gruppi e la chiave dell’AI.</p>
           <p className="text-muted">
             Chi usa il telefono sbloccato può aprire l’app.{' '}
             <Link to="/impostazioni/sicurezza" className="font-semibold text-brand-ink">
@@ -47,6 +47,14 @@ export function PrivacyPage() {
             , la tua foto e i dati per ricevere i soldi (PayPal, IBAN).
           </p>
           <p className="text-muted">Mai i tuoi movimenti, i tuoi conti o il tuo budget. Un file importato da Splid o Splitwise si legge sul telefono e non viene mandato da nessuna parte.</p>
+        </Block>
+
+        <Block icon={TrendingUp} title="Investimenti (solo se li usi)">
+          <p>
+            Per avere i prezzi, il server di AuraGruzzolo chiede a Yahoo Finance i codici dei titoli e le parole che scrivi nella ricerca (per esempio «VWCE»). Yahoo vede la
+            richiesta del server, non il tuo telefono.
+          </p>
+          <p className="text-muted">Quante quote hai, quanto hai versato e quanto guadagni non vengono mai mandati, nemmeno all’AI.</p>
         </Block>
 
         <Block icon={Bot} title="Intelligenza artificiale (solo quando la usi)">

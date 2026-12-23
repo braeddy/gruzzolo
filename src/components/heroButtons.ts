@@ -13,6 +13,7 @@ export const heroButtonInfo: Record<HeroButtonId, { label: string; long: string;
   resoconto: { label: 'Resoconto', long: 'Resoconto del mese', icon: icons.chiusura, to: (m) => `/mese/${m}` },
   categorie: { label: 'Categorie', long: 'Categorie', icon: icons.categorie, to: () => '/impostazioni/categorie' },
   metodo: { label: 'Metodo', long: 'Metodo di risparmio', icon: icons.metodo, to: () => '/impostazioni/metodo' },
+  investimenti: { label: 'Investimenti', long: 'Investimenti', icon: icons.investimenti, to: () => '/investimenti' },
 }
 
 /** i pulsanti scelti, nell'ordine scelto (null = quelli di partenza) */

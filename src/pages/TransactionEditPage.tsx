@@ -120,7 +120,7 @@ export function TransactionEditPage() {
     )
   }
 
-  // un movimento di quando l'app seguiva anche gli investimenti: resta in elenco, si può solo eliminare
+  // un movimento di quando gli investimenti passavano dal mese: resta in elenco, si può solo eliminare
   if (id && (kind === 'investimento' || kind === 'disinvestimento')) {
     const old = data.transactions.find((t) => t.id === id)
     return (
@@ -130,7 +130,7 @@ export function TransactionEditPage() {
           <p className="text-[2rem] font-extrabold">{eur(old?.amount ?? 0)}</p>
           <p className="text-base text-muted">{date}</p>
         </div>
-        <Notice className="mt-4">L’app non segue più gli investimenti: questo movimento conta tra i soldi messi da parte in quel mese.</Notice>
+        <Notice className="mt-4">È un movimento di una versione precedente e conta tra i soldi messi da parte in quel mese. Adesso gli investimenti stanno nella loro pagina, fuori dal mese.</Notice>
         <Button
           variant="danger"
           className="mt-4 w-full"

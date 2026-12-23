@@ -106,8 +106,8 @@ export interface Recurring {
   createdAt: string
 }
 
-// L'app non gestisce più gli investimenti. Tabelle e movimenti vecchi restano nel database, nella sincronizzazione e nei
-// backup, così a chi li aveva inseriti non si perde niente: semplicemente non si vedono più.
+// Investimenti: una sezione a parte (portfolio.ts), del tutto fuori dal mese, dal budget e da quello che riceve l'AI.
+// Le operazioni stanno in `trades`, mai in `transactions`. I vecchi movimenti «investimento» restano dov'erano.
 export type HoldingKind = 'etf' | 'azioni' | 'obbligazioni' | 'titoli_stato' | 'fondi' | 'crypto' | 'deposito' | 'oro' | 'previdenza' | 'altro'
 
 export interface Holding {
@@ -115,14 +115,16 @@ export interface Holding {
   name: string
   ticker?: string
   kind: HoldingKind
-  /** quanto avevi già messo prima di usare l'app */
+  /** solo chi arriva dalla vecchia sezione: quanto aveva già messo prima di usare l'app (adesso ci sono le operazioni) */
   initialInvested: number
-  /** valore attuale: a mano, oppure quote × prezzo se è collegato a una quotazione */
+  /** come sopra: l'ultimo valore scritto nella vecchia sezione (adesso ci sono `valuations` e i prezzi) */
   currentValue: number
   valueUpdatedAt: string
+  /** si conta in quote (ETF, azioni, crypto) invece che solo in euro (conto deposito, fondo pensione) */
+  byQuantity?: boolean
   /** codice della quotazione su Yahoo Finance (es. VWCE.DE): se c'è, il prezzo si aggiorna da solo */
   symbol?: string
-  /** quante quote/azioni possiedi */
+  /** vecchia sezione: quante quote possedeva */
   quantity?: number
   /** tasso annuo lordo in percentuale (conti deposito, obbligazioni, titoli di Stato): 3.5 = 3,5% */
   rate?: number
@@ -167,7 +169,30 @@ export interface Valuation {
   id: string
   holdingId: string
   date: string
+  /** quanto valeva tutto, in centesimi */
   value: number
+  /** quando è stato scritto: un acquisto dello stesso giorno, segnato dopo, si aggiunge */
+  at?: string
+}
+
+export type TradeKind = 'acquisto' | 'vendita' | 'dividendo' | 'cedola' | 'commissione'
+
+/** un'operazione su un investimento: non è un movimento e non tocca il mese */
+export interface Trade {
+  id: string
+  holdingId: string
+  kind: TradeKind
+  date: string
+  /** centesimi, senza le commissioni dell'operazione */
+  amount: number
+  /** quante quote comprate o vendute, se si conta in quote */
+  quantity?: number
+  /** commissioni e tasse pagate con l'operazione (centesimi) */
+  fee?: number
+  /** vendita di un investimento contato solo in euro: ho venduto tutto */
+  all?: boolean
+  note?: string
+  createdAt: string
 }
 
 // Ricordi, decisioni e conversazioni del vecchio Consulente (tolto a novembre 2026): nessuna schermata li mostra
@@ -375,6 +400,7 @@ class GruzzoloDB extends Dexie {
   holdings!: EntityTable<Holding, 'id'>
   debts!: EntityTable<Debt, 'id'>
   valuations!: EntityTable<Valuation, 'id'>
+  trades!: EntityTable<Trade, 'id'>
   memories!: EntityTable<Memory, 'id'>
   decisions!: EntityTable<Decision, 'id'>
   chat!: EntityTable<ChatMessage, 'id'>
@@ -416,6 +442,9 @@ class GruzzoloDB extends Dexie {
     this.version(5).stores({
       groupFiles: '[groupId+id], groupId',
     })
+    this.version(6).stores({
+      trades: 'id, holdingId, date',
+    })
   }
 }
 
@@ -430,6 +459,7 @@ export const tableNames = [
   'holdings',
   'debts',
   'valuations',
+  'trades',
   'memories',
   'decisions',
   'chat',
@@ -513,6 +543,13 @@ export interface Settings {
   groupPhoto: string | null
   /** per ogni mese (AAAA-MM): la tua nota e l'obiettivo che ti sei dato per il mese dopo */
   monthPlans: Record<string, MonthPlan>
+  /** le percentuali che vorresti negli investimenti, per tipo e per titolo (id): 60 = 60% */
+  investTargets: InvestTargets
+}
+
+export interface InvestTargets {
+  tipo: Record<string, number>
+  titolo: Record<string, number>
 }
 
 /** l'obiettivo per il mese dopo: un limite su una categoria o una cifra da mettere da parte */
@@ -543,9 +580,9 @@ export const allWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gr
 export const defaultWidgets: WidgetId[] = ['chiusura', 'movimenti', 'categorie', 'gruppi']
 
 /** i pulsanti in fondo al riquadro del mese (solo sul telefono: sul computer stanno nella barra laterale) */
-export type HeroButtonId = 'budget' | 'fisse' | 'salvadanai' | 'resoconto' | 'categorie' | 'metodo'
+export type HeroButtonId = 'budget' | 'fisse' | 'salvadanai' | 'resoconto' | 'categorie' | 'metodo' | 'investimenti'
 
-export const allHeroButtons: HeroButtonId[] = ['budget', 'fisse', 'salvadanai', 'resoconto', 'categorie', 'metodo']
+export const allHeroButtons: HeroButtonId[] = ['budget', 'fisse', 'salvadanai', 'resoconto', 'categorie', 'metodo', 'investimenti']
 
 /** i tre di sempre: le cose che si regolano per il mese. Gli altri si aggiungono da Profilo → Cosa vedere */
 export const defaultHeroButtons: HeroButtonId[] = ['budget', 'fisse', 'salvadanai']
@@ -566,6 +603,7 @@ export const defaultSettings: Settings = {
   payment: null,
   groupPhoto: null,
   monthPlans: {},
+  investTargets: { tipo: {}, titolo: {} },
 }
 
 export async function getSettings(): Promise<Settings> {

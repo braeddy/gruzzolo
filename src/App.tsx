@@ -36,6 +36,12 @@ const AccountPage = page(() => import('./pages/AccountPage'), (m) => m.AccountPa
 const YearReviewPage = page(() => import('./pages/YearReviewPage'), (m) => m.YearReviewPage)
 const MonthReviewPage = page(() => import('./pages/MonthReviewPage'), (m) => m.MonthReviewPage)
 const ShortcutPage = page(() => import('./pages/settings/ShortcutPage'), (m) => m.ShortcutPage)
+const InvestPage = page(() => import('./pages/invest/InvestPage'), (m) => m.InvestPage)
+const HoldingPage = page(() => import('./pages/invest/HoldingPage'), (m) => m.HoldingPage)
+const HoldingEditPage = page(() => import('./pages/invest/HoldingEditPage'), (m) => m.HoldingEditPage)
+const TradeEditPage = page(() => import('./pages/invest/TradeEditPage'), (m) => m.TradeEditPage)
+const ValueEditPage = page(() => import('./pages/invest/ValueEditPage'), (m) => m.ValueEditPage)
+const TargetsPage = page(() => import('./pages/invest/TargetsPage'), (m) => m.TargetsPage)
 const AccountEditPage = page(() => import('./pages/AccountEditPage'), (m) => m.AccountEditPage)
 const OnboardingPage = page(() => import('./pages/OnboardingPage'), (m) => m.OnboardingPage)
 const SettingsPage = page(() => import('./pages/settings/SettingsPage'), (m) => m.SettingsPage)
@@ -77,6 +83,9 @@ const sheetPaths = [
   /^\/impostazioni\/ricorrenti\/[^/]+$/,
   /^\/conti\/nuovo$/,
   /^\/conti\/[^/]+\/modifica$/,
+  /^\/investimenti\/(nuovo|obiettivi)$/,
+  /^\/investimenti\/[^/]+\/(modifica|valore)$/,
+  /^\/investimenti\/[^/]+\/operazione(\/[^/]+)?$/,
 ]
 const isSheet = (path: string) => sheetPaths.some((r) => r.test(path))
 
@@ -119,6 +128,12 @@ function AppRoutes() {
             <Route path="/impostazioni/ricorrenti/:id" element={<RecurringEditPage />} />
             <Route path="/conti/nuovo" element={<AccountEditPage />} />
             <Route path="/conti/:id/modifica" element={<AccountEditPage />} />
+            <Route path="/investimenti/nuovo" element={<HoldingEditPage />} />
+            <Route path="/investimenti/obiettivi" element={<TargetsPage />} />
+            <Route path="/investimenti/:id/modifica" element={<HoldingEditPage />} />
+            <Route path="/investimenti/:id/valore" element={<ValueEditPage />} />
+            <Route path="/investimenti/:id/operazione" element={<TradeEditPage />} />
+            <Route path="/investimenti/:id/operazione/:tid" element={<TradeEditPage />} />
           </Routes>
         </Sheet>
       )}
@@ -170,10 +185,11 @@ function MainRoutes({ location }: { location: Location }) {
               <Route path="gruppi/:id/resoconto" element={<GroupReportPage />} />
               <Route path="gruppi/:id/spese" element={<GroupExpensesPage />} />
               <Route path="obiettivi" element={<GoalsPage />} />
+              <Route path="investimenti" element={<InvestPage />} />
+              <Route path="investimenti/:id" element={<HoldingPage />} />
               {/* indirizzi delle versioni precedenti */}
               <Route path="risparmi" element={<Navigate to="/obiettivi" replace />} />
               <Route path="patrimonio/*" element={<Navigate to="/" replace />} />
-              <Route path="investimenti/*" element={<Navigate to="/" replace />} />
               <Route path="mercati/*" element={<Navigate to="/" replace />} />
               <Route path="/conti/:id" element={<AccountPage />} />
               <Route path="/impostazioni" element={<SettingsPage />} />

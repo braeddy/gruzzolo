@@ -131,7 +131,7 @@ export function RecurringEditPage() {
     <Screen title={id ? 'Modifica' : 'Nuova spesa o entrata fissa'} back="/impostazioni/ricorrenti">
       <form onSubmit={submit} className="space-y-4">
         {oldInvest ? (
-          <Notice>È un vecchio versamento verso un investimento: l’app non segue più gli investimenti e lo conta tra i soldi messi da parte. Se non ti serve, eliminalo.</Notice>
+          <Notice>È un versamento di una versione precedente e conta tra i soldi messi da parte. Adesso gli investimenti stanno nella loro pagina, fuori dal mese: se non ti serve, eliminalo.</Notice>
         ) : (
           <Segmented<Mode>
             label="Tipo"

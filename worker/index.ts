@@ -1,5 +1,5 @@
 // Il piccolo server di Gruzzolo (Cloudflare Workers, piano gratuito).
-// Fa solo due cose, tutto il resto dell'app gira sul telefono:
+// Fa solo poche cose, tutto il resto dell'app gira sul telefono:
 //  1. /api/sync   custodisce una copia CIFRATA dei dati per vederli da più dispositivi.
 //                 Il server non può leggerla: la chiave è nel codice di sincronizzazione, che resta sui dispositivi.
 //  2. /api/group  spese condivise dei gruppi, un record cifrato per ogni spesa/pagamento/persona.
@@ -7,8 +7,10 @@
 //     Gli allegati delle spese (/api/group/<id>/file/<file>) sono file cifrati allo stesso modo, in Workers KV.
 //  3. /api/push   il promemoria la sera: solo l'indirizzo delle notifiche e l'ora, nessun dato.
 //  4. /api/conta  quanti usano l'app: solo totali per giorno; /api/stats li legge per il proprietario (chiave STATS_KEY).
+//  5. /api/quote, /api/history, /api/search   prezzi di borsa per la pagina Investimenti (quotes.ts): riceve solo i codici dei titoli.
 
 import { sendPush } from './push'
+import { quotesApi } from './quotes'
 
 interface D1Result<T> {
   results: T[]
@@ -389,6 +391,8 @@ export default {
       if (path === '/api/push') return await push(req, env)
       if (path === '/api/conta') return await countUse(req, env)
       if (path === '/api/stats') return await stats(req, env)
+      const quotes = await quotesApi(url)
+      if (quotes) return quotes
       if (path.startsWith('/api/')) return json({ error: 'not_found' }, 404)
     } catch (e) {
       return json({ error: 'server', message: (e as Error).message }, 500)
